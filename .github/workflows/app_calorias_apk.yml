@@ -1,7 +1,9 @@
 # App de calorias (pasta app_calorias): testa e monta o APK. Em todo PR, só
 # confere; no merge na main, publica uma versão nova (Releases) com o APK, para
 # baixar no celular e instalar por cima. Só roda quando a pasta do app muda: o
-# app e o bot são independentes.
+# app e o bot são independentes. Disparado à mão (Run workflow) num branch que
+# não é a main, também só confere: serve para ver se os segredos da chave fixa já
+# estão cadastrados ("Montar o APK" roda) sem deixar o PR vermelho.
 name: "App Calorias: APK"
 
 on:
@@ -48,8 +50,9 @@ jobs:
 
       - name: Recriar a chave de assinatura
         # A chave fica no segredo ASSINATURA_JKS (o arquivo em base64), nunca no repositório público.
-        # Num PR, sem os segredos ainda cadastrados, o APK sai com a chave de teste só para
-        # conferir que compila; na main, a chave fixa é obrigatória.
+        # Fora da main (num PR ou disparado à mão), sem os segredos ainda cadastrados, o APK
+        # sai com a chave de teste só para conferir que compila; na main, a chave fixa é
+        # obrigatória.
         id: chave
         env:
           ASSINATURA_JKS: ${{ secrets.ASSINATURA_JKS }}
@@ -58,8 +61,8 @@ jobs:
           if [ -n "$ASSINATURA_JKS" ] && [ -n "$ASSINATURA_SENHA" ]; then
             printf '%s' "$ASSINATURA_JKS" | base64 -d > app/assinatura.jks
             echo "fixa=sim" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "::warning::Faltam os segredos ASSINATURA_JKS e ASSINATURA_SENHA: o APK deste PR sai com a chave de teste, só para conferir que compila."
+          elif [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::warning::Faltam os segredos ASSINATURA_JKS e ASSINATURA_SENHA: o APK sai com a chave de teste, só para conferir que compila."
             echo "fixa=nao" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Faltam os segredos ASSINATURA_JKS e ASSINATURA_SENHA"
