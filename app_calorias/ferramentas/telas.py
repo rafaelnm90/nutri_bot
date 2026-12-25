@@ -144,10 +144,13 @@ def quadro():
     return textos, campos
 
 
-def conferir_o_botao_de_mais():
-    mais = achar(tela(), "Mais meia medida")
-    if mais is None or limites(mais)[2] - limites(mais)[0] < 100:
-        raise SystemExit("o + da medida sumiu ao lado do nome comprido")
+def conferir_o_botao_de_mais(medida):
+    """O + fica à direita do nome da medida. Espremido, ele cai em cima do nome: o Android dá ao
+    botão uma área de toque mínima mesmo quando nada dele aparece."""
+    arvore = tela()
+    nome, mais = achar(arvore, medida, so_texto=True), achar(arvore, "Mais meia medida")
+    if nome is None or mais is None or limites(mais)[0] < limites(nome)[2] - 5:
+        raise SystemExit(f"o + da medida sumiu ao lado de {medida!r}")
 
 
 def conferir_a_medida_caseira(pasta):
@@ -180,10 +183,10 @@ def conferir_a_medida_caseira(pasta):
     tocar("Açúcar, refinado")
     fechar_teclado()
     tocar("colher de sobremesa · 16 g")
-    conferir_o_botao_de_mais()
+    conferir_o_botao_de_mais("1 colher de sobremesa")
     tocar("Mais meia medida")
     tocar("Mais meia medida")
-    conferir_o_botao_de_mais()
+    conferir_o_botao_de_mais("2 colheres de sobremesa")
     textos, campos = quadro()
     if "2 colheres de sobremesa" not in textos or "32" not in campos:
         raise SystemExit(f"o + não chegou a 2 colheres de sobremesa: {campos} {textos}")
