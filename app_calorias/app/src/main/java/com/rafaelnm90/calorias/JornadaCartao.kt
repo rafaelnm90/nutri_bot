@@ -75,8 +75,8 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
         return MedidasDoDia(
             aguaMl = banco.aguaEntre(de, ate),
             metaAguaMl = Calculos.metaAguaMl(perfil),
-            protMinima = banco.metasEntre(de, ate)
-                .mapValues { Calculos.faixaProt(Calculos.metaMacros(it.value)).min },
+            metaAguaDoDia = Calculos.metasDeAgua(perfil, banco.pesos(), banco.metasAguaEntre(de, ate), de, ate, hojeTexto),
+            protMinima = Calculos.protMinimaDosDias(banco.metasEntre(de, ate), hojeTexto),
             protMinimaPadrao = Calculos.faixaProt(Calculos.metaMacros(padrao)).min,
         )
     }
@@ -220,8 +220,7 @@ private fun ProximaEtapa(salva: JornadaSalva, aoComecar: () -> Unit) {
     Spacer(Modifier.height(8.dp))
     if (proxima == null) {
         Text(
-            if (salva.vencidas.isEmpty()) "Nada a trabalhar: o que você escolheu já está nos mantidos."
-            else Jornada.TEXTO_TUDO_VENCIDO,
+            Jornada.textoSemEtapas(salva.seguro, venceu = salva.vencidas.isNotEmpty()),
             style = MaterialTheme.typography.bodyMedium,
         )
     } else {
@@ -274,6 +273,7 @@ private fun EtapaEmCurso(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
         )
+        if (p.venceAmanha) Text(Jornada.TEXTO_VENCE_AMANHA, style = MaterialTheme.typography.bodySmall)
         // Na segunda-feira, o domingo já ficou na semana que fechou: o toque na linha abre os
         // 7 dias dela para corrigir (DECISOES.md, "Jornada de hábitos").
         p.ultimaCompleta?.let { s ->

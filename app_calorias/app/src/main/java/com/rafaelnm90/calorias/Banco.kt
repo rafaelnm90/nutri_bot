@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class Jejum(val id: Long, val inicio: Long, val fim: Long?)
 
 class Banco private constructor(contexto: Context) :
-    SQLiteOpenHelper(contexto, "calorias.db", null, 4) {
+    SQLiteOpenHelper(contexto, "calorias.db", null, 5) {
 
     private val _versao = MutableStateFlow(0)
 
@@ -100,12 +100,14 @@ class Banco private constructor(contexto: Context) :
     }
 
     private fun criarMetas(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS metas (dia TEXT PRIMARY KEY, kcal INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS metas (dia TEXT PRIMARY KEY, kcal INTEGER NOT NULL, agua INTEGER)")
     }
 
     // Cada versão só acrescenta: o diário que já existe fica como está.
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
         if (antiga < 2) criarMetas(db)
+        // A tabela de metas já existia sem a água; antes dela, o criarMetas acima já a fez com a coluna.
+        if (antiga in 2..4) db.execSQL("ALTER TABLE metas ADD COLUMN agua INTEGER")
         if (antiga < 3) criarSalvas(db)
         if (antiga < 4) {
             db.execSQL("ALTER TABLE meus_alimentos ADD COLUMN nomes_antigos TEXT")
@@ -415,16 +417,17 @@ class Banco private constructor(contexto: Context) :
     // --- A meta de cada dia ---
 
     /**
-     * A meta que valeu no dia, para o resumo da semana comparar cada dia com a dele. Não
-     * muda nada na tela: por isso não avisa as telas.
+     * As metas que valeram no dia (calorias e água sem as bebidas), para o resumo da semana e a
+     * jornada compararem cada dia com a dele. Não muda nada na tela: por isso não avisa as telas.
      */
-    fun anotarMeta(dia: String, kcal: Int) {
+    fun anotarMeta(dia: String, kcal: Int, aguaMl: Int) {
         writableDatabase.insertWithOnConflict(
             "metas",
             null,
             ContentValues().apply {
                 put("dia", dia)
                 put("kcal", kcal)
+                put("agua", aguaMl)
             },
             SQLiteDatabase.CONFLICT_REPLACE,
         )
@@ -433,6 +436,13 @@ class Banco private constructor(contexto: Context) :
     fun metasEntre(inicio: String, fim: String): Map<String, Int> =
         readableDatabase.rawQuery("SELECT dia, kcal FROM metas WHERE dia BETWEEN ? AND ?", arrayOf(inicio, fim))
             .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
+
+    /** A meta de água anotada em cada dia; os de antes dela ficam de fora. */
+    fun metasAguaEntre(inicio: String, fim: String): Map<String, Int> =
+        readableDatabase.rawQuery(
+            "SELECT dia, agua FROM metas WHERE dia BETWEEN ? AND ? AND agua IS NOT NULL",
+            arrayOf(inicio, fim),
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
     // --- Peso ---
 

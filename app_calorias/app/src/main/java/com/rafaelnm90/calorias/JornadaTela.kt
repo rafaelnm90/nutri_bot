@@ -409,7 +409,7 @@ private fun BlocoHabito(
         // jantar, o texto não é um número.
         val construir = h.grupo == GrupoHabito.CONSTRUIR
         if (h.teto.isNotEmpty() && (construir || h.grupo == GrupoHabito.REDUZIR || marcada == Escolha.REDUZIR)) {
-            Text("${if (construir) "Meta" else "Sugestão"}: ${h.teto}", style = MaterialTheme.typography.bodyMedium)
+            Text("${if (construir) "Meta" else "Sugestão"}: ${Jornada.tetoDe(h, seguro)}", style = MaterialTheme.typography.bodyMedium)
         }
         if (h.troca.isNotEmpty()) {
             Text("${if (construir) "Dica" else "Troca"}: ${h.troca}", style = MaterialTheme.typography.bodySmall)
