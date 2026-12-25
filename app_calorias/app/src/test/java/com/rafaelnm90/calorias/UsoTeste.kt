@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import java.time.LocalTime
 import org.junit.Assert.assertTrue
@@ -140,5 +141,27 @@ class UsoTeste {
         )
         assertEquals("1 fora da meta", resumoDosNutrientes(listOf(minimo to 10.0), diaEmCurso = false))
         assertEquals("Todos dentro da meta", resumoDosNutrientes(listOf(minimo to 30.0), diaEmCurso = true))
+    }
+
+    @Test
+    fun codigoDaBalancaDoMercado() {
+        assertTrue(codigoDeBalanca("2001234005678"))
+        assertFalse(codigoDeBalanca("7891000100103"))
+        assertFalse(codigoDeBalanca("20012345"))
+    }
+
+    @Test
+    fun produtoSemCaloriasAindaDaONome() {
+        val json = """{"status":1,"product":{"product_name":"Granola","brands":"Mãe Terra,Outra"}}"""
+        assertNull(OpenFoodFacts.lerProduto("789", json))
+        assertEquals("Granola (Mãe Terra)", OpenFoodFacts.lerNome(json))
+        assertNull(OpenFoodFacts.lerNome("""{"status":0}"""))
+    }
+
+    @Test
+    fun miojoETorresmoAchamOQueATacoChamaDeOutroJeito() {
+        val taco = Taco.ler(java.io.File("src/main/assets/taco.json").readText())
+        assertEquals("Macarrão, instantâneo", Busca.buscar(taco, "miojo").first().nome)
+        assertTrue(Busca.buscar(taco, "torresmo").first().nome.startsWith("Toucinho"))
     }
 }

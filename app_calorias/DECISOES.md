@@ -161,3 +161,6 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - A água de hoje aparece também no resumo, com o botão do copo.
 - No quadro de nutrientes, o mínimo ainda não alcançado hoje aparece com ⏳, não como erro.
 - A espera da IA e da internet tem "Cancelar" (o voltar também cancela). Quando falha, o aviso oferece "Tentar de novo" com a mesma foto ou o mesmo texto; a descrição digitada fica guardada até virar itens.
+- Na busca, "✨ Calcular com a IA" o que foi digitado, e "+ Criar alimento" já vem com o nome. "miojo" e "torresmo" também acham na tabela TACO.
+- Depois de lançar um item, a busca se limpa e o rodapé mostra o último, com "Desfazer".
+- Código de barras: o leitor aproxima sozinho e aceita o número digitado; etiqueta de balança do mercado (13 dígitos começando com 2) pede a busca pelo nome; produto sem calorias no Open Food Facts já vem com o nome no formulário.

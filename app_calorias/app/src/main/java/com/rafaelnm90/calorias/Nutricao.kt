@@ -979,6 +979,9 @@ fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
 fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =
     LocalDateTime.of(dia, hora).atZone(zona).toInstant().toEpochMilli().takeIf { it > inicio && it <= agora }
 
+/** EAN-13 que começa com 2 é etiqueta de balança do próprio mercado: muda a cada pesagem. */
+fun codigoDeBalanca(codigo: String): Boolean = codigo.length == 13 && codigo.startsWith("2")
+
 /**
  * O horário digitado: "20:30", "20h30", "20h" ou "2030" e "830". O teclado numérico de muitos
  * celulares não tem os dois pontos. Null quando não é um horário.
@@ -1018,7 +1021,7 @@ object Busca {
         "mexerica" to "tangerina", "bergamota" to "tangerina", "bolacha" to "biscoito", "cafezinho" to "cafe",
         "boi" to "bovina", "vaca" to "bovina", "mignon" to "mingnon", "kibe" to "quibe", "strogonoff" to "estrogonofe",
         "strogonofe" to "estrogonofe", "estrogonoff" to "estrogonofe", "cachaca" to "aguardente", "pinga" to "aguardente",
-        "papaya" to "papaia", "maizena" to "maisena",
+        "papaya" to "papaia", "maizena" to "maisena", "miojo" to "instantaneo", "torresmo" to "toucinho",
     )
 
     /** Escritos numa palavra só o que a TACO separa. */

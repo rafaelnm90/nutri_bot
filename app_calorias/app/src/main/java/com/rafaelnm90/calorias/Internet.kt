@@ -356,11 +356,11 @@ object OpenFoodFacts {
     // Só álcool e refrigerante: "en:carbonated-drinks" inclui água com gás.
     private val CATEGORIAS_QUE_PEDEM_AGUA = listOf("en:alcoholic-beverages", "en:sodas")
 
-    /**
-     * O produto pelo código de barras, com valores de 100 g, ou null se a base não
-     * tem o produto ou não tem as calorias dele.
-     */
-    suspend fun buscar(codigo: String): Alimento? = withContext(Dispatchers.IO) {
+    /** [alimento] nulo: a base conhece o produto, mas não as calorias dele; [nome] preenche o formulário. */
+    data class Produto(val alimento: Alimento?, val nome: String)
+
+    /** O produto pelo código de barras, com valores de 100 g, ou null se a base não o tem. */
+    suspend fun buscar(codigo: String): Produto? = withContext(Dispatchers.IO) {
         val url = "https://world.openfoodfacts.org/api/v2/product/$codigo.json" +
             "?fields=product_name,product_name_pt,brands,nutriments,serving_size,serving_quantity,categories_tags"
         val resposta = try {
@@ -372,7 +372,23 @@ object OpenFoodFacts {
         if (resposta.codigo != 200) {
             throw ErroParaMostrar("O Open Food Facts não respondeu (erro ${resposta.codigo}). Tente de novo.")
         }
-        lerProduto(codigo, resposta.corpo)
+        val alimento = lerProduto(codigo, resposta.corpo)
+        if (alimento != null) Produto(alimento, alimento.nome) else lerNome(resposta.corpo)?.let { Produto(null, it) }
+    }
+
+    /** O nome com a marca, quando a base tem o produto. */
+    fun lerNome(json: String): String? {
+        val raiz = JSONObject(json)
+        if (raiz.optInt("status", 0) != 1) return null
+        val produto = raiz.optJSONObject("product") ?: return null
+        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        if (nome.isBlank()) return null
+        return nomeComMarca(nome, produto.optString("brands"))
+    }
+
+    private fun nomeComMarca(nome: String, marcas: String): String {
+        val marca = marcas.substringBefore(",").trim()
+        return if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome
     }
 
     fun lerProduto(codigo: String, json: String): Alimento? {
@@ -389,13 +405,12 @@ object OpenFoodFacts {
         }
         val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
             .ifBlank { "Produto $codigo" }
-        val marca = produto.optString("brands").substringBefore(",").trim()
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
         val categorias = produto.optJSONArray("categories_tags")
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
         return Alimento(
-            nome = if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome,
+            nome = nomeComMarca(nome, produto.optString("brands")),
             kcal100 = kcal,
             prot100 = n.zeroSeFaltar("proteins_100g"),
             carb100 = n.zeroSeFaltar("carbohydrates_100g"),

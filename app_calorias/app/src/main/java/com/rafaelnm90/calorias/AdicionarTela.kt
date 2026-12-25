@@ -135,10 +135,26 @@ fun AdicionarTela(
     // O alimento salvo sendo corrigido; sem o número dele, o do mesmo código de barras.
     var editando by remember { mutableStateOf<Pair<Long?, Alimento>?>(null) }
     var apagandoSalva by remember { mutableStateOf<RefeicaoSalva?>(null) }
+    // O último lançamento, para desfazer um toque errado sem sair daqui.
+    var ultimos by remember { mutableStateOf(emptyList<Long>()) }
+    var ultimoNome by remember { mutableStateOf("") }
+    var nomeNovo by remember { mutableStateOf("") }
+
+    fun lancou(ids: List<Long>, nome: String) {
+        adicionados += ids.size
+        ultimos = ids
+        ultimoNome = nome
+        termo = ""
+    }
 
     fun adicionar(alimento: Alimento, gramas: Double) {
-        banco.adicionar(dia, refeicao, alimento, gramas)
-        adicionados++
+        lancou(listOf(banco.adicionar(dia, refeicao, alimento, gramas)), alimento.nome)
+    }
+
+    fun desfazer() {
+        ultimos.forEach { banco.apagarRegistro(it) }
+        adicionados -= ultimos.size
+        ultimos = emptyList()
     }
 
     /** Chama a IA; com itens, entrega a aoReceber; sem itens, mostra o que ela respondeu. */
@@ -189,6 +205,12 @@ fun AdicionarTela(
         }
     }
 
+    fun calcularComIa(texto: String) = pedirIa(
+        "Lendo a sua mensagem…",
+        { Gemini.estimarTexto(perfil.chaveGemini, texto) },
+        ::revisar,
+    )
+
     fun acrescentar(descricao: String) = pedirIa(
         "Incluindo no prato…",
         { Gemini.estimarTexto(perfil.chaveGemini, descricao) },
@@ -211,13 +233,19 @@ fun AdicionarTela(
             escolhido = salvo
             return
         }
+        if (codigoDeBalanca(codigo)) {
+            aviso = "Esse código é da etiqueta da balança do mercado, que muda a cada pesagem. Busque o alimento pelo nome."
+            return
+        }
         pedidos.fazer("Buscando o produto…") {
             val produto = OpenFoodFacts.buscar(codigo)
-            if (produto != null) {
+            val alimento = produto?.alimento
+            if (alimento != null) {
                 // Guardado para a próxima leitura não depender da internet.
-                banco.salvarMeuAlimento(produto)
-                escolhido = produto
+                banco.salvarMeuAlimento(alimento)
+                escolhido = alimento
             } else {
+                nomeNovo = produto?.nome.orEmpty()
                 criandoComCodigo = codigo
             }
         }
@@ -226,6 +254,9 @@ fun AdicionarTela(
     fun lerCodigo() {
         val opcoes = GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+            // Código pequeno ou amassado: aproxima sozinho e deixa digitar o número.
+            .enableAutoZoom()
+            .allowManualInput()
             .build()
         GmsBarcodeScanning.getClient(contexto, opcoes).startScan()
             .addOnSuccessListener { lido -> lido.rawValue?.let { buscarCodigo(it) } }
@@ -336,10 +367,7 @@ fun AdicionarTela(
                         items(salvas) { s ->
                             LinhaSalva(
                                 s,
-                                aoUsar = {
-                                    banco.adicionarVarios(dia, refeicao, s.itens)
-                                    adicionados += s.itens.size
-                                },
+                                aoUsar = { lancou(banco.adicionarVarios(dia, refeicao, s.itens), s.nome) },
                                 aoApagar = { apagandoSalva = s },
                             )
                         }
@@ -383,17 +411,25 @@ fun AdicionarTela(
                                 if (taco.isEmpty()) {
                                     "A tabela TACO ainda não está neste app. Use foto, código ou descrição."
                                 } else {
-                                    "Nada encontrado. Tente outra palavra ou use Descrever."
+                                    "Nada encontrado. Tente outra palavra, ou peça a conta à IA."
                                 },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 8.dp),
                             )
                         }
                     }
+                    item {
+                        TextButton(onClick = { calcularComIa(termo.trim()) }) {
+                            Text("✨ Calcular \"${termo.trim()}\" com a IA")
+                        }
+                    }
                 }
                 item {
                     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { criando = true }) { Text("+ Criar alimento") }
+                        TextButton(onClick = {
+                            nomeNovo = termo.trim().replaceFirstChar { it.uppercase() }
+                            criando = true
+                        }) { Text("+ Criar alimento") }
                         TextButton(onClick = { montandoReceita = true }) { Text("+ Criar receita") }
                     }
                 }
@@ -404,15 +440,25 @@ fun AdicionarTela(
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    when (adicionados) {
-                        0 -> "Nenhum item adicionado"
-                        1 -> "1 item adicionado"
-                        else -> "$adicionados itens adicionados"
-                    },
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when (adicionados) {
+                            0 -> "Nenhum item adicionado"
+                            1 -> "1 item adicionado"
+                            else -> "$adicionados itens adicionados"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (ultimos.isNotEmpty()) {
+                        Text(
+                            "✓ $ultimoNome",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (ultimos.isNotEmpty()) TextButton(onClick = { desfazer() }) { Text("Desfazer") }
                 Button(onClick = aoVoltar) { Text("Pronto") }
             }
         }
@@ -463,7 +509,10 @@ fun AdicionarTela(
             revisados = revisados,
             aoCorrigir = { corrigindo = it },
             aoAcrescentar = { acrescentando = true },
-            aoAdicionar = { escolhas -> escolhas.forEach { (a, g) -> adicionar(a, g) } },
+            aoAdicionar = { escolhas ->
+                val nome = escolhas.singleOrNull()?.first?.nome ?: "${escolhas.size} itens"
+                lancou(banco.adicionarVarios(dia, refeicao, escolhas), nome)
+            },
             aoFechar = {
                 revisando = false
                 revisados.clear()
@@ -542,6 +591,7 @@ fun AdicionarTela(
     if (criando || criandoComCodigo != null) {
         NovoAlimento(
             codigo = criandoComCodigo,
+            nomeInicial = nomeNovo,
             aoSalvar = { novo ->
                 banco.salvarMeuAlimento(novo)
                 escolhido = novo
@@ -549,6 +599,7 @@ fun AdicionarTela(
             aoFechar = {
                 criando = false
                 criandoComCodigo = null
+                nomeNovo = ""
             },
         )
     }
@@ -832,8 +883,9 @@ private fun NovoAlimento(
     aoFechar: () -> Unit,
     inicial: Alimento? = null,
     aoApagar: (() -> Unit)? = null,
+    nomeInicial: String = "",
 ) {
-    var nome by remember { mutableStateOf(inicial?.nome.orEmpty()) }
+    var nome by remember { mutableStateOf(inicial?.nome ?: nomeInicial) }
     var kcal by remember { mutableStateOf(inicial?.let { paraCampo(it.kcal100) }.orEmpty()) }
     var prot by remember { mutableStateOf(inicial?.let { paraCampo(it.prot100) }.orEmpty()) }
     var carb by remember { mutableStateOf(inicial?.let { paraCampo(it.carb100) }.orEmpty()) }
@@ -871,8 +923,13 @@ private fun NovoAlimento(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (inicial == null && codigo != null) {
                     Text(
-                        "O código $codigo não está no Open Food Facts. Copie os valores do rótulo " +
-                            "(por 100 g) e ele fica salvo para a próxima vez.",
+                        if (nomeInicial.isEmpty()) {
+                            "O código $codigo não está no Open Food Facts. Copie os valores do rótulo " +
+                                "(por 100 g) e ele fica salvo para a próxima vez."
+                        } else {
+                            "O Open Food Facts conhece este produto, mas sem as calorias. Copie os valores do " +
+                                "rótulo (por 100 g) e ele fica salvo para a próxima vez."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(8.dp))
