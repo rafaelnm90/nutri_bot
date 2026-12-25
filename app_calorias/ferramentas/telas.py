@@ -226,6 +226,26 @@ def anotar_copo_pelo_aviso(pasta):
     foto(pasta, "16-copo-pelo-aviso")
 
 
+def fotografar_resumo_com_perfil(pasta):
+    """Com a altura (o peso vem da aba Peso), o resumo mostra o basal nas Gastas."""
+    tocar("Ajustes")
+    tocar("Altura")
+    adb("shell", "input", "text", "175")
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Salvar", so_texto=True)
+    tocar("Diário")
+    for _ in range(9):
+        textos = [n.get("text") or "" for n in tela().iter("node")]
+        if any(t.startswith("🔥 Gastas: ") for t in textos):
+            break
+        rolar()
+    else:
+        raise SystemExit("o resumo com o perfil preenchido não mostrou o basal")
+    print(next(t for t in textos if t.startswith("🔥 Gastas: ")))
+    foto(pasta, "17-resumo-com-basal")
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
@@ -321,6 +341,11 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
     anotar_copo_pelo_aviso(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
+    fotografar_resumo_com_perfil(pasta)
 
     conferir_que_nao_fechou()
 
