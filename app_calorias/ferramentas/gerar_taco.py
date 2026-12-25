@@ -207,7 +207,10 @@ def ler_planilha(conteudo):
         for ident, item in da_aba.items():
             atual = juntos.setdefault(ident, {})
             for campo, valor in item.items():
-                if campo not in atual or (campo == "categoria" and not atual[campo]):
+                # Na aba da composição, o alimento 540 (feijoada) vem com o nome "L":
+                # vale o nome de verdade, de outra aba.
+                nome_quebrado = campo == "nome" and len(atual.get(campo, "")) <= 2 < len(valor)
+                if campo not in atual or (campo == "categoria" and not atual[campo]) or nome_quebrado:
                     atual[campo] = valor
     alimentos = [juntos[i] for i in sorted(juntos) if "kcal" in juntos[i]]
     if len(alimentos) < 300:

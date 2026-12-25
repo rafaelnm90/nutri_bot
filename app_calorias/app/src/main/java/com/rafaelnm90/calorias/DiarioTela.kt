@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -108,6 +109,13 @@ fun DiarioTela(
     val meta = Calculos.metaMacros(metaKcal)
     val total = registros.somar()
     val micros = registros.somarMicros()
+    val acucar = remember(registros) { Acucar.doDia(registros) }
+    // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
+    val categorias by produceState(emptyMap<String, String>()) {
+        value = withContext(Dispatchers.IO) { categoriaPorNome(TacoNoApp.de(contexto)) }
+    }
+    // No modo seguro (que inclui doença nos rins), proteína demais continua fora.
+    val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
     val aguaExtra = registros.aguaExtraMl()
     val metaAgua = Calculos.metaAguaMl(perfil) + aguaExtra
@@ -212,8 +220,8 @@ fun DiarioTela(
         if (ehHoje && jornada.ligada) {
             item { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
         }
-        item { Resumo(total, metaKcal, meta, gastas, ehHoje) }
-        item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano)) }
+        item { Resumo(total, metaKcal, meta, gastas, ehHoje, proteinaComTeto) }
+        item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar) }
         if (ehHoje) {
             item {
                 Ferramentas(
@@ -221,7 +229,9 @@ fun DiarioTela(
                     aoLerRotulo = { escolhendoFotoRotulo = true },
                     aoRelatorio = {
                         pedirTexto("📈 Relatório do dia", "Revendo as anotações do seu dia…") {
-                            Gemini.relatorioDoDia(perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas)
+                            Gemini.relatorioDoDia(
+                                perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas, proteinaComTeto,
+                            )
                         }
                     },
                 )
@@ -234,6 +244,7 @@ fun DiarioTela(
                 registros = registros.filter { it.refeicao == r },
                 aoAdicionar = { aoAdicionar(r) },
                 aoTocar = { editando = it },
+                aviso = { Preparo.aviso(it, it.categoria ?: categorias[it.nome]) },
             )
         }
         item {
@@ -380,7 +391,14 @@ private fun CheckInCartao(fase: Fase, aoEscolherFase: (Fase) -> Unit) {
 }
 
 @Composable
-private fun Resumo(total: Macros, metaKcal: Int, meta: Macros, gastas: Int, ehHoje: Boolean) {
+private fun Resumo(
+    total: Macros,
+    metaKcal: Int,
+    meta: Macros,
+    gastas: Int,
+    ehHoje: Boolean,
+    proteinaComTeto: Boolean,
+) {
     val restantes = metaKcal - total.kcal
     val faixa = Calculos.faixaKcal(metaKcal)
     Cartao {
@@ -428,13 +446,26 @@ private fun Resumo(total: Macros, metaKcal: Int, meta: Macros, gastas: Int, ehHo
         Text("$icone $frase", style = MaterialTheme.typography.bodyMedium, color = cor)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BarraMacro("Proteína", total.prot, Calculos.faixaProt(meta), Modifier.weight(1f))
-            BarraMacro("Carboidratos", total.carb, Calculos.faixaCarb(meta), Modifier.weight(1f))
-            BarraMacro("Gordura", total.gord, Calculos.faixaGord(meta), Modifier.weight(1f))
+            val proteina = Calculos.faixaProt(meta)
+            BarraMacro(
+                nome = "Proteína",
+                valor = total.prot,
+                icone = sinalDaProteina(total.prot, proteina, proteinaComTeto, diaEmCurso = ehHoje),
+                cheia = if (proteinaComTeto) proteina.max else proteina.min,
+                passou = proteinaComTeto && total.prot > proteina.max,
+                alvo = if (proteinaComTeto) {
+                    "${inteiro(proteina.min)} a ${inteiro(proteina.max)} g"
+                } else {
+                    "mín. ${inteiro(proteina.min)} g"
+                },
+                modifier = Modifier.weight(1f),
+            )
+            BarraDaFaixa("Carboidratos", total.carb, Calculos.faixaCarb(meta), Modifier.weight(1f))
+            BarraDaFaixa("Gordura", total.gord, Calculos.faixaGord(meta), Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "O que vale é ficar dentro da faixa: abaixo dela você perde massa magra, e acima acumula gordura.",
+            "A faixa é o alvo do dia. O que muda o peso é a média das semanas: um dia fora não estraga nada.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -450,30 +481,47 @@ private fun RowScope.Numero(valor: String, rotulo: String) {
     }
 }
 
+/** Carboidratos e gordura: a faixa de sempre, com ❌ acima dela. */
 @Composable
-private fun BarraMacro(nome: String, valor: Double, faixa: Faixa, modifier: Modifier) {
-    val icone = when {
-        valor in faixa -> "✅"
-        valor > faixa.max -> "❌"
-        else -> ""
-    }
+private fun BarraDaFaixa(nome: String, valor: Double, faixa: Faixa, modifier: Modifier) {
+    BarraMacro(
+        nome = nome,
+        valor = valor,
+        icone = when {
+            valor in faixa -> "✅"
+            valor > faixa.max -> "❌"
+            else -> ""
+        },
+        cheia = faixa.max,
+        passou = valor > faixa.max,
+        alvo = "${inteiro(faixa.min)} a ${inteiro(faixa.max)} g",
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun BarraMacro(
+    nome: String,
+    valor: Double,
+    icone: String,
+    cheia: Double,
+    passou: Boolean,
+    alvo: String,
+    modifier: Modifier,
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$nome $icone", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
-            progress = { fracao(valor, faixa.max) },
+            progress = { fracao(valor, cheia) },
             modifier = Modifier.fillMaxWidth(),
-            color = if (valor > faixa.max) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            color = if (passou) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             strokeCap = StrokeCap.Round,
         )
         Spacer(Modifier.height(4.dp))
         Text("${inteiro(valor)} g", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-        Text(
-            "${inteiro(faixa.min)} a ${inteiro(faixa.max)} g",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(alvo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -481,9 +529,11 @@ private fun fracao(valor: Double, meta: Double): Float =
     if (meta <= 0) 0f else (valor / meta).toFloat().coerceIn(0f, 1f)
 
 @Composable
-private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
+private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar: AcucarDoDia) {
     var aberto by remember { mutableStateOf(false) }
-    val fora = metas.count { !it.ok(it.ler(micros)) }
+    fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
+    val fora = metas.count { !it.ok(valorDe(it)) }
+    val semAcucar = acucar.semDado.isNotEmpty()
     Cartao {
         Row(
             Modifier
@@ -494,7 +544,8 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
             Column(Modifier.weight(1f)) {
                 Text("🔬 Nutrientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (fora == 0) "Todos dentro da meta" else "$fora fora da meta",
+                    (if (fora == 0) "Todos dentro da meta" else "$fora fora da meta") +
+                        if (semAcucar) " (açúcar incompleto)" else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -503,8 +554,10 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
         if (aberto) {
             Spacer(Modifier.height(8.dp))
             metas.forEach { m ->
-                val valor = m.ler(micros)
+                val valor = valorDe(m)
                 val ok = m.ok(valor)
+                // Sem o açúcar de algum item, abaixo do máximo não dá para dizer que está dentro.
+                val duvida = m.nome == MetasNutrientes.ACUCAR && semAcucar && ok
                 val alvo = when (m.tipo) {
                     TipoMeta.MINIMO -> "mín. ${inteiro(m.valor)} ${m.unidade}"
                     TipoMeta.MAXIMO -> "máx. ${inteiro(m.valor)} ${m.unidade}"
@@ -518,7 +571,7 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "$alvo ${if (ok) "✅" else "❌"}",
+                        "$alvo ${if (duvida) "❔" else if (ok) "✅" else "❌"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -526,14 +579,24 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
                 LinearProgressIndicator(
                     progress = { fracao(valor, m.teto ?: m.valor) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (ok) COR_OK else MaterialTheme.colorScheme.error,
+                    color = if (duvida) COR_AVISO else if (ok) COR_OK else MaterialTheme.colorScheme.error,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     strokeCap = StrokeCap.Round,
                 )
+                if (m.nome == MetasNutrientes.ACUCAR && semAcucar) {
+                    val nomes = acucar.semDado.take(3).joinToString("; ") +
+                        if (acucar.semDado.size > 3) " e mais ${acucar.semDado.size - 3}" else ""
+                    Text(
+                        "Pelo menos isso: não dá para saber o açúcar de $nomes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = COR_AVISO,
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Valores estimados. A tabela TACO não traz açúcar: ele só conta nos itens da IA e do código de barras.",
+                "Valores estimados. A tabela TACO não traz o açúcar: no açúcar, mel, suco e refrigerante dela, o app " +
+                    "conta o carboidrato; nos doces, não dá para saber (❔).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -575,6 +638,7 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
     val ultimo = remember(versao) { banco.ultimoJejumEncerrado() }
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pedindoHora by remember { mutableStateOf(false) }
+    var pedindoFim by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
@@ -587,6 +651,7 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             val passou = agora - atual.inicio
             val metaMs = metaHoras * 3_600_000L
             val fim = LocalDateTime.ofInstant(Instant.ofEpochMilli(atual.inicio + metaMs), ZoneId.systemDefault())
+            val esquecido = jejumEsquecido(atual.inicio, metaHoras, agora)
             Text("⏳ Em jejum", fontWeight = FontWeight.Bold)
             Text(duracao(passou), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
@@ -599,16 +664,24 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (passou >= metaMs) {
+                if (esquecido) {
+                    "Passou bem da meta. Se você já comeu, diga a que horas, para o jejum não ficar errado."
+                } else if (passou >= metaMs) {
                     "Meta de $metaHoras h cumprida! 🎉"
                 } else {
                     "Meta de $metaHoras h: termina às ${fim.format(HORA)}"
                 },
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (esquecido) COR_AVISO else Color.Unspecified,
             )
             Spacer(Modifier.height(8.dp))
+            if (esquecido) Button(onClick = { pedindoFim = true }) { Text("Comi às…") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { banco.encerrarJejum() }) { Text("Encerrar jejum") }
+                if (esquecido) {
+                    OutlinedButton(onClick = { banco.encerrarJejum() }) { Text("Encerrar agora") }
+                } else {
+                    Button(onClick = { banco.encerrarJejum() }) { Text("Encerrar jejum") }
+                }
                 OutlinedButton(onClick = { pedindoHora = true }) { Text("Mudar início") }
             }
         } else {
@@ -634,6 +707,69 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             aoFechar = { pedindoHora = false },
         )
     }
+    if (pedindoFim && atual != null) {
+        PedirFimDoJejum(
+            inicio = atual.inicio,
+            aoConfirmar = { fim -> banco.encerrarJejum(fim) },
+            aoFechar = { pedindoFim = false },
+        )
+    }
+}
+
+/** Dia e hora em que a pessoa voltou a comer, num jejum que ficou aberto. */
+@Composable
+private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar: () -> Unit) {
+    val zona = ZoneId.systemDefault()
+    val primeiroDia = Instant.ofEpochMilli(inicio).atZone(zona).toLocalDate()
+    val hoje = LocalDate.now()
+    // O mais comum: parou de comer à noite e voltou no dia seguinte.
+    var dia by remember { mutableStateOf(if (primeiroDia < hoje) primeiroDia.plusDays(1) else hoje) }
+    var texto by remember { mutableStateOf("") }
+    val hora = lerHora(texto)
+    val fim = hora?.let { fimDoJejum(inicio, dia, it, System.currentTimeMillis(), zona) }
+    AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Quando você voltou a comer?") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { dia = dia.minusDays(1) }, enabled = dia > primeiroDia) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Dia anterior")
+                    }
+                    Text(tituloDoDia(dia.toString()), Modifier.weight(1f), textAlign = TextAlign.Center)
+                    IconButton(onClick = { dia = dia.plusDays(1) }, enabled = dia < hoje) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo dia")
+                    }
+                }
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    label = { Text("Horário (ex.: 12:30)") },
+                    isError = texto.isNotBlank() && fim == null,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when {
+                        fim != null -> "Jejum de ${duracao(fim - inicio)}"
+                        hora != null -> "Esse horário é antes do início do jejum ou ainda não chegou."
+                        else -> "Escolha o dia e escreva o horário."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = fim != null,
+                onClick = {
+                    fim?.let(aoConfirmar)
+                    aoFechar()
+                },
+            ) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
+    )
 }
 
 /** Pede um horário (ex.: 20:30). Horário depois de agora vale como de ontem. */
@@ -688,6 +824,7 @@ private fun RefeicaoCartao(
     registros: List<Registro>,
     aoAdicionar: () -> Unit,
     aoTocar: (Registro) -> Unit,
+    aviso: (Alimento) -> String?,
 ) {
     val soma = registros.somar()
     Cartao {
@@ -720,6 +857,9 @@ private fun RefeicaoCartao(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        aviso(r.alimento)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
+                        }
                     }
                     Text("${inteiro(r.kcal)} kcal", style = MaterialTheme.typography.bodyMedium)
                 }

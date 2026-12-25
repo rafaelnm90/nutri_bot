@@ -3,16 +3,21 @@ package com.rafaelnm90.calorias
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import javax.net.ssl.SSLException
 
 class NutricaoTeste {
@@ -364,6 +369,224 @@ class NutricaoTeste {
     fun buscaNaoRepeteOMesmoNome() {
         val repetida = tabela + Alimento("Feijao, Carioca, cozido", 80.0, 5.0, 14.0, 0.5, origem = ORIGEM_MEU)
         assertEquals(1, Busca.buscar(repetida, "feijão").size)
+    }
+
+    // A tabela de verdade, a mesma que o app carrega (o teste roda na pasta do módulo).
+    private val taco by lazy { Taco.ler(File("src/main/assets/taco.json").readText()) }
+
+    private fun daTaco(nome: String) = taco.first { it.nome == nome }
+
+    @Test
+    fun buscaNaTacoPoeOCozidoEOComumPrimeiro() {
+        fun primeiro(termo: String) = Busca.buscar(taco, termo).first().nome
+        assertEquals("Arroz, tipo 1, cozido", primeiro("arroz"))
+        assertEquals(
+            listOf("Feijão, carioca, cozido", "Feijão, preto, cozido"),
+            Busca.buscar(taco, "feijao").take(2).map { it.nome },
+        )
+        assertEquals("Frango, peito, sem pele, grelhado", primeiro("frango"))
+        assertEquals("Ovo, de galinha, inteiro, cozido/10minutos", primeiro("ovos"))
+        assertEquals("Queijo, mozarela", primeiro("mussarela"))
+        assertEquals("Café, infusão 10%", primeiro("cafe"))
+        assertEquals("Banana, prata, crua", primeiro("banana"))
+        assertEquals("Pão, trigo, francês", primeiro("pão francês"))
+        assertEquals("Pão, trigo, forma, integral", primeiro("pao de forma"))
+        assertEquals("Mandioca, cozida", primeiro("aipim"))
+        assertTrue(primeiro("carne moída"), primeiro("carne moída").endsWith("cozido"))
+        // "maca" é o começo de "macarrao", mas a palavra inteira vem antes.
+        val maca = Busca.buscar(taco, "maçã").map { it.nome }
+        assertTrue(maca.toString(), maca.take(2).all { it.startsWith("Maçã") })
+        assertTrue(Busca.buscar(taco, "peixe").isNotEmpty())
+        assertTrue(Busca.buscar(taco, "peixe").none { it.categoria != "Pescados e frutos do mar" })
+        // A planilha oficial traz a feijoada com o nome "L"; o gerador pega o da outra aba.
+        assertEquals("Feijoada", primeiro("feijoada"))
+        assertTrue(taco.none { it.nome.length <= 2 })
+    }
+
+    @Test
+    fun cruJaUsadoNaoPassaNaFrenteDoCozido() {
+        // O recente volta do banco sem a categoria: a busca a acha na TACO pelo nome.
+        val cru = daTaco("Arroz, tipo 1, cru").copy(categoria = null, porcaoG = 150.0)
+        val nomes = Busca.buscar(listOf(cru) + taco, "arroz", usados = listOf(cru)).map { it.nome }
+        assertEquals("Arroz, tipo 1, cozido", nomes.first())
+        assertEquals("Arroz, tipo 1, cru", nomes.first { it.endsWith("cru") })
+        val integral = daTaco("Arroz, integral, cozido")
+        assertEquals(
+            "Arroz, integral, cozido",
+            Busca.buscar(listOf(integral) + taco, "arroz", usados = listOf(integral)).first().nome,
+        )
+    }
+
+    @Test
+    fun avisoDoPesoCruEDoPo() {
+        fun aviso(nome: String) = Preparo.aviso(daTaco(nome))
+        assertEquals(Preparo.AVISO_CRU, aviso("Arroz, tipo 1, cru"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Carne, bovina, patinho, sem gordura, cru"))
+        assertEquals(Preparo.AVISO_PO, aviso("Leite, de vaca, integral, pó"))
+        assertEquals(Preparo.AVISO_PO, aviso("Café, pó, torrado"))
+        assertEquals(Preparo.AVISO_PO, aviso("Farinha, láctea, de cereais"))
+        assertEquals(Preparo.AVISO_PO, aviso("Cereais, mingau, milho, infantil"))
+        assertEquals(Preparo.AVISO_MISTURA, aviso("Bolo, mistura para"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Macarrão, instantâneo"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Batata, doce, crua"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Mandioca, crua"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Pão, de queijo, cru"))
+        assertNull(aviso("Farinha, de mandioca, crua"))
+        assertNull(aviso("Cenoura, crua"))
+        assertNull(aviso("Arroz, tipo 1, cozido"))
+        assertNull(aviso("Banana, prata, crua"))
+        assertNull(aviso("Aveia, flocos, crua"))
+        assertNull(aviso("Tomate, com semente, cru"))
+        // Nos alimentos da pessoa, o nome é o que ela escreveu.
+        assertNull(Preparo.aviso(Alimento("Arroz cru", 358.0, 7.0, 79.0, 0.3, origem = ORIGEM_MEU)))
+    }
+
+    @Test
+    fun dicaQuandoATabelaNaoTemOQueSeCome() {
+        assertTrue(Busca.dica("leite integral")!!.contains("leite de caixinha"))
+        assertTrue(Busca.dica("macarrão")!!.contains("macarrão cru"))
+        assertNull(Busca.dica("leite condensado"))
+        assertNull(Busca.dica("leite de soja"))
+        assertNull(Busca.dica("leite de amêndoas"))
+        assertNull(Busca.dica("arroz"))
+        // As dicas valem enquanto a tabela não tiver o leite líquido e o macarrão cozido.
+        assertTrue(taco.none { it.nome.startsWith("Leite, de vaca") && !it.nome.endsWith("pó") && "achocolatado" !in it.nome })
+        assertTrue(taco.none { it.nome.startsWith("Macarrão") && "cozido" in it.nome })
+    }
+
+    // --- Proteína, açúcar e jejum ---
+
+    @Test
+    fun proteinaEMinimoETetoSoNoModoSeguro() {
+        val faixa = Faixa(135.0, 165.0)
+        assertEquals("⏳", sinalDaProteina(80.0, faixa, comTeto = false, diaEmCurso = true))
+        assertEquals("❌", sinalDaProteina(80.0, faixa, comTeto = false, diaEmCurso = false))
+        assertEquals("✅", sinalDaProteina(200.0, faixa, comTeto = false, diaEmCurso = false))
+        assertEquals("❌", sinalDaProteina(200.0, faixa, comTeto = true, diaEmCurso = false))
+        assertEquals("✅", sinalDaProteina(150.0, faixa, comTeto = true, diaEmCurso = false))
+    }
+
+    @Test
+    fun acucarDaTacoPeloCarboidratoEDocesSemDado() {
+        fun por100(nome: String) = Acucar.por100(daTaco(nome))
+        assertEquals(8.66, por100("Refrigerante, tipo cola")!!, 0.01)
+        assertTrue(por100("Açúcar, refinado")!! > 99)
+        assertTrue(por100("Laranja, pêra, suco")!! > 5)
+        assertEquals(0.0, por100("Arroz, tipo 1, cozido")!!, 0.0)
+        assertEquals(0.0, por100("Batata, doce, cozida")!!, 0.0)
+        assertEquals(0.0, por100("Biscoito, polvilho doce")!!, 0.0)
+        assertEquals(0.0, por100("Chá, erva-doce, infusão 5%")!!, 0.0)
+        assertEquals(0.0, por100("Corvina de água doce, crua")!!, 0.0)
+        assertNull(por100("Bolo, pronto, chocolate"))
+        assertNull(por100("Biscoito, doce, maisena"))
+        assertNull(por100("Goiaba, doce em pasta"))
+        assertNull(por100("Leite, condensado"))
+        assertNull(por100("Chocolate, ao leite"))
+        for (adocado in listOf(
+            "Paçoca, amendoim", "Pé-de-moleque, amendoim", "Açaí, polpa, com xarope de guaraná e glucose",
+            "Farinha, láctea, de cereais", "Bebida láctea, pêssego", "Leite, fermentado",
+            "Queijo, petit suisse, morango", "Curau, milho verde", "Curau, milho verde, mistura para",
+            "Canjica, com leite integral", "Cereal matinal, milho", "Cereais, mingau, milho, infantil",
+            "Cereais, mistura para vitamina, trigo, cevada e aveia", "Chantilly, spray, com gordura vegetal",
+            "Pamonha, barra para cozimento, pré-cozida",
+        )) {
+            assertNull(adocado, por100(adocado))
+        }
+        // A IA estima o açúcar; no código de barras e nos alimentos da pessoa, zero pode ser falta de dado.
+        val bolo = Alimento("Bolo de banana", 300.0, 5.0, 50.0, 9.0, origem = ORIGEM_IA)
+        assertEquals(0.0, Acucar.por100(bolo)!!, 0.0)
+        assertNull(Acucar.por100(bolo.copy(origem = ORIGEM_MEU)))
+        assertNull(Acucar.por100(Alimento("Refrigerante de uva", 45.0, 0.0, 11.0, 0.0, pedeAgua = true, origem = ORIGEM_OFF)))
+        assertEquals(0.0, Acucar.por100(Alimento("Chocolate zero", 400.0, 8.0, 40.0, 30.0, origem = ORIGEM_OFF))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Peito de frango", 110.0, 23.0, 0.0, 2.0, origem = ORIGEM_MEU))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Purê de batata doce", 90.0, 1.0, 20.0, 0.5, origem = ORIGEM_MEU))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Frango recheado", 180.0, 20.0, 8.0, 8.0, origem = ORIGEM_MEU))!!, 0.0)
+        assertNull(Acucar.por100(Alimento("Biscoito recheado", 470.0, 6.0, 70.0, 20.0, origem = ORIGEM_OFF)))
+        for (doce in listOf(
+            "Mel", "Açúcar mascavo", "Rapadura", "Paçoca", "Pé de moleque", "Bombom", "Wafer de morango",
+            "Creme de avelã", "Leite fermentado", "Bebida láctea", "Granola",
+        )) {
+            assertNull(doce, Acucar.por100(Alimento(doce, 300.0, 5.0, 70.0, 5.0, origem = ORIGEM_OFF)))
+        }
+        assertEquals(0.0, Acucar.por100(Alimento("Granola sem açúcar", 400.0, 10.0, 60.0, 12.0, origem = ORIGEM_OFF))!!, 0.0)
+    }
+
+    @Test
+    fun acucarDoDiaSomaOQueSeSabeEDizOQueFalta() {
+        fun comeu(nome: String, gramas: Double) = Registro(0, "2026-12-25", Refeicao.LANCHES, daTaco(nome), gramas)
+        val dia = Acucar.doDia(
+            listOf(
+                comeu("Refrigerante, tipo cola", 200.0),
+                comeu("Bolo, pronto, chocolate", 60.0),
+                comeu("Bolo, pronto, chocolate", 60.0),
+            )
+        )
+        assertEquals(17.32, dia.gramas, 0.01)
+        assertEquals(listOf("Bolo, pronto, chocolate"), dia.semDado)
+    }
+
+    @Test
+    fun jejumMuitoAlemDaMetaEEsquecido() {
+        val hora = 3_600_000L
+        assertFalse(jejumEsquecido(0, 16, 20 * hora))
+        assertTrue(jejumEsquecido(0, 16, 20 * hora + 1))
+    }
+
+    @Test
+    fun lembreteDeComidaSemNadaLancadoPedeParaRegistrar() {
+        val vazio = Lembretes.textoComida(Objetivo.PERDER, algoLancado = false, falta = "2.000")
+        assertTrue(vazio, vazio.contains("Se já comeu, registre"))
+        assertFalse(vazio, vazio.contains("comendo menos"))
+        assertTrue(Lembretes.textoComida(Objetivo.PERDER, algoLancado = true, falta = "800").contains("comendo menos"))
+    }
+
+    @Test
+    fun relatorioDoDiaDaAMetaDeProteinaENaoDescontaExercicio() {
+        val pedido = Gemini.textoRelatorio(Objetivo.PERDER, 2000, Macros(1800.0, 90.0, 200.0, 60.0), 1500, 2800, 300)
+        assertTrue(pedido, pedido.contains("meta: pelo menos 135 g"))
+        assertTrue(pedido, pedido.contains("não desconte o exercício"))
+    }
+
+    @Test
+    fun pedidoDosItensPedeOOleoAParte() {
+        var corpo = ""
+        val original = Gemini.enviar
+        Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
+        try {
+            runCatching { runBlocking { Gemini.estimarTexto("chave-do-teste", "arroz e feijão") } }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertTrue(corpo, corpo.contains("para a pessoa tirar o que"))
+    }
+
+    @Test
+    fun correcaoDeUmItemNaoPedeOOleoDeNovo() {
+        var corpo = ""
+        val original = Gemini.enviar
+        Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
+        try {
+            val arroz = ItemEstimado("Arroz", 150.0, 192.0, 3.8, 42.0, 0.3, Micros.ZERO, 0.0)
+            runCatching { runBlocking { Gemini.corrigirItem("chave-do-teste", arroz, "foram 200 g") } }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertFalse(corpo, corpo.contains("para a pessoa tirar o que"))
+        assertTrue(corpo, corpo.contains("já estão na lista"))
+    }
+
+    @Test
+    fun fimDoJejumNoDiaEscolhidoEDentroDoJejum() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        fun instante(texto: String) = LocalDateTime.parse(texto).atZone(zona).toInstant().toEpochMilli()
+        val inicio = instante("2026-12-21T20:00")
+        val agora = instante("2026-12-23T09:00")
+        fun fim(dia: String, hora: String) =
+            fimDoJejum(inicio, LocalDate.parse(dia), LocalTime.parse(hora), agora, zona)
+        // Voltou a comer na manhã seguinte, mesmo abrindo o app só dois dias depois.
+        assertEquals(instante("2026-12-22T08:00"), fim("2026-12-22", "08:00"))
+        assertNull(fim("2026-12-21", "19:00"))
+        assertNull(fim("2026-12-23", "10:00"))
     }
 
     // --- Respostas da IA ---
@@ -1493,5 +1716,46 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         }
         val erro = assertThrows(ConnectException::class.java) { conectar(conexao) }
         assertTrue(erro.message.orEmpty().contains("failed to connect after 15000ms"))
+    }
+
+    @Test
+    fun buscasDoDiaADiaAchamOAlimentoCerto() {
+        fun primeiro(termo: String) = Busca.buscar(taco, termo).firstOrNull()?.nome
+        listOf(
+            "arroz branco" to "Arroz, tipo 1, cozido",
+            "açúcar branco" to "Açúcar, refinado",
+            "queijo branco" to "Queijo, minas, frescal",
+            "café preto" to "Café, infusão 10%",
+            "cafezinho" to "Café, infusão 10%",
+            "café sem açúcar" to "Café, infusão 10%",
+            "coca" to "Refrigerante, tipo cola",
+            "coca cola" to "Refrigerante, tipo cola",
+            "goiaba" to "Goiaba, vermelha, com casca, crua",
+            "castanha do pará" to "Castanha-do-Brasil, crua",
+            "bife" to "Carne, bovina, patinho, sem gordura, grelhado",
+            "bife de fígado" to "Carne, bovina, fígado, grelhado",
+            "bife de frango" to "Frango, peito, sem pele, grelhado",
+            "filé de frango" to "Frango, peito, sem pele, grelhado",
+            "filé mignon" to "Carne, bovina, filé mingnon, sem gordura, grelhado",
+            "leite de soja" to "Soja, extrato solúvel, natural, fluido",
+            "mandioquinha" to "Batata, baroa, cozida",
+            "nozes" to "Noz, crua",
+            "suco de laranja" to "Laranja, pêra, suco",
+        ).forEach { (termo, nome) -> assertEquals(termo, nome, primeiro(termo)) }
+        listOf("strogonoff", "kibe", "contrafilé", "carne de porco", "bolacha recheada", "vagens", "amendoins",
+            "hambúrgueres", "quindins", "papaya", "maizena", "molho de soja", "ervilha em lata", "isotônico")
+            .forEach { assertNotNull(it, primeiro(it)) }
+        assertTrue(primeiro("bolacha recheada")!!.contains("recheado"))
+        // A TACO não tem refrigerante zero: melhor não achar do que mostrar o com açúcar.
+        assertNull(primeiro("coca zero"))
+    }
+
+    @Test
+    fun doceNoPluralOuZeroLactoseNaoViraZeroDeAcucar() {
+        fun meu(nome: String, carb: Double) = Alimento(nome, 300.0, 5.0, carb, 10.0, origem = ORIGEM_MEU)
+        listOf("Doce de leite zero lactose", "Cookies de baunilha", "Bombons sortidos", "Iogurte sabor morango")
+            .forEach { assertNull(it, Acucar.por100(meu(it, 50.0))) }
+        assertEquals(0.0, Acucar.por100(meu("Refrigerante zero", 0.0))!!, 0.001)
+        assertEquals(0.0, Acucar.por100(meu("Bolo diet", 30.0))!!, 0.001)
     }
 }

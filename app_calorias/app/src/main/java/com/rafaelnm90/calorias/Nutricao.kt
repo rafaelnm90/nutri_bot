@@ -4,6 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -13,10 +16,11 @@ import kotlin.math.roundToInt
 
 /*
  * Regras de nutrição do app, sem nada de tela nem de Android: metas de calorias,
- * macros, água e micronutrientes, fases da dieta e check-in semanal, busca de
- * alimentos, leitura das respostas da IA, a decisão dos lembretes e a jornada de
- * hábitos (etapas, semanas e a bebida com açúcar achada no diário). Usado pelas
- * telas, pelos lembretes e pelos testes locais (app/src/test).
+ * macros, água e micronutrientes, o açúcar do dia, fases da dieta e check-in
+ * semanal, busca de alimentos (e o aviso do peso cru ou em pó), leitura das
+ * respostas da IA, a decisão dos lembretes e a jornada de hábitos (etapas,
+ * semanas e a bebida com açúcar achada no diário). Usado pelas telas, pelos
+ * lembretes e pelos testes locais (app/src/test).
  *
  * As regras vêm do nutri_bot do Rafael (DECISOES.md, "Regras do nutri_bot").
  */
@@ -195,6 +199,17 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
+/**
+ * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
+ * dia em curso e ❌ nos que passaram; acima, ✅. [comTeto]: no modo seguro da jornada,
+ * que inclui doença nos rins, o excesso continua ❌.
+ */
+fun sinalDaProteina(valor: Double, faixa: Faixa, comTeto: Boolean, diaEmCurso: Boolean): String = when {
+    valor < faixa.min -> if (diaEmCurso) "⏳" else "❌"
+    comTeto && valor > faixa.max -> "❌"
+    else -> "✅"
+}
+
 object Calculos {
     private const val META_SEM_PERFIL = 2000
     private const val AGUA_SEM_PERFIL = 2000
@@ -274,13 +289,16 @@ data class MetaNutriente(
 }
 
 object MetasNutrientes {
+    /** O açúcar não vem na TACO: o resumo conta ele à parte (objeto Acucar). */
+    const val ACUCAR = "Açúcar"
+
     /** As metas do nutri_bot, por idade e sexo (DRIs), na ordem em que aparecem no resumo. */
     fun de(p: Perfil, anoAtual: Int): List<MetaNutriente> {
         val idade = p.idade(anoAtual)
         val mulher = p.sexo == Sexo.FEMININO
         return listOf(
             MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra },
-            MetaNutriente("Açúcar", "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
+            MetaNutriente(ACUCAR, "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
             MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
             MetaNutriente(
                 "Cálcio", "🥛", "mg", TipoMeta.MINIMO,
@@ -402,7 +420,38 @@ object Lembretes {
         val espera = if (atraso > 0.50) 3.0 else 5.0
         return horasDesdeUltimo >= espera
     }
+
+    /**
+     * O texto do lembrete de comida. Sem nada lançado no dia, pode ser só o registro que
+     * falta, e o aviso de comer pouco não cabe. [falta]: as kcal já escritas como na tela.
+     */
+    fun textoComida(objetivo: Objetivo, algoLancado: Boolean, falta: String): String {
+        if (!algoLancado) {
+            return "Ainda não há nada lançado hoje. Se já comeu, registre no app; se não, é hora de comer: " +
+                "faltam $falta kcal. 🍽️"
+        }
+        val alerta = when (objetivo) {
+            Objetivo.GANHAR -> "Você está atrasado no superávit para este horário. Lembre-se: precisa comer para construir músculos."
+            Objetivo.PERDER -> "Você está comendo menos do que o planejado para este horário. Cuidado com intervalos grandes: eles trazem fome e exagero mais tarde."
+            Objetivo.MANTER -> "Você está um pouco atrasado na energia do dia."
+        }
+        return "$alerta Ainda faltam $falta kcal hoje. Depois, registre no app. 🍽️"
+    }
 }
+
+/** Folga depois da meta do jejum antes de o app achar que ele ficou aberto por esquecimento. */
+const val FOLGA_DO_JEJUM_HORAS = 4
+
+/**
+ * Jejum que passou muito da meta: quase sempre a pessoa comeu e não encerrou. Aí os
+ * lembretes de comida voltam e o cartão pergunta quando ela voltou a comer.
+ */
+fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
+    agora - inicio > (metaHoras + FOLGA_DO_JEJUM_HORAS) * 3_600_000L
+
+/** O instante em que a pessoa voltou a comer; null se for antes do início do jejum ou ainda não chegou. */
+fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =
+    LocalDateTime.of(dia, hora).atZone(zona).toInstant().toEpochMilli().takeIf { it > inicio && it <= agora }
 
 object Busca {
     private val acentos = Regex("\\p{M}+")
@@ -414,25 +463,357 @@ object Busca {
 
     fun palavras(texto: String) = normalizar(texto).split(separadores).filter { it.isNotBlank() }
 
+    /** Palavras de ligação: "pão de forma" também acha "Pão, trigo, forma". */
+    private val LIGACOES = setOf(
+        "de", "da", "do", "das", "dos", "e", "o", "a", "os", "as", "em", "no", "na", "nos", "nas", "um", "uma",
+    )
+
+    /** Como se fala e como a TACO escreve. */
+    private val SINONIMOS = mapOf(
+        "mussarela" to "mozarela", "mucarela" to "mozarela", "mussarella" to "mozarela", "mozzarella" to "mozarela",
+        "macaxeira" to "mandioca", "aipim" to "mandioca", "jerimum" to "abobora",
+        "mexerica" to "tangerina", "bergamota" to "tangerina", "bolacha" to "biscoito", "cafezinho" to "cafe",
+        "boi" to "bovina", "vaca" to "bovina", "mignon" to "mingnon", "kibe" to "quibe", "strogonoff" to "estrogonofe",
+        "strogonofe" to "estrogonofe", "estrogonoff" to "estrogonofe", "cachaca" to "aguardente", "pinga" to "aguardente",
+        "papaya" to "papaia", "maizena" to "maisena",
+    )
+
+    /** Escritos numa palavra só o que a TACO separa. */
+    private val EXPRESSOES = mapOf("contrafile" to "contra file")
+
+    /** "Café sem açúcar" é o café: com estas, o "sem açúcar" sai da busca. */
+    private val SEM_ACUCAR_E_O_COMUM = setOf("cafe", "cafezinho", "cha", "suco", "leite", "iogurte", "vitamina")
+
+    private val GENERO = listOf(
+        "cozido" to "cozida", "cru" to "crua", "grelhado" to "grelhada", "frito" to "frita",
+        "assado" to "assada", "moido" to "moida", "refogado" to "refogada", "congelado" to "congelada",
+        "recheado" to "recheada", "isotonico" to "isotonica",
+    ).flatMap { (a, b) -> listOf(a to b, b to a) }.toMap()
+
+    private val PREPARADOS = setOf(
+        "cozido", "cozida", "grelhado", "grelhada", "frito", "frita", "assado", "assada", "refogado", "refogada",
+    )
+
+    /** Os mais comuns no prato: vêm primeiro entre os parecidos. */
+    private val COMUNS = listOf(
+        "Arroz, tipo 1, cozido", "Feijão, carioca, cozido", "Feijão, preto, cozido",
+        "Carne, bovina, patinho, sem gordura, grelhado", "Frango, peito, sem pele, grelhado",
+        "Ovo, de galinha, inteiro, cozido/10minutos", "Ovo, de galinha, inteiro, frito",
+        "Pão, trigo, francês", "Pão, trigo, forma, integral", "Banana, prata, crua", "Banana, nanica, crua",
+        "Maçã, Fuji, com casca, crua", "Laranja, pêra, crua", "Batata, inglesa, cozida", "Batata, doce, cozida",
+        "Mandioca, cozida", "Tomate, com semente, cru", "Alface, crespa, crua", "Café, infusão 10%",
+        "Queijo, mozarela", "Iogurte, natural", "Açúcar, refinado", "Óleo, de soja",
+        "Azeite, de oliva, extra virgem", "Manteiga, com sal", "Aveia, flocos, crua", "Cerveja, pilsen 2",
+        "Refrigerante, tipo cola", "Goiaba, vermelha, com casca, crua", "Laranja, pêra, suco",
+    ).map { normalizar(it) }
+
+    /** As formas que também valem para uma palavra digitada: sinônimo, singular, masculino e feminino. */
+    private fun variantes(palavra: String): List<String> {
+        val formas = mutableListOf(palavra)
+        SINONIMOS[palavra]?.let { formas += it }
+        if (palavra.length >= 4) {
+            when {
+                palavra.endsWith("oes") || palavra.endsWith("aes") -> formas += palavra.dropLast(3) + "ao"
+                palavra.endsWith("eis") -> formas += palavra.dropLast(3) + "el"
+                palavra.endsWith("ais") -> formas += palavra.dropLast(3) + "al"
+                // "amendoins" e "vagens"; "nozes" e "hambúrgueres".
+                palavra.endsWith("ns") -> formas += listOf(palavra.dropLast(2) + "m", palavra.dropLast(1))
+                palavra.endsWith("res") || palavra.endsWith("zes") ->
+                    formas += listOf(palavra.dropLast(2), palavra.dropLast(1))
+                palavra.endsWith("s") -> formas += palavra.dropLast(1)
+            }
+        }
+        return (formas + formas.mapNotNull { GENERO[it] }).distinct()
+    }
+
+    /** As palavras que procuram: sem as de ligação, a não ser que só haja elas. */
+    private fun procuradas(termo: String): List<String> {
+        var texto = normalizar(termo)
+        for ((junto, separado) in EXPRESSOES) texto = texto.replace(junto, separado)
+        var todas = palavras(texto)
+        if (todas.any { it in SEM_ACUCAR_E_O_COMUM }) {
+            val sem = todas.indices.firstOrNull { todas[it] == "sem" && todas.getOrNull(it + 1) == "acucar" }
+            if (sem != null) todas = todas.filterIndexed { i, _ -> i != sem && i != sem + 1 }
+        }
+        return todas.filterNot { it in LIGACOES }.ifEmpty { todas }
+    }
+
+    private class Achado(
+        val alimento: Alimento,
+        val naoComeca: Int,
+        val inexato: Int,
+        val noFim: Int,
+        val naoUsado: Int,
+        val comum: Int,
+        val semPreparo: Int,
+    )
+
+    /** Nomes do dia a dia que a TACO não escreve e que valem como o começo do nome. */
+    private fun apelidosDoComeco(a: Alimento, nome: String): List<String> = when {
+        a.origem != ORIGEM_TACO -> emptyList()
+        nome.startsWith("carne, bovina,") && "grelhad" in nome -> listOf("bife")
+        nome == "frango, peito, sem pele, grelhado" -> listOf("bife")
+        nome == "refrigerante, tipo cola" -> listOf("coca")
+        else -> emptyList()
+    }
+
+    /** Os outros nomes do dia a dia, que só ajudam a achar. */
+    private fun apelidos(a: Alimento, nome: String, categoria: String?): List<String> {
+        if (a.origem != ORIGEM_TACO) return emptyList()
+        val primeira = nome.substringBefore(",").trim()
+        return buildList {
+            // Os peixes da TACO não têm "peixe" no nome: vale a categoria.
+            if (categoria == "Pescados e frutos do mar" && primeira !in setOf("camarao", "caranguejo")) add("peixe")
+            if (primeira == "porco" || primeira == "frango") add("carne")
+            if (nome.startsWith("frango, peito, sem pele")) add("file")
+            if (nome.startsWith("arroz, tipo") || nome.startsWith("acucar, ") || nome == "queijo, minas, frescal") {
+                add("branco")
+            }
+            if (nome.startsWith("cafe, infusao")) add("preto")
+            if (nome.startsWith("castanha-do-brasil")) add("para")
+            if (nome.startsWith("soja, extrato soluvel, natural")) add("leite")
+            if (nome.startsWith("batata, baroa")) addAll(listOf("mandioquinha", "salsa"))
+            if (nome == "shoyu") addAll(listOf("molho", "soja"))
+            if ("conserva" in nome || "enlatad" in nome) add("lata")
+        }
+    }
+
     /**
      * Alimentos cujo nome tem todas as palavras digitadas (no começo de alguma
-     * palavra do nome). Vêm primeiro os que começam pela primeira palavra
-     * digitada e, entre eles, os de nome mais curto (o mais simples).
+     * palavra do nome). A ordem: os que começam pela primeira palavra digitada;
+     * os que têm as palavras inteiras ("maçã" antes de "macarrão");
+     * os que já vêm prontos (o cru que se come cozido e o pó vão para o fim,
+     * objeto Preparo); os já usados ([usados]: recentes e meus alimentos); os mais
+     * comuns no prato; os preparados (cozido, grelhado...); e o nome mais curto.
      */
-    fun buscar(alimentos: List<Alimento>, termo: String, limite: Int = 60): List<Alimento> {
-        val procuradas = palavras(termo)
-        if (procuradas.isEmpty()) return emptyList()
+    fun buscar(
+        alimentos: List<Alimento>,
+        termo: String,
+        limite: Int = 60,
+        usados: List<Alimento> = emptyList(),
+    ): List<Alimento> {
+        val formas = procuradas(termo).map { variantes(it) }
+        if (formas.isEmpty()) return emptyList()
+        // Os recentes vêm do banco sem a categoria: ela vem do mesmo nome na TACO.
+        val categorias = categoriaPorNome(alimentos)
+        val jaUsados = usados.mapTo(HashSet()) { normalizar(it.nome) }
         return alimentos
-            .map { it to palavras(it.nome) }
-            .filter { (_, doNome) -> procuradas.all { p -> doNome.any { it.startsWith(p) } } }
+            .mapNotNull { a ->
+                val categoria = a.categoria ?: categorias[a.nome]
+                val nome = normalizar(a.nome)
+                val original = palavras(a.nome)
+                val comoComeco = apelidosDoComeco(a, nome)
+                val doNome = original + comoComeco + apelidos(a, nome, categoria)
+                if (!formas.all { f -> doNome.any { n -> f.any { n.startsWith(it) } } }) return@mapNotNull null
+                val comeco = listOfNotNull(original.firstOrNull()) + comoComeco
+                Achado(
+                    alimento = a,
+                    naoComeca = if (formas.first().any { f -> comeco.any { it.startsWith(f) } }) 0 else 1,
+                    inexato = if (formas.all { f -> f.any { it in doNome } }) 0 else 1,
+                    noFim = if (Preparo.vaiParaOFim(a, categoria)) 1 else 0,
+                    naoUsado = if (nome in jaUsados) 0 else 1,
+                    comum = COMUNS.indexOf(nome).takeIf { it >= 0 } ?: COMUNS.size,
+                    semPreparo = if (doNome.any { it in PREPARADOS }) 0 else 1,
+                )
+            }
             .sortedWith(
-                compareBy<Pair<Alimento, List<String>>> { (_, doNome) ->
-                    if (doNome.firstOrNull()?.startsWith(procuradas.first()) == true) 0 else 1
-                }.thenBy { (a, _) -> a.nome.length }
+                compareBy<Achado> { it.naoComeca }
+                    .thenBy { it.inexato }
+                    .thenBy { it.noFim }
+                    .thenBy { it.naoUsado }
+                    .thenBy { it.comum }
+                    .thenBy { it.semPreparo }
+                    .thenBy { it.alimento.nome.length }
             )
-            .map { it.first }
+            .map { it.alimento }
             .distinctBy { normalizar(it.nome) }
             .take(limite)
+    }
+
+    /** Com estas, a busca por leite não é a do leite de vaca de caixinha. */
+    private val OUTROS_LEITES = setOf(
+        "coco", "condensado", "cabra", "po", "fermentado", "achocolatado", "soja", "amendoa", "amendoas",
+        "aveia", "arroz", "castanha",
+    )
+
+    /**
+     * Aviso no alto dos resultados quando a tabela TACO não tem o alimento do jeito que
+     * se come; null no resto das buscas.
+     */
+    fun dica(termo: String): String? {
+        val w = procuradas(termo)
+        return when {
+            w.isEmpty() -> null
+            w.first() == "leite" && w.none { it in OUTROS_LEITES } ->
+                "Na tabela TACO, o leite de vaca é em pó: para o leite de caixinha, use o código de barras ou Descrever."
+            w.first().startsWith("macarrao") && w.none { it == "molho" || it == "instantaneo" } ->
+                "A tabela TACO só tem o macarrão cru: se você pesou cozido, use Descrever."
+            else -> null
+        }
+    }
+}
+
+/** A categoria de cada alimento que a traz (os da TACO), pelo nome. */
+fun categoriaPorNome(alimentos: List<Alimento>): Map<String, String> =
+    alimentos.mapNotNull { a -> a.categoria?.let { a.nome to it } }.toMap()
+
+/**
+ * Alimentos da TACO cujo peso não é o do prato: crus que se comem cozidos (150 g de arroz
+ * cru têm 537 kcal; cozido, 192), pós que vão para a água ou o leite e misturas para preparar.
+ */
+object Preparo {
+    const val AVISO_CRU = "⚠️ Peso cru, antes de cozinhar"
+    const val AVISO_PO = "⚠️ Peso do pó, antes de misturar"
+    const val AVISO_MISTURA = "⚠️ Peso da mistura, antes de preparar"
+
+    private val COZIDOS_DEPOIS = setOf(
+        "Cereais e derivados", "Leguminosas e derivados", "Carnes e derivados", "Pescados e frutos do mar",
+    )
+
+    /** Das outras categorias, o que ninguém come cru: as raízes (e o pão de queijo, abaixo). */
+    private val RAIZES = setOf("batata", "mandioca", "inhame", "cara")
+
+    /** Comidos do jeito que são. */
+    private val COMIDOS_CRUS = setOf("aveia", "amendoim")
+
+    /** Da TACO, pós que o nome não diz. */
+    private val POS_SEM_DIZER = listOf(
+        "Cereais, mingau, milho, infantil", "Cereais, mistura para vitamina, trigo, cevada e aveia",
+        "Farinha, láctea, de cereais",
+    ).mapTo(HashSet()) { Busca.normalizar(it) }
+
+    private fun partes(nome: String) = nome.split(",").map { Busca.normalizar(it.trim()) }
+
+    private fun cru(partes: List<String>) = partes.any { it == "cru" || it == "crua" }
+
+    private fun comidoCozido(partes: List<String>, categoria: String?) =
+        (categoria in COZIDOS_DEPOIS && partes.first() !in COMIDOS_CRUS) ||
+            partes.first() in RAIZES || partes.take(2) == listOf("pao", "de queijo")
+
+    /** O aviso para mostrar junto do alimento, ou null. [categoria]: a da TACO, pelo nome. */
+    fun aviso(a: Alimento, categoria: String? = a.categoria): String? {
+        if (a.origem != ORIGEM_TACO) return null
+        val nome = Busca.normalizar(a.nome)
+        val partes = partes(a.nome)
+        return when {
+            "mistura para" in partes -> AVISO_MISTURA
+            nome in POS_SEM_DIZER || partes.any { it == "po" || it.endsWith(" em po") } -> AVISO_PO
+            // O macarrão instantâneo não tem "cru" no nome, mas é seco.
+            nome == "macarrao, instantaneo" || (cru(partes) && comidoCozido(partes, categoria)) -> AVISO_CRU
+            else -> null
+        }
+    }
+
+    /** Na busca, vai depois dos parecidos o que tem aviso e o ovo cru. */
+    fun vaiParaOFim(a: Alimento, categoria: String? = a.categoria): Boolean =
+        aviso(a, categoria) != null ||
+            (a.origem == ORIGEM_TACO && categoria == "Ovos e derivados" && cru(partes(a.nome)))
+}
+
+/** O açúcar de um dia: os gramas que se sabem e o que tem açúcar sem dizer quanto. */
+data class AcucarDoDia(val gramas: Double, val semDado: List<String>)
+
+/**
+ * A tabela TACO não traz o açúcar. O que conta é o açúcar livre, como na recomendação da
+ * OMS: o das frutas inteiras, verduras e leite não entra. No açúcar, mel, suco, caldo de
+ * cana e refrigerante da TACO, o carboidrato é o açúcar; nos doces e adoçados não dá para
+ * saber. No código de barras e nos alimentos criados à mão sem o açúcar, o doce e a
+ * bebida adoçada também ficam sem dado.
+ */
+object Acucar {
+    private val TACO_SO_ACUCAR = setOf(
+        "acucar", "mel", "melado", "rapadura", "glicose de milho", "refrigerante", "bebida isotonica",
+    )
+    private val TACO_DOCE = listOf(
+        "achocolatado", "chocolate", "cocada", "doce", "geleia", "maria mole", "marmelada", "quindim", "bolo",
+        "capuccino", "gelatina", "mingau",
+    )
+
+    /** Da TACO, adoçados que o nome não mostra como doce. */
+    private val TACO_ADOCADOS = listOf(
+        "Açaí, polpa, com xarope de guaraná e glucose", "Bebida láctea, pêssego", "Canjica, com leite integral",
+        "Cereais, mingau, milho, infantil", "Cereais, mistura para vitamina, trigo, cevada e aveia",
+        "Cereal matinal, milho", "Chantilly, spray, com gordura vegetal", "Curau, milho verde",
+        "Curau, milho verde, mistura para", "Farinha, láctea, de cereais", "Leite, fermentado", "Paçoca, amendoim",
+        "Pamonha, barra para cozimento, pré-cozida", "Pé-de-moleque, amendoim", "Queijo, petit suisse, morango",
+    ).mapTo(HashSet()) { Busca.normalizar(it) }
+
+    /** Depois destas, "doce" não é açúcar: batata-doce, polvilho doce, erva-doce, água doce. */
+    private val ANTES_DE_DOCE_SEM_ACUCAR = setOf("batata", "polvilho", "erva", "agua")
+
+    private fun temDoce(palavras: List<String>) = palavras.indices.any {
+        palavras[it] == "doce" && palavras.getOrNull(it - 1) !in ANTES_DE_DOCE_SEM_ACUCAR
+    }
+
+    /** Nos alimentos da pessoa e do código de barras, o nome que diz que é doce. */
+    private val DOCES_PELO_NOME = setOf(
+        "acucar", "mel", "melado", "rapadura", "xarope", "calda", "compota", "caramelo", "chocolate",
+        "achocolatado", "bombom", "trufa", "brigadeiro", "beijinho", "cocada", "quindim", "pacoca", "moleque",
+        "goiabada", "marmelada", "geleia", "condensado", "bolo", "biscoito", "bolacha", "wafer", "cookie",
+        "brownie", "rocambole", "panetone", "chocotone", "churros", "donut", "sorvete", "picole", "pudim",
+        "mousse", "musse", "pave", "gelatina", "bala", "jujuba", "pirulito", "marshmallow", "chantilly",
+        "granola", "nutella", "danone", "danoninho", "acai", "curau", "canjica", "pamonha",
+    )
+
+    /** Duas palavras juntas que dizem que é adoçado. */
+    private val DOCES_EM_PAR = listOf(
+        "creme" to "avela", "leite" to "fermentado", "bebida" to "lactea", "farinha" to "lactea",
+        "petit" to "suisse", "cereal" to "matinal",
+    )
+    private val SEM_ACUCAR = setOf("zero", "diet")
+
+    /** "bombons" -> "bombom", "cookies" -> "cookie". */
+    private fun noSingular(palavra: String) = when {
+        palavra.length < 4 || !palavra.endsWith("s") -> palavra
+        palavra.endsWith("ns") -> palavra.dropLast(2) + "m"
+        else -> palavra.dropLast(1)
+    }
+
+    /** Gramas de açúcar em 100 g, ou null quando tem açúcar mas não se sabe quanto. */
+    fun por100(a: Alimento): Double? {
+        if (a.micros100.acucar > 0) return a.micros100.acucar
+        val palavras = Busca.palavras(a.nome)
+        return when (a.origem) {
+            ORIGEM_TACO -> tacoPor100(a, Busca.normalizar(a.nome.substringBefore(",").trim()), palavras)
+            // A IA já estimou o açúcar: zero é zero.
+            ORIGEM_IA -> 0.0
+            else -> if (podeTerAcucar(a, palavras)) null else 0.0
+        }
+    }
+
+    private fun tacoPor100(a: Alimento, primeira: String, palavras: List<String>): Double? = when {
+        primeira in TACO_SO_ACUCAR || "suco" in palavras || (primeira == "cana" && "caldo" in palavras) -> a.carb100
+        Busca.normalizar(a.nome) in TACO_ADOCADOS || TACO_DOCE.any { primeira.startsWith(it) } -> null
+        temDoce(palavras) -> null
+        "calda" in palavras || "condensado" in palavras || "achocolatado" in palavras -> null
+        primeira == "iogurte" && "sabor" in palavras -> null
+        "acucar" in palavras -> null
+        else -> 0.0
+    }
+
+    private fun podeTerAcucar(a: Alimento, palavras: List<String>): Boolean {
+        // "Doce de leite zero lactose" continua doce: esse "zero" não é o do açúcar.
+        val zero = palavras.indices.any {
+            palavras[it] in SEM_ACUCAR &&
+                !(palavras[it] == "zero" && palavras.getOrNull(it + 1) in Jornada.ZERO_QUE_NAO_E_ACUCAR)
+        }
+        if (zero || palavras.windowed(2).any { it == listOf("sem", "acucar") }) return false
+        val singulares = palavras.map { noSingular(it) }
+        val todas = palavras + singulares
+        val doce = temDoce(palavras) || temDoce(singulares) || todas.any { it in DOCES_PELO_NOME } ||
+            DOCES_EM_PAR.any { (x, y) -> x in todas && y in todas } ||
+            ("iogurte" in todas && "sabor" in palavras)
+        return (doce && a.carb100 >= 5) || Jornada.bebidaComAcucar(a)
+    }
+
+    fun doDia(registros: List<Registro>): AcucarDoDia {
+        var gramas = 0.0
+        val semDado = mutableListOf<String>()
+        for (r in registros) {
+            val por100 = por100(r.alimento)
+            if (por100 == null) semDado += r.alimento.nome else gramas += por100 * r.gramas / 100
+        }
+        return AcucarDoDia(gramas, semDado.distinct())
     }
 }
 
@@ -1102,7 +1483,7 @@ object Jornada {
     private val SEM_ACUCAR = setOf("zero", "diet", "light", "sugarfree")
 
     // "Zero lactose" e "zero gordura" não falam do açúcar; "zero álcool" também não.
-    private val ZERO_QUE_NAO_E_ACUCAR = setOf(
+    internal val ZERO_QUE_NAO_E_ACUCAR = setOf(
         "lactose", "gordura", "gorduras", "gluten", "colesterol", "sodio", "conservantes", "alcool",
     )
     private val CAFE = setOf(

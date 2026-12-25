@@ -64,6 +64,12 @@ industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alime
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
 
+    /** Só na foto e na descrição: na correção de um item, os outros já estão na lista. */
+    private const val REGRA_DO_PREPARO =
+        """Óleo, azeite, manteiga, molho e açúcar do preparo ou servidos junto, quando o alimento não os
+traz no valor (arroz, feijão, salada, café): itens à parte, com uma quantidade comum (ex.: "Óleo
+do preparo", 5 g), para a pessoa tirar o que não teve. Nos fritos, o valor já inclui o óleo."""
+
     private const val TEXTO_SIMPLES =
         "Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e alguns emojis."
 
@@ -82,6 +88,8 @@ CENÁRIO 2, embalagem com tabela nutricional visível: leia os valores da tabela
 CENÁRIO 3, não é comida (ou é só um código de barras): "e_comida": false, "itens": [] e, em "resposta",
 um comentário curto e amigável.
 
+$REGRA_DO_PREPARO
+
 $FORMATO_ITENS""",
             jpeg,
             json = true,
@@ -97,6 +105,8 @@ A pessoa escreveu: "${aspas(descricao)}"
 Se ela conta o que comeu ou bebeu, liste cada alimento separadamente, com as quantidades que ela disse;
 sem quantidade, use uma porção comum.
 Se a mensagem não for sobre comida: "e_comida": false, "itens": [] e uma resposta curta e amigável em "resposta".
+
+$REGRA_DO_PREPARO
 
 $FORMATO_ITENS""",
             null,
@@ -115,6 +125,7 @@ A pessoa corrigiu: "${aspas(correcao)}"
 Entenda a troca de alimento ou o ajuste de quantidade (ex.: "não foi pão de queijo e sim pão de leite",
 "não foi 80 g e sim 100 g", "eram 2 pedaços", "foi frito e não assado") e devolva o item corrigido, com gramas,
 calorias e nutrientes recalculados. Se a correção pedir mais de um item, devolva todos.
+Não acrescente óleo nem acompanhamentos que a correção não pediu: os outros itens do prato já estão na lista.
 
 $FORMATO_ITENS""",
             null,
@@ -193,25 +204,48 @@ $TEXTO_SIMPLES""",
         aguaMl: Int,
         metaAguaMl: Int,
         exercicioKcal: Int,
+        proteinaComTeto: Boolean,
     ): String = pedir(
         chave,
-        """Aja como um nutricionista clínico analítico e encorajador. Avalie o dia de hoje do seu paciente.
+        textoRelatorio(objetivo, metaKcal, total, aguaMl, metaAguaMl, exercicioKcal, proteinaComTeto),
+        null,
+        json = false,
+    )
+
+    /** O pedido do relatório do dia, à parte para o teste conferir o texto. */
+    fun textoRelatorio(
+        objetivo: Objetivo,
+        metaKcal: Int,
+        total: Macros,
+        aguaMl: Int,
+        metaAguaMl: Int,
+        exercicioKcal: Int,
+        proteinaComTeto: Boolean = false,
+    ): String {
+        val faixa = Calculos.faixaKcal(metaKcal)
+        val proteina = Calculos.faixaProt(Calculos.metaMacros(metaKcal))
+        // No modo seguro da jornada (inclui doença nos rins), proteína tem teto.
+        val alvoProteina = if (proteinaComTeto) {
+            "de ${proteina.min.toInt()} a ${proteina.max.toInt()} g, sem passar disso por causa da saúde"
+        } else {
+            "pelo menos ${proteina.min.toInt()} g"
+        }
+        return """Aja como um nutricionista clínico analítico e encorajador. Avalie o dia de hoje do seu paciente.
 
 DADOS DE HOJE:
 - Objetivo: ${objetivo.titulo}
-- Meta de calorias: $metaKcal kcal
+- Meta de calorias: $metaKcal kcal (faixa de ${faixa.min.toInt()} a ${faixa.max.toInt()} kcal)
 - Consumo: ${total.kcal.toInt()} kcal
-- Proteínas ${total.prot.toInt()} g, carboidratos ${total.carb.toInt()} g, gorduras ${total.gord.toInt()} g
+- Proteínas ${total.prot.toInt()} g (meta: $alvoProteina), carboidratos ${total.carb.toInt()} g, gorduras ${total.gord.toInt()} g
 - Água: $aguaMl ml de uma meta de $metaAguaMl ml
-- Exercícios: $exercicioKcal kcal gastas
+- Exercícios: $exercicioKcal kcal gastas. A meta de calorias já conta a atividade física da pessoa:
+  não desconte o exercício do consumo de novo.
 
 Comece com um cumprimento de fim de dia. Avalie o saldo de calorias (se cumpriu o déficit ou superávit
 planejado), se a proteína foi suficiente para manter a massa magra, o equilíbrio dos outros macros e a
 hidratação. Termine com um conselho prático ou uma palavra de motivação para amanhã. Evite jargões.
-$TEXTO_SIMPLES""",
-        null,
-        json = false,
-    )
+$TEXTO_SIMPLES"""
+    }
 
     suspend fun estimarExercicio(chave: String, descricao: String, pesoKg: Double): Pair<Exercicio?, String> {
         val peso = if (pesoKg > 0) pesoKg.toInt() else 70
