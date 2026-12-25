@@ -253,6 +253,15 @@ $TEXTO_SIMPLES""",
             "Avalie o dia do seu paciente."
         }
         val abertura = if (pelaMetade) "Comece com um cumprimento curto." else "Comece com um cumprimento de fim de dia."
+        // Antes das 20h não há o que julgar: o saldo e a conversa de amanhã ficam para o dia fechado.
+        val fecho = if (pelaMetade) {
+            "Diga quanto ainda falta (ou quanto já passou) da faixa de calorias, quanto falta de proteína e de " +
+                "água, e dê um conselho para o resto do dia. Evite jargões."
+        } else {
+            "Avalie o saldo de calorias (se cumpriu o déficit ou superávit planejado), se a proteína foi " +
+                "suficiente para manter a massa magra, o equilíbrio dos outros macros e a hidratação. Termine com " +
+                "um conselho prático ou uma palavra de motivação para amanhã. Evite jargões."
+        }
         return """Aja como um nutricionista clínico analítico e encorajador. $pedidoDoDia
 
 DADOS DO DIA:
@@ -264,9 +273,7 @@ DADOS DO DIA:
 - Exercícios: $exercicioKcal kcal gastas. A meta de calorias já conta a atividade física da pessoa:
   não desconte o exercício do consumo de novo.
 
-$abertura Avalie o saldo de calorias (se cumpriu o déficit ou superávit
-planejado), se a proteína foi suficiente para manter a massa magra, o equilíbrio dos outros macros e a
-hidratação. Termine com um conselho prático ou uma palavra de motivação para amanhã. Evite jargões.
+$abertura $fecho
 $TEXTO_SIMPLES"""
     }
 

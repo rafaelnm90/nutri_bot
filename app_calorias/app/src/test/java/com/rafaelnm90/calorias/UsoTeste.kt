@@ -317,6 +317,12 @@ class UsoTeste {
         assertTrue(pedido(12).contains("balanço parcial"))
         assertFalse(pedido(21).contains("balanço parcial"))
         assertTrue(pedido(21).contains("cumprimento de fim de dia"))
+        // No meio do dia, sem julgar o déficit nem falar de amanhã; o dia fechado continua igual.
+        assertFalse(pedido(12).contains("cumpriu o déficit"))
+        assertFalse(pedido(12).contains("amanhã"))
+        assertTrue(pedido(12).contains("resto do dia"))
+        assertTrue(pedido(21).contains("cumpriu o déficit"))
+        assertTrue(pedido(21).contains("motivação para amanhã"))
     }
 
     @Test
