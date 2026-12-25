@@ -264,7 +264,7 @@ private fun CartaoDaSemana(resumo: Semana, movimento: Movimento, metaDeHoje: Int
 @Composable
 private fun Grafico(todos: List<Pair<String, Double>>, meta: Double) {
     val corLinha = MaterialTheme.colorScheme.primary
-    val corPonto = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    val corPonto = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
     val corMeta = MaterialTheme.colorScheme.tertiary
     // A média usa também as pesagens de antes das 90 mostradas.
     val medias = Balanca.tendencia(todos).takeLast(90)
@@ -302,14 +302,17 @@ private fun Grafico(todos: List<Pair<String, Double>>, meta: Double) {
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f)),
             )
         }
-        pesos.forEachIndexed { i, (_, kg) -> drawCircle(corPonto, radius = 6f, center = Offset(x(i), y(kg))) }
         for (i in 1 until medias.size) {
             drawLine(
                 color = corLinha,
                 start = Offset(x(i - 1), y(medias[i - 1])),
                 end = Offset(x(i), y(medias[i])),
-                strokeWidth = 6f,
+                strokeWidth = 2.dp.toPx(),
             )
+        }
+        // Por cima da linha, para a pesagem não sumir embaixo dela.
+        pesos.forEachIndexed { i, (_, kg) ->
+            drawCircle(corPonto, radius = 4.dp.toPx(), center = Offset(x(i), y(kg)))
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
