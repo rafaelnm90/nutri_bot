@@ -143,6 +143,9 @@ class JornadaAjustes private constructor(contexto: Context) {
 
     fun vencer(habito: Habito, dia: String) = gravar(Jornada.comVitoria(_salva.value, habito, dia))
 
+    /** "Começar a próxima" do cartão: a próxima etapa pendente começa hoje. */
+    fun proxima() = gravar(Jornada.comProximaEtapa(_salva.value, LocalDate.now().toString()))
+
     private fun ler() = JornadaSalva(
         ligada = prefs.getBoolean("ligada", false),
         montada = prefs.getBoolean("montada", false),

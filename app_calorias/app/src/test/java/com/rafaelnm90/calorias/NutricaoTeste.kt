@@ -818,7 +818,7 @@ class NutricaoTeste {
             item("Espumante zero álcool", 45.0, 11.0, acucar = 10.0, pedeAgua = true, origem = ORIGEM_OFF),
             // Os limites contam (a partir de 2,5 g de açúcar ou, sem ele, de 5 g de carboidrato).
             item("Refri no limite", 10.0, 2.5, acucar = 2.5, pedeAgua = true),
-            item("Refri só com carboidrato", 20.0, 5.0, pedeAgua = true),
+            item("Refri só com carboidrato", 20.0, 5.0, pedeAgua = true, origem = ORIGEM_OFF),
             // Marca que o nome não diz: é bebida pela marca "pede água" do código de barras.
             item("Pureza", 40.0, 10.0, acucar = 10.0, pedeAgua = true, origem = ORIGEM_OFF),
         )
@@ -1034,14 +1034,40 @@ class NutricaoTeste {
         val p = progresso(r, hoje = "2026-11-23")
         assertEquals(EstadoSemana.SEM_DADO, progresso(r, hoje = "2026-11-16").ultimaCompleta!!.estado)
         assertEquals(2, p.seguidas)
-        assertEquals("2026-11-22", p.vencidaEm)
+        // Na segunda, ainda dá para corrigir o domingo; a vitória vem na terça.
+        assertNull(p.vencidaEm)
+        assertEquals("2026-11-22", progresso(r, hoje = "2026-11-24").vencidaEm)
     }
 
     @Test
     fun duasSemanasBoasSeguidasVencemAEtapa() {
-        val p = progresso(periodo("2026-11-02", "2026-11-15"), hoje = "2026-11-16")
+        val p = progresso(periodo("2026-11-02", "2026-11-15"), hoje = "2026-11-17")
         assertEquals(2, p.seguidas)
         assertEquals("2026-11-15", p.vencidaEm)
+        assertFalse(p.venceAmanha)
+    }
+
+    @Test
+    fun aVitoriaEsperaUmDiaParaCorrigirOUltimoDia() {
+        // Na segunda, a semana que fechou ainda aceita correção: nada de vitória ainda.
+        val r = periodo("2026-11-02", "2026-11-15")
+        val segunda = progresso(r, hoje = "2026-11-16")
+        assertEquals(2, segunda.seguidas)
+        assertTrue(segunda.venceAmanha)
+        assertNull(segunda.vencidaEm)
+        // Corrigir o domingo nesse dia ainda desfaz a semana boa.
+        val corrigido = progresso(
+            r, hoje = "2026-11-16",
+            toques = mapOf("2026-11-14" to EstadoDia.DESLIZE, "2026-11-15" to EstadoDia.DESLIZE),
+        )
+        assertEquals(0, corrigido.seguidas)
+        assertFalse(corrigido.venceAmanha)
+        // Vale também para o hábito que só o toque vê.
+        val cigarro = (2..15).associate { "2026-11-%02d".format(it) to EstadoDia.NA_META }
+        fun p(hoje: String) =
+            Jornada.progresso(Habito.CIGARRO, "2026-11-02", hoje, emptyList(), cigarro, seguro = false)
+        assertNull(p("2026-11-16").vencidaEm)
+        assertEquals("2026-11-15", p("2026-11-17").vencidaEm)
     }
 
     @Test
@@ -1052,7 +1078,8 @@ class NutricaoTeste {
         assertEquals(EstadoSemana.EM_CURSO, noDomingo.atual.estado)
         assertEquals(1, noDomingo.seguidas)
         assertNull(noDomingo.vencidaEm)
-        assertEquals("2026-11-15", progresso(r, hoje = "2026-11-16").vencidaEm)
+        assertEquals(2, progresso(r, hoje = "2026-11-16").seguidas)
+        assertEquals("2026-11-15", progresso(r, hoje = "2026-11-17").vencidaEm)
     }
 
     @Test
@@ -1085,8 +1112,8 @@ class NutricaoTeste {
     fun lancarEmDiaPassadoMudaAConta() {
         // Nada é contador gravado: a semana 2 tinha 4 dias; lançar o dia 13 depois faz ela boa.
         val antes = periodo("2026-11-02", "2026-11-12")
-        assertNull(progresso(antes, hoje = "2026-11-16").vencidaEm)
-        assertEquals("2026-11-15", progresso(antes + lancado("2026-11-13"), hoje = "2026-11-16").vencidaEm)
+        assertNull(progresso(antes, hoje = "2026-11-17").vencidaEm)
+        assertEquals("2026-11-15", progresso(antes + lancado("2026-11-13"), hoje = "2026-11-17").vencidaEm)
     }
 
     @Test
@@ -1213,10 +1240,22 @@ class NutricaoTeste {
             Habito.CIGARRO to Escolha.NAO_E_MEU_CASO,
         )
         val j = montada(e)
-        assertNull(j.etapa)
-        assertNull(j.inicioEtapa)
-        assertEquals(MomentoDaJornada.SEM_ETAPA, Jornada.momento(j))
+        // Os mantidos saem das etapas: começa a primeira pendente, os embutidos.
+        assertEquals(Habito.EMBUTIDOS, j.etapa)
+        assertEquals("2026-11-02", j.inicioEtapa)
         assertEquals(listOf(Habito.BEBIDA_ACUCAR, Habito.ALCOOL), Jornada.mantidos(j))
+        // Sem nada pendente, fica sem etapa.
+        val nada = montada(
+            e + mapOf(
+                Habito.EMBUTIDOS to Escolha.JA_NAO_FACO,
+                Habito.AGUA to Escolha.NAO_E_MEU_CASO,
+                Habito.PROTEINA to Escolha.NAO_E_MEU_CASO,
+            )
+        )
+        assertNull(nada.etapa)
+        assertNull(nada.inicioEtapa)
+        assertEquals(MomentoDaJornada.SEM_ETAPA, Jornada.momento(nada))
+        assertEquals(0, Jornada.totalDeEtapas(nada))
     }
 
     @Test
@@ -1226,17 +1265,79 @@ class NutricaoTeste {
         assertEquals("2026-11-02", de.inicioEtapa)
         assertEquals(j.toques, de.toques)
         assertEquals(Escolha.REDUZIR, de.escolhas[Habito.DOCES])
-        // Trocar a bebida para "Já não faço" encerra a etapa e apaga os toques; a vitória fica.
+        // A bebida em curso vira "Já não faço": começa a próxima hoje, e os toques ficam para os mantidos.
+        val semBebida = Jornada.montar(j, false, j.escolhas + (Habito.BEBIDA_ACUCAR to Escolha.JA_NAO_FACO), emptyList(), "2026-11-20")
+        assertEquals(Habito.EMBUTIDOS, semBebida.etapa)
+        assertEquals("2026-11-20", semBebida.inicioEtapa)
+        assertEquals(j.toques, semBebida.toques)
+        assertEquals(listOf(Habito.BEBIDA_ACUCAR), Jornada.mantidos(semBebida))
+        // Depois da vitória, montar de novo não pula a espera de "Começar a próxima".
         val vencida = Jornada.comVitoria(j, Habito.BEBIDA_ACUCAR, "2026-11-15")
-        val semBebida = Jornada.montar(vencida, false, vencida.escolhas + (Habito.BEBIDA_ACUCAR to Escolha.JA_NAO_FACO), emptyList(), "2026-11-20")
-        assertNull(semBebida.etapa)
-        assertTrue(semBebida.toques.isEmpty())
-        assertFalse(semBebida.aguardando)
-        assertEquals(listOf(Vencida(Habito.BEBIDA_ACUCAR, "2026-11-15")), semBebida.vencidas)
-        // Voltar a eliminar uma etapa já vencida não conta de novo: fica esperando a próxima.
-        val deVolta = Jornada.montar(semBebida, false, semBebida.escolhas + (Habito.BEBIDA_ACUCAR to Escolha.ELIMINAR), emptyList(), "2026-11-21")
-        assertTrue(deVolta.aguardando)
-        assertEquals(MomentoDaJornada.VENCIDA, Jornada.momento(deVolta))
+        listOf(Escolha.JA_NAO_FACO, Escolha.ELIMINAR).forEach { e ->
+            val de2 = Jornada.montar(vencida, false, vencida.escolhas + (Habito.BEBIDA_ACUCAR to e), emptyList(), "2026-11-21")
+            assertEquals(MomentoDaJornada.VENCIDA, Jornada.momento(de2))
+            assertEquals(Habito.BEBIDA_ACUCAR, de2.etapa)
+            assertEquals(listOf(Vencida(Habito.BEBIDA_ACUCAR, "2026-11-15", Escolha.ELIMINAR)), de2.vencidas)
+        }
+    }
+
+    @Test
+    fun comecarAProximaSegueAOrdemDoPlano() {
+        val cigarro = Jornada.escolhasIniciais(false) + mapOf(
+            Habito.CIGARRO to Escolha.ELIMINAR, Habito.FRITURA to Escolha.REDUZIR, Habito.DOCES to Escolha.ELIMINAR,
+        )
+        var j = montada(cigarro)
+        assertEquals(
+            listOf(
+                Habito.BEBIDA_ACUCAR, Habito.EMBUTIDOS, Habito.ALCOOL, Habito.CIGARRO, Habito.AGUA, Habito.PROTEINA,
+                Habito.DOCES, Habito.FRITURA,
+            ),
+            Jornada.plano(j),
+        )
+        assertEquals(8, Jornada.totalDeEtapas(j))
+        // Antes da vitória, o botão não muda nada.
+        assertEquals(j, Jornada.comProximaEtapa(j, "2026-11-10"))
+        val ordem = mutableListOf<Habito>()
+        var dia = LocalDate.parse("2026-11-02")
+        while (j.etapa != null) {
+            ordem += j.etapa!!
+            assertEquals(ordem.size, Jornada.numeroDaEtapa(j))
+            dia = dia.plusDays(14)
+            j = Jornada.comVitoria(j, j.etapa!!, dia.toString())
+            assertEquals(MomentoDaJornada.VENCIDA, Jornada.momento(j))
+            val proxima = Jornada.proximaEtapa(j)
+            j = Jornada.comProximaEtapa(j, dia.toString())
+            assertEquals(proxima, j.etapa)
+        }
+        assertEquals(Jornada.plano(j), ordem)
+        assertEquals(MomentoDaJornada.SEM_ETAPA, Jornada.momento(j))
+        assertNull(j.inicioEtapa)
+        assertTrue(Jornada.pendentes(j).isEmpty())
+        assertEquals(8, Jornada.totalDeEtapas(j))
+        assertEquals(Jornada.TEXTO_TUDO_VENCIDO, Jornada.textoDaEtapaNaMontagem(j, Jornada.montar(j, false, j.escolhas, j.outros, "2027-03-01")).substringBefore("\n"))
+    }
+
+    @Test
+    fun aguaEProteinaSoForaDoModoSeguroEDeQuemNaoRecusou() {
+        // Quem montou antes de elas existirem não respondeu: entram no plano.
+        val antiga = montada().copy(escolhas = montada().escolhas - Habito.AGUA - Habito.PROTEINA)
+        assertTrue(Habito.AGUA in Jornada.plano(antiga))
+        assertTrue(Habito.PROTEINA in Jornada.plano(antiga))
+        val recusou = montada(montada().escolhas + (Habito.PROTEINA to Escolha.NAO_E_MEU_CASO))
+        assertFalse(Habito.PROTEINA in Jornada.plano(recusou))
+        assertTrue(Habito.AGUA in Jornada.plano(recusou))
+        assertEquals(listOf(Escolha.INCLUIR, Escolha.NAO_E_MEU_CASO), Jornada.opcoes(Habito.AGUA, seguro = false))
+        assertEquals(Escolha.INCLUIR, Jornada.escolhaInicial(Habito.PROTEINA, seguro = false))
+        assertEquals("Incluir", Jornada.rotulo(Habito.AGUA, Escolha.INCLUIR, seguro = false))
+        // No modo seguro a proteína e a água dependem do médico (rins, coração): ficam de fora.
+        assertTrue(Jornada.opcoes(Habito.AGUA, seguro = true).isEmpty())
+        val seguro = Jornada.montar(JornadaSalva(ligada = true), true, Jornada.escolhasIniciais(false), emptyList(), "2026-11-02")
+        assertFalse(Habito.AGUA in Jornada.plano(seguro))
+        assertNull(seguro.escolhas[Habito.PROTEINA])
+        // Voltar a responder "não" marca as duas de novo, sem apagar a recusa já feita.
+        val de = Jornada.aoMudarSaude(Jornada.escolhasIniciais(true) + (Habito.AGUA to Escolha.NAO_E_MEU_CASO), seguro = false)
+        assertEquals(Escolha.NAO_E_MEU_CASO, de[Habito.AGUA])
+        assertEquals(Escolha.INCLUIR, de[Habito.PROTEINA])
     }
 
     @Test
@@ -1535,13 +1636,24 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
             listOf(Jornada.textoHoje(p, seguro = false), Jornada.textoHoje(p, seguro = true)) +
                 listOfNotNull(p.ultimaCompleta?.let { Jornada.textoSemanaPassada(it, Habito.BEBIDA_ACUCAR) })
         }
-        val daMontagem = listOf(null, Habito.BEBIDA_ACUCAR).flatMap { etapa ->
-            listOf(false, true).flatMap { seguro ->
-                listOf(false, true).flatMap { continua ->
-                    listOf(false, true).map { vencida -> Jornada.textoDaEtapaNaMontagem(etapa, seguro, continua, vencida) }
-                }
+        val vencida = Jornada.comVitoria(j, Habito.BEBIDA_ACUCAR, "2026-11-15")
+        val daMontagem = listOf(JornadaSalva(), j, vencida, j.copy(seguro = true)).flatMap { antes ->
+            listOf(false, true).map { seguro ->
+                Jornada.textoDaEtapaNaMontagem(antes, Jornada.montar(antes, seguro, antes.escolhas, emptyList(), "2026-11-20"))
             }
         }
+        val dosHabitos = Habito.entries.flatMap { h ->
+            listOf(false, true).flatMap { reduzir ->
+                val p = Jornada.progresso(
+                    h, "2026-11-02", "2026-11-16", periodo("2026-11-02", "2026-11-16"),
+                    mapOf("2026-11-03" to EstadoDia.DESLIZE, "2026-11-16" to EstadoDia.DESLIZE), seguro = false, reduzir = reduzir,
+                )
+                listOfNotNull(
+                    Jornada.textoHoje(p, seguro = false), Jornada.textoDaSemana(p),
+                    p.ultimaCompleta?.let { Jornada.textoSemanaPassada(it, h, reduzir) },
+                )
+            }
+        } + Habito.entries.mapNotNull { Jornada.botoesDeHoje(it) }.flatMap { listOf(it.first, it.second) }
         val semCigarro = Jornada.escolhasIniciais(false)
         val falta = listOfNotNull(
             Jornada.faltaResponder(null, semCigarro),
@@ -1557,13 +1669,16 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
             listOf(
                 Jornada.PERGUNTA_SAUDE, Jornada.TEXTO_MODO_SEGURO, Jornada.TEXTO_MODO_SEGURO_CARTAO,
                 Jornada.TEXTO_RESPOSTA_SAUDE, Jornada.TEXTO_SUS, Jornada.TEXTO_PESO_CIGARRO, Jornada.TEXTO_LALLY,
-                Jornada.TEXTO_PROXIMA_VERSAO, Jornada.TEXTO_VER_SEMANA_PASSADA, Jornada.TEXTO_PRIMEIRA_PARADA_SEGURO,
+                Jornada.TEXTO_TUDO_VENCIDO, Jornada.TEXTO_VER_SEMANA_PASSADA, Jornada.TEXTO_PRIMEIRA_PARADA_SEGURO,
                 Jornada.TEXTO_GORDURA_TRANS, Jornada.textoMeta(j),
                 Jornada.textoMeta(j.copy(seguro = true)),
                 Jornada.textoMeta(seguroReduzir),
             ) +
-            listOfNotNull(Jornada.textoMantidos(Jornada.comVitoria(j, Habito.BEBIDA_ACUCAR, "2026-11-15"))) +
-            dosProgressos + daMontagem + falta + dosDias + legendas
+            Jornada.conferirMantidos(
+                vencida.copy(escolhas = vencida.escolhas + Habito.entries.associateWith { Escolha.JA_NAO_FACO }),
+                "2026-11-16", periodo("2026-11-02", "2026-11-16"),
+            ).map { Jornada.textoConferencia(it) } +
+            dosProgressos + dosHabitos + daMontagem + falta + dosDias + legendas
         textos.forEach { t -> assertFalse(t, t.contains("falh", ignoreCase = true) || t.contains("❌")) }
     }
 
@@ -1620,38 +1735,33 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         val doisHoje = progresso(periodo("2026-11-02", "2026-11-03", comCoca = setOf("2026-11-02", "2026-11-03")), hoje = "2026-11-03")
         assertEquals("Hoje: teve bebida com açúcar 🔸. A próxima semana é uma nova chance.", Jornada.textoHoje(doisHoje, seguro = false))
 
-        assertNull(Jornada.textoMantidos(j))
-        val comMantidos = Jornada.comVitoria(j.copy(escolhas = j.escolhas + (Habito.ALCOOL to Escolha.JA_NAO_FACO)), Habito.BEBIDA_ACUCAR, "2026-11-15")
-        assertEquals("Mantidos: Bebida com açúcar, Bebida alcoólica.", Jornada.textoMantidos(comMantidos))
     }
 
     @Test
     fun textoDoFimDaMontagem() {
-        assertTrue(Jornada.textoDaEtapaNaMontagem(Habito.BEBIDA_ACUCAR, seguro = false, continua = false).startsWith("A Etapa 1 é a bebida com açúcar e começa hoje. Você vence a etapa com 2 semanas boas seguidas"))
-        assertEquals("A Etapa 1 é a bebida com açúcar e começa hoje. No modo seguro, você passa de etapa quando quiser.", Jornada.textoDaEtapaNaMontagem(Habito.BEBIDA_ACUCAR, seguro = true, continua = false))
-        assertEquals("A etapa em curso continua de onde está.", Jornada.textoDaEtapaNaMontagem(Habito.BEBIDA_ACUCAR, seguro = false, continua = true))
-        assertEquals(
-            "A bebida com açúcar já está nos mantidos. A próxima etapa chega numa nova versão do app.",
-            Jornada.textoDaEtapaNaMontagem(null, seguro = false, continua = false),
-        )
+        val nova = montada()
+        val texto = Jornada.textoDaEtapaNaMontagem(JornadaSalva(), nova)
+        assertTrue(texto, texto.startsWith("Hoje começa a etapa \"Bebida com açúcar\". Você vence cada etapa com 2 semanas boas seguidas"))
+        assertTrue(texto, texto.endsWith("A ordem das etapas: 1. Bebida com açúcar; 2. Embutidos e carne processada; 3. Bebida alcoólica; 4. Água; 5. Proteína."))
+        val seguro = Jornada.montar(JornadaSalva(ligada = true), true, Jornada.escolhasIniciais(true), emptyList(), "2026-11-02")
+        assertTrue(Jornada.textoDaEtapaNaMontagem(JornadaSalva(), seguro).startsWith("Hoje começa a etapa \"Bebida com açúcar\". No modo seguro, você passa de etapa quando quiser."))
+        val mesma = Jornada.montar(nova, false, nova.escolhas, emptyList(), "2026-11-10")
+        assertTrue(Jornada.textoDaEtapaNaMontagem(nova, mesma).startsWith("A etapa em curso, \"Bebida com açúcar\", continua de onde está."))
+        val vencida = Jornada.comVitoria(nova, Habito.BEBIDA_ACUCAR, "2026-11-15")
+        val espera = Jornada.textoDaEtapaNaMontagem(vencida, Jornada.montar(vencida, false, vencida.escolhas, emptyList(), "2026-11-20"))
+        assertTrue(espera, espera.startsWith("A etapa \"Bebida com açúcar\" já foi vencida: no Diário, toque em \"Começar a próxima\"."))
+        assertTrue(espera, "1. Bebida com açúcar (vencida);" in espera)
+        val tudoFeito = Habito.entries.filter { it.grupo != GrupoHabito.REDUZIR }.associateWith { h ->
+            if (h.grupo == GrupoHabito.OBRIGATORIO) Escolha.JA_NAO_FACO else Escolha.NAO_E_MEU_CASO
+        }
+        val nada = Jornada.montar(JornadaSalva(ligada = true), false, tudoFeito, emptyList(), "2026-11-02")
+        assertEquals("Nada a trabalhar: o que você escolheu já está nos mantidos.", Jornada.textoDaEtapaNaMontagem(JornadaSalva(), nada))
         assertTrue(Jornada.continuaAEtapa(montada(), Habito.BEBIDA_ACUCAR))
         assertFalse(Jornada.continuaAEtapa(JornadaSalva(), Habito.BEBIDA_ACUCAR))
         assertFalse(Jornada.continuaAEtapa(montada(), null))
-        // Etapa já vencida: montar de novo não a recomeça, e o texto diz isso (logo depois da vitória,
-        // ou quando ela passou por "Já não faço" e voltou para "Vou eliminar").
-        val vencida = Jornada.comVitoria(montada(), Habito.BEBIDA_ACUCAR, "2026-11-15")
-        val textoVencida = "A etapa da bebida com açúcar já foi vencida e está nos mantidos. A próxima etapa chega numa nova versão do app."
         assertTrue(Jornada.jaVencida(vencida, Habito.BEBIDA_ACUCAR))
         assertFalse(Jornada.jaVencida(montada(), Habito.BEBIDA_ACUCAR))
         assertFalse(Jornada.jaVencida(vencida, null))
-        assertEquals(textoVencida, Jornada.textoDaEtapaNaMontagem(Habito.BEBIDA_ACUCAR, seguro = false, continua = true, vencida = true))
-        val semBebida = Jornada.montar(vencida, false, vencida.escolhas + (Habito.BEBIDA_ACUCAR to Escolha.JA_NAO_FACO), emptyList(), "2026-11-20")
-        val deVolta = Jornada.continuaAEtapa(semBebida, Habito.BEBIDA_ACUCAR)
-        assertFalse(deVolta)
-        assertEquals(
-            textoVencida,
-            Jornada.textoDaEtapaNaMontagem(Habito.BEBIDA_ACUCAR, false, deVolta, Jornada.jaVencida(semBebida, Habito.BEBIDA_ACUCAR)),
-        )
     }
 
     @Test
@@ -1697,13 +1807,13 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
     fun idsDosHabitosNuncaMudam() {
         assertEquals(
             listOf(
-                "bebida_acucar", "embutidos", "alcool", "cigarro", "cafe_cha_adocado", "suco_100", "doces",
+                "bebida_acucar", "embutidos", "alcool", "cigarro", "agua", "proteina", "cafe_cha_adocado", "suco_100", "doces",
                 "ultraprocessados", "delivery", "fritura", "carne_vermelha", "beliscar", "depois_jantar", "refri_zero",
                 "energetico_cafeina",
             ),
             Habito.entries.map { it.id },
         )
-        assertEquals(listOf("eliminar", "reduzir", "ja_nao_faco", "nao_e_meu_caso"), Escolha.entries.map { it.id })
+        assertEquals(listOf("eliminar", "reduzir", "ja_nao_faco", "incluir", "nao_e_meu_caso"), Escolha.entries.map { it.id })
         assertEquals(listOf("na_meta", "deslize", "sem_dado"), EstadoDia.entries.map { it.id })
     }
 
@@ -2106,5 +2216,674 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         )
         assertEquals(Movimento(2, 150), m)
         assertTrue(m.cumprido)
+    }
+
+    private fun nomes(vararg n: String) = n.map { item(it, 100.0, 10.0) }
+
+    private fun confere(f: (Alimento) -> Boolean, sim: List<Alimento>, nao: List<Alimento>) {
+        sim.forEach { assertTrue(it.nome, f(it)) }
+        nao.forEach { assertFalse(it.nome, f(it)) }
+    }
+
+    @Test
+    fun cadaHabitoEAchadoPeloNome() {
+        confere(
+            Jornada::ehEmbutido,
+            nomes(
+                "Salsicha", "Linguiça, porco, frita", "Presunto, sem capa de gordura", "Peito de peru", "Pizza de calabresa",
+                "Pizza sabor calabresa", "Feijoada", "Virado à paulista", "Feijão tropeiro mineiro", "Lombo canadense",
+                "Pão com mortadela", "Salsicha de frango",
+            ),
+            nomes("Pimenta calabresa", "Hambúrguer de soja", "Linguiça vegetal", "Pão sem bacon", "Salgadinho sabor bacon", "Peito de frango"),
+        )
+        confere(
+            Jornada::ehBebidaAlcoolica,
+            nomes("Cerveja, pilsen 2", "Cana, aguardente 1", "Vinho tinto", "Caipirinha", "Gin tônica", "Batida de coco com cachaça"),
+            nomes("Cerveja sem álcool", "Carne ao vinho", "Batida de açaí", "Suco de uva", "Refrigerante, tipo guaraná"),
+        )
+        confere(
+            Jornada::ehDoce,
+            nomes("Chocolate, ao leite", "Bolo, pronto, chocolate", "Biscoito, doce, recheado com morango", "Doce, de leite, cremoso", "Goiaba, doce, cascão", "Sorvete de creme", "Paçoca, amendoim", "Torta de limão"),
+            nomes("Caqui, chocolate, cru", "Bolo de carne", "Torta de frango", "Batata doce cozida", "Corvina de água doce", "Iogurte sabor chocolate", "Leite com chocolate", "Biscoito, polvilho doce", "Chá, erva-doce, infusão 5%", "Whey sabor chocolate"),
+        )
+        confere(
+            Jornada::ehUltraprocessado,
+            nomes("Macarrão, instantâneo", "Salgadinho de queijo", "Lasanha congelada", "Hambúrguer Seara", "Nuggets de frango", "Batata, frita, tipo chips, industrializada"),
+            nomes("Lasanha, massa fresca, cozida", "Hambúrguer, bovino, grelhado", "Pão, trigo, francês"),
+        )
+        confere(
+            Jornada::ehDelivery,
+            nomes("Big Mac", "X-Salada", "Cachorro quente", "Pizza delivery", "Whopper do Burger King", "McChicken"),
+            nomes("Arroz com feijão", "Marmita de frango", "Frango xadrez"),
+        )
+        confere(
+            Jornada::ehFritura,
+            nomes("Pastel, de carne, frito", "Coxinha de frango, frita", "Batata, inglesa, frita", "Frango à passarinho", "Bife à milanesa", "Batata palha"),
+            nomes("Pastel, de carne, cru", "Pastel de nata", "Ovo frito", "Linguiça, porco, frita", "Frango, assado", "Batata frita na air fryer"),
+        )
+        confere(
+            Jornada::ehCarneVermelha,
+            nomes("Carne, bovina, patinho, sem gordura, grelhado", "Porco, pernil, assado", "Macarrão, molho bolognesa", "Feijoada", "Hambúrguer com bacon", "X-burger"),
+            nomes("Frango, peito, grelhado", "Linguiça, porco, grelhada", "Lombo canadense", "Geléia, mocotó, natural", "Carne de soja", "Caldo de carne, tablete", "Leite, de vaca, integral"),
+        )
+        confere(
+            Jornada::ehCafeOuChaAdocado,
+            listOf(item("Café com açúcar", 40.0, 9.0), item("Café com leite adoçado", 60.0, 9.0), item("Capuccino, pó", 417.0, 74.0, origem = ORIGEM_TACO), item("Chá mate", 30.0, 7.5, origem = ORIGEM_TACO), item("Café", 20.0, 4.0, acucar = 4.0)),
+            listOf(item("Café, infusão 10%", 9.0, 1.5), item("Café, pó, torrado", 419.0, 65.0), item("Café com leite", 40.0, 3.5), item("Chá pronto de limão", 30.0, 7.5), item("Café sem açúcar", 4.0, 0.5), item("Bala de café", 380.0, 80.0)),
+        )
+        confere(
+            Jornada::ehSuco100,
+            listOf(item("Laranja, pêra, suco", 33.0, 7.6), item("Suco de uva integral", 60.0, 14.0)),
+            listOf(item("Suco de caixinha de uva", 55.0, 13.0, acucar = 12.0), item("Limão, galego, suco", 22.0, 7.3), item("Suco de tomate", 17.0, 4.0), item("Suco zero", 5.0, 1.0)),
+        )
+        confere(
+            Jornada::ehRefriZeroOuAdocante,
+            nomes("Coca-Cola Zero", "Guaraná diet", "Refrigerante light", "Adoçante líquido", "Sucralose"),
+            nomes("Refrigerante, tipo cola", "Guaraná em pó", "Iogurte light"),
+        )
+    }
+
+    @Test
+    fun cafeinaPeloTipoDeBebida() {
+        assertEquals(80.0, Jornada.cafeinaMg(item("Energético", 45.0, 11.0), 250.0), 0.5)
+        assertEquals(80.0, Jornada.cafeinaMg(item("Café, infusão 10%", 9.0, 1.5), 200.0), 0.5)
+        assertEquals(65.0, Jornada.cafeinaMg(item("Café expresso", 9.0, 1.5), 50.0), 0.5)
+        assertEquals(0.0, Jornada.cafeinaMg(item("Café descafeinado", 2.0, 0.0), 200.0), 0.0)
+        assertEquals(0.0, Jornada.cafeinaMg(item("Café, pó, torrado", 419.0, 65.0), 10.0), 0.0)
+        assertEquals(35.0, Jornada.cafeinaMg(item("Coca-Cola", 42.0, 10.6), 350.0), 0.5)
+    }
+
+    private fun dia(d: String, vararg itens: Pair<Alimento, Double>) =
+        itens.map { Registro(0, d, Refeicao.ALMOCO, it.first, it.second) }
+
+    @Test
+    fun aguaEProteinaContamContraAMeta() {
+        val prato = dia("2026-11-02", item("Frango grelhado", 160.0, 0.0, prot = 30.0) to 200.0)
+        assertEquals(EstadoDia.SEM_DADO, Jornada.estadoPeloDiario(Habito.AGUA, emptyList(), metaAguaMl = 2500))
+        assertEquals(EstadoDia.NA_META, Jornada.estadoPeloDiario(Habito.AGUA, emptyList(), aguaMl = 2500, metaAguaMl = 2500))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.AGUA, emptyList(), aguaMl = 2000, metaAguaMl = 2500))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.AGUA, prato, metaAguaMl = 2500))
+        // O refrigerante do dia aumenta a meta, como no quadro da água.
+        val comCoca = prato + dia("2026-11-02", coca to 350.0)
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.AGUA, comCoca, aguaMl = 2500, metaAguaMl = 2500))
+        assertEquals(EstadoDia.NA_META, Jornada.estadoPeloDiario(Habito.PROTEINA, prato, protMinima = 60.0))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.PROTEINA, prato, protMinima = 90.0))
+        assertEquals(EstadoDia.SEM_DADO, Jornada.estadoPeloDiario(Habito.PROTEINA, emptyList(), protMinima = 90.0))
+        // Na etapa da água, a meta de cada semana é o mesmo: 5 dias batendo a meta.
+        val agua = (2..8).associate { "2026-11-%02d".format(it) to if (it <= 6) 2500 else 500 }
+        val p = Jornada.progresso(
+            Habito.AGUA, "2026-11-02", "2026-11-09", emptyList(), emptyMap(), seguro = false,
+            medidas = MedidasDoDia(aguaMl = agua, metaAguaMl = 2500),
+        )
+        assertEquals(EstadoSemana.BOA, p.ultimaCompleta!!.estado)
+        assertEquals("Hoje: ainda nada marcado ⚪", Jornada.textoHoje(p, seguro = false))
+        val menos = Jornada.progresso(
+            Habito.AGUA, "2026-11-02", "2026-11-09", emptyList(), emptyMap(), seguro = false,
+            medidas = MedidasDoDia(aguaMl = agua + ("2026-11-06" to 100) + ("2026-11-09" to 500), metaAguaMl = 2500),
+        )
+        assertEquals(EstadoSemana.RUIM, menos.ultimaCompleta!!.estado)
+        assertEquals("Semana passada: 4 dias na meta; a contagem recomeça.", Jornada.textoSemanaPassada(menos.ultimaCompleta!!, Habito.AGUA))
+        assertEquals("Hoje, até agora: abaixo da meta de água ⏳", Jornada.textoHoje(menos, seguro = false))
+    }
+
+    @Test
+    fun tetosPorSemanaContamDiasOuTotal() {
+        val fritura = item("Pastel frito", 300.0, 30.0)
+        val r = dia("2026-11-02", fritura to 100.0) + dia("2026-11-03", tabela[0] to 100.0) +
+            dia("2026-11-04", tabela[0] to 100.0) + dia("2026-11-05", tabela[0] to 100.0) + dia("2026-11-06", tabela[0] to 100.0)
+        val p = Jornada.progresso(Habito.FRITURA, "2026-11-02", "2026-11-09", r, emptyMap(), seguro = false, reduzir = true)
+        assertEquals(EstadoSemana.BOA, p.ultimaCompleta!!.estado)
+        val duas = Jornada.progresso(
+            Habito.FRITURA, "2026-11-02", "2026-11-09", r + dia("2026-11-05", fritura to 100.0), emptyMap(), seguro = false, reduzir = true,
+        )
+        assertEquals(EstadoSemana.RUIM, duas.ultimaCompleta!!.estado)
+        assertEquals("Semana passada: 2 dias com fritura, o teto é 1; a contagem recomeça.", Jornada.textoSemanaPassada(duas.ultimaCompleta!!, Habito.FRITURA, reduzir = true))
+        assertEquals("Nesta semana: 0 de até 1 dia com fritura.", Jornada.textoDaSemana(duas))
+        // Carne vermelha por gramas; o marcado à mão sem comida lançada conta uma porção.
+        val bife = item("Carne, bovina, patinho, grelhado", 200.0, 0.0, prot = 35.0)
+        val semana = dia("2026-11-02", bife to 200.0) + dia("2026-11-03", bife to 200.0) + (4..6).flatMap { dia("2026-11-0$it", tabela[0] to 100.0) }
+        val carne = Jornada.progresso(Habito.CARNE_VERMELHA, "2026-11-02", "2026-11-09", semana, emptyMap(), seguro = false, reduzir = true)
+        assertEquals(EstadoSemana.BOA, carne.ultimaCompleta!!.estado)
+        val maisUm = Jornada.progresso(
+            Habito.CARNE_VERMELHA, "2026-11-02", "2026-11-09", semana, mapOf("2026-11-05" to EstadoDia.DESLIZE, "2026-11-06" to EstadoDia.DESLIZE),
+            seguro = false, reduzir = true,
+        )
+        assertEquals(EstadoSemana.RUIM, maisUm.ultimaCompleta!!.estado)
+        assertEquals("Semana passada: 600 g, o teto é 500 g; a contagem recomeça.", Jornada.textoSemanaPassada(maisUm.ultimaCompleta!!, Habito.CARNE_VERMELHA, reduzir = true))
+        // Álcool em doses.
+        val cerveja = item("Cerveja, pilsen", 41.0, 3.3)
+        assertEquals(2.0, Jornada.quantidadeDoDia(Habito.ALCOOL, dia("2026-11-02", cerveja to 700.0)), 0.001)
+        assertEquals(1.0, Jornada.quantidadeDoDia(Habito.ALCOOL, dia("2026-11-02", item("Vinho tinto", 85.0, 2.6) to 150.0)), 0.001)
+    }
+
+    @Test
+    fun tetosPorDiaEmReduzir() {
+        val cafe = item("Café com açúcar", 24.0, 6.0, acucar = 6.0)
+        assertEquals(EstadoDia.NA_META, Jornada.estadoPeloDiario(Habito.CAFE_CHA_ADOCADO, dia("2026-11-02", cafe to 50.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.CAFE_CHA_ADOCADO, dia("2026-11-02", cafe to 200.0), reduzir = true))
+        val suco = item("Suco de laranja natural", 45.0, 10.0)
+        assertEquals(EstadoDia.NA_META, Jornada.estadoPeloDiario(Habito.SUCO_100, dia("2026-11-02", suco to 150.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.SUCO_100, dia("2026-11-02", suco to 200.0), reduzir = true))
+        val energetico = item("Energético", 45.0, 11.0)
+        assertEquals(EstadoDia.NA_META, Jornada.estadoPeloDiario(Habito.ENERGETICO_CAFEINA, dia("2026-11-02", energetico to 1000.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.ENERGETICO_CAFEINA, dia("2026-11-02", energetico to 1500.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, Jornada.estadoPeloDiario(Habito.ENERGETICO_CAFEINA, dia("2026-11-02", energetico to 250.0)))
+        assertEquals(EstadoDia.SEM_DADO, Jornada.estadoPeloDiario(Habito.CIGARRO, dia("2026-11-02", cafe to 50.0)))
+    }
+
+    @Test
+    fun mantidosContinuamSendoConferidos() {
+        val j = montada(montada().escolhas + mapOf(Habito.DOCES to Escolha.REDUZIR, Habito.CIGARRO to Escolha.ELIMINAR))
+        val vencida = Jornada.comVitoria(j, Habito.BEBIDA_ACUCAR, "2026-11-15")
+            .let { it.copy(escolhas = it.escolhas + (Habito.ALCOOL to Escolha.JA_NAO_FACO)) }
+        val r = periodo("2026-11-10", "2026-11-16", comCoca = setOf("2026-11-12", "2026-11-13"))
+        val c = Jornada.conferirMantidos(vencida, "2026-11-16", r)
+        assertEquals(listOf(Habito.BEBIDA_ACUCAR, Habito.ALCOOL), c.map { it.habito })
+        assertEquals("🔸 Bebida com açúcar: 2 dias", Jornada.textoConferencia(c[0]))
+        assertEquals("✅ Bebida alcoólica: nenhum dia", Jornada.textoConferencia(c[1]))
+        assertEquals("Mantidos: 🔸 Bebida com açúcar (2 dias) · ✅ Bebida alcoólica", Jornada.linhaDosMantidos(c))
+        // A água abaixo da meta de hoje ainda não conta.
+        val comAgua = vencida.copy(vencidas = vencida.vencidas + Vencida(Habito.AGUA, "2026-11-15"))
+        val agua = Jornada.conferirMantidos(
+            comAgua, "2026-11-16", r,
+            MedidasDoDia(aguaMl = (10..16).associate { "2026-11-$it" to if (it == 16) 100 else 3000 }, metaAguaMl = 2500),
+        ).first { it.habito == Habito.AGUA }
+        assertEquals("✅ Água: 6 de 6 dias na meta", Jornada.textoConferencia(agua))
+        val cigarro = comAgua.copy(vencidas = comAgua.vencidas + Vencida(Habito.CIGARRO, "2026-11-15"))
+        assertEquals(
+            "⚪ Cigarro: sem resposta, toque para marcar",
+            Jornada.textoConferencia(Jornada.conferirMantidos(cigarro, "2026-11-16", r).first { it.habito == Habito.CIGARRO }),
+        )
+        assertTrue(Jornada.conferirMantidos(montada(), "2026-11-16", r).isEmpty())
+    }
+
+    // --- Açúcar lançado à parte e outros casos achados na revisão da jornada ---
+
+    private fun refeicao(dia: String, r: Refeicao, vararg itens: Pair<Alimento, Double>) =
+        itens.map { Registro(0, dia, r, it.first, it.second) }
+
+    private fun doDia(h: Habito, r: List<Registro>, reduzir: Boolean = false, seguro: Boolean = false) =
+        Jornada.estadoPeloDiario(h, r, reduzir, seguro = seguro)
+
+    @Test
+    fun oAcucarLancadoAParteContaNaBebidaDaRefeicao() {
+        val cafe = daTaco("Café, infusão 10%")
+        val acucar = daTaco("Açúcar, refinado")
+        val mel = daTaco("Mel, de abelha")
+        val mate = daTaco("Chá, mate, infusão 5%")
+        val laranja = daTaco("Laranja, pêra, suco")
+        val adocado = Habito.CAFE_CHA_ADOCADO
+        val d = "2026-11-02"
+        fun manha(vararg i: Pair<Alimento, Double>) = refeicao(d, Refeicao.CAFE, *i)
+        // Café puro com o açúcar à parte: adoçado, em eliminar e acima de 5 g por xícara em reduzir.
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, manha(cafe to 200.0, acucar to 20.0)))
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, manha(cafe to 200.0, acucar to 20.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, manha(cafe to 200.0, acucar to 4.0)))
+        assertEquals(EstadoDia.NA_META, doDia(adocado, manha(cafe to 200.0, acucar to 4.0), reduzir = true))
+        assertEquals(
+            EstadoDia.NA_META,
+            doDia(adocado, manha(cafe to 50.0, cafe to 60.0, acucar to 8.0), reduzir = true),
+        )
+        // O mel adoça o chá; no café da manhã, o mel sem a bebida no nome costuma ser do pão.
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, manha(mate to 200.0, mel to 15.0)))
+        assertEquals(EstadoDia.NA_META, doDia(adocado, manha(cafe to 200.0, mel to 15.0)))
+        // Em outra refeição, o açúcar não é do café.
+        val separados = manha(cafe to 200.0) + refeicao(d, Refeicao.LANCHES, acucar to 20.0)
+        assertEquals(EstadoDia.NA_META, doDia(adocado, separados))
+        // O nome que diz a bebida também adoça, sem contar duas vezes.
+        val doCafe = item("Açúcar do café", 387.0, 99.0, acucar = 99.0)
+        assertEquals(EstadoDia.NA_META, doDia(adocado, manha(cafe to 50.0, cafe to 50.0, doCafe to 8.0), reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, manha(cafe to 50.0, doCafe to 8.0), reduzir = true))
+
+        // Suco com açúcar à parte vira bebida com açúcar e deixa de ser suco 100%.
+        val sucoAdocado = manha(laranja to 150.0, acucar to 10.0)
+        assertEquals(EstadoDia.DESLIZE, doDia(Habito.BEBIDA_ACUCAR, sucoAdocado))
+        assertEquals(EstadoDia.NA_META, doDia(Habito.BEBIDA_ACUCAR, sucoAdocado, reduzir = true))
+        assertEquals(
+            EstadoDia.DESLIZE,
+            doDia(Habito.BEBIDA_ACUCAR, manha(laranja to 300.0, acucar to 10.0), reduzir = true),
+        )
+        assertEquals(EstadoDia.NA_META, doDia(Habito.SUCO_100, sucoAdocado))
+        assertEquals(EstadoDia.DESLIZE, doDia(Habito.BEBIDA_ACUCAR, manha(daTaco("Limão, galego, suco") to 100.0, acucar to 10.0)))
+        // Com café e suco na mesma refeição, o açúcar vai para o café.
+        val osDois = manha(cafe to 100.0, laranja to 200.0, acucar to 10.0)
+        assertEquals(EstadoDia.NA_META, doDia(Habito.BEBIDA_ACUCAR, osDois))
+        assertEquals(EstadoDia.DESLIZE, doDia(adocado, osDois))
+        // O açúcar que o nome diz ser do suco vai para o suco.
+        val doSuco = item("Açúcar no suco", 387.0, 99.0, acucar = 99.0)
+        assertEquals(EstadoDia.NA_META, doDia(Habito.SUCO_100, manha(cafe to 100.0, laranja to 200.0, doSuco to 10.0)))
+    }
+
+    @Test
+    fun naIaOZeroDeAcucarEZeroMesmo() {
+        // A IA sempre traz o açúcar livre: 0 é sem açúcar, mesmo com o carboidrato do leite.
+        listOf("Cappuccino", "Café com leite desnatado", "Café com leite de aveia", "Latte").forEach { nome ->
+            val a = item(nome, 35.0, 6.0)
+            assertFalse(nome, Jornada.ehCafeOuChaAdocado(a))
+        }
+        assertFalse(Jornada.bebidaComAcucar(item("Bebida de soja sem sabor", 40.0, 6.0)))
+        // Sem o açúcar informado (a TACO), o carboidrato continua contando.
+        assertTrue(Jornada.ehCafeOuChaAdocado(item("Capuccino, pó", 417.0, 74.0, origem = ORIGEM_TACO)))
+    }
+
+    @Test
+    fun registrarMaisUmDiaNaMetaNuncaPioraASemana() {
+        val regra = Jornada.regra(Habito.AGUA, Escolha.INCLUIR)
+        val ordem = mapOf(EstadoSemana.RUIM to 0, EstadoSemana.SEM_DADO to 1, EstadoSemana.BOA to 2)
+        fun semana(e: List<EstadoDia>) = Jornada.avaliarSemana(
+            e.mapIndexed { i, x -> DiaDaEtapa("2026-11-0${i + 2}", x, x, false, false) }, completa = true, regra = regra,
+        )
+        val estados = listOf(EstadoDia.SEM_DADO, EstadoDia.NA_META, EstadoDia.DESLIZE)
+        var todas = listOf(emptyList<EstadoDia>())
+        repeat(7) { todas = todas.flatMap { s -> estados.map { s + it } } }
+        todas.forEach { s ->
+            s.indices.filter { s[it] == EstadoDia.SEM_DADO }.forEach { i ->
+                val depois = s.toMutableList().also { it[i] = EstadoDia.NA_META }
+                assertTrue("$s -> $depois", ordem.getValue(semana(depois)) >= ordem.getValue(semana(s)))
+            }
+        }
+        // A semana que não conta diz quantos dias ficaram na meta, e não quantos foram lançados.
+        val agua = (2..5).associate { "2026-11-0$it" to if (it == 5) 100 else 3000 }
+        val p = Jornada.progresso(
+            Habito.AGUA, "2026-11-02", "2026-11-09", emptyList(), emptyMap(), seguro = false,
+            medidas = MedidasDoDia(aguaMl = agua, metaAguaMl = 2500),
+        )
+        assertEquals(EstadoSemana.SEM_DADO, p.ultimaCompleta!!.estado)
+        assertEquals("Semana passada: 3 dias na meta; ela não conta nem atrapalha.", Jornada.textoSemanaPassada(p.ultimaCompleta!!, Habito.AGUA))
+    }
+
+    @Test
+    fun noModoSeguroAguaEProteinaVencidasNaoSaoCobradas() {
+        var j = montada()
+        listOf(Habito.BEBIDA_ACUCAR, Habito.EMBUTIDOS, Habito.ALCOOL, Habito.AGUA, Habito.PROTEINA).forEach {
+            j = Jornada.comVitoria(j.copy(etapa = it, aguardando = false), it, "2026-11-15")
+        }
+        val seguro = Jornada.montar(j, true, j.escolhas, j.outros, "2026-11-20")
+        assertFalse(Habito.AGUA in Jornada.mantidos(seguro))
+        assertFalse(Habito.PROTEINA in Jornada.mantidos(seguro))
+        assertTrue(Habito.BEBIDA_ACUCAR in Jornada.mantidos(seguro))
+        // A vitória continua gravada: com a resposta de volta, elas voltam.
+        val de = Jornada.montar(seguro, false, seguro.escolhas, seguro.outros, "2026-11-25")
+        assertTrue(Habito.AGUA in Jornada.mantidos(de))
+    }
+
+    @Test
+    fun mudarASaudeRecomecaAMesmaEtapa() {
+        val escolhas = Jornada.escolhasIniciais(true) +
+            mapOf(Habito.CIGARRO to Escolha.NAO_E_MEU_CASO, Habito.DOCES to Escolha.REDUZIR)
+        val base = Jornada.montar(JornadaSalva(ligada = true), true, escolhas, emptyList(), "2026-11-02")
+        val doces = base.copy(
+            etapa = Habito.DOCES,
+            vencidas = listOf(Habito.BEBIDA_ACUCAR, Habito.EMBUTIDOS, Habito.ALCOOL)
+                .map { Vencida(it, "2026-11-10", Escolha.REDUZIR) },
+            toques = listOf(Toque("2026-11-03", Habito.DOCES, EstadoDia.DESLIZE)),
+        )
+        val semModoSeguro = Jornada.montar(doces, false, doces.escolhas, doces.outros, "2026-11-20")
+        assertEquals(Habito.DOCES, semModoSeguro.etapa)
+        assertEquals("2026-11-20", semModoSeguro.inicioEtapa)
+        assertTrue(semModoSeguro.toques.isEmpty())
+        assertTrue(
+            Jornada.textoDaEtapaNaMontagem(doces, semModoSeguro)
+                .startsWith("A etapa \"${Habito.DOCES.titulo}\" recomeça hoje, com a meta nova."),
+        )
+    }
+
+    @Test
+    fun aListaDaMontagemSegueAOrdemDoCartao() {
+        var j = montada(montada().escolhas + (Habito.DOCES to Escolha.ELIMINAR))
+        while (j.etapa != Habito.DOCES) {
+            j = Jornada.comProximaEtapa(Jornada.comVitoria(j, j.etapa!!, "2026-11-15"), "2026-11-20")
+        }
+        val de = Jornada.montar(j, false, j.escolhas + (Habito.CIGARRO to Escolha.ELIMINAR), j.outros, "2026-11-21")
+        assertEquals(Habito.DOCES, de.etapa)
+        val ordem = Jornada.ordemDasEtapas(de)
+        assertEquals(Jornada.totalDeEtapas(de), ordem.size)
+        assertEquals(Jornada.numeroDaEtapa(de), ordem.indexOf(Habito.DOCES) + 1)
+        assertTrue(Jornada.textoDaEtapaNaMontagem(j, de).endsWith("${ordem.size - 1}. Doces; ${ordem.size}. Cigarro."))
+        // A vencida que saiu do plano continua contando.
+        val semAlcool = Jornada.montar(de, false, de.escolhas + (Habito.ALCOOL to Escolha.JA_NAO_FACO), de.outros, "2026-11-22")
+        assertEquals(Jornada.totalDeEtapas(semAlcool), Jornada.ordemDasEtapas(semAlcool).size)
+    }
+
+    @Test
+    fun aMetaDeAguaEADoDia() {
+        val p = Perfil(pesoKg = 79.0)
+        val pesos = listOf("2026-11-01" to 78.0, "2026-11-10" to 79.0)
+        val metas = Calculos.metasDeAgua(p, pesos, mapOf("2026-11-03" to 3000), "2026-11-02", "2026-11-11", "2026-11-11")
+        assertEquals(2730, metas["2026-11-02"])
+        assertEquals(3000, metas["2026-11-03"])
+        assertEquals(2730, metas["2026-11-09"])
+        assertEquals(2765, metas["2026-11-10"])
+        assertEquals(2765, metas["2026-11-11"])
+        // Antes da primeira pesagem, vale a primeira; hoje, a de agora, mesmo com anotação velha.
+        assertEquals(2730, Calculos.metaAguaNoDia(p, pesos, "2026-10-20"))
+        val hoje = Calculos.metasDeAgua(p, pesos, mapOf("2026-11-11" to 1000), "2026-11-11", "2026-11-11", "2026-11-11")
+        assertEquals(2765, hoje["2026-11-11"])
+        // Quem bebeu 2750 ml bateu a meta de cada dia, mesmo com a de hoje maior.
+        val agua = (2..8).associate { "2026-11-0$it" to 2750 }
+        val progresso = Jornada.progresso(
+            Habito.AGUA, "2026-11-02", "2026-11-09", emptyList(), emptyMap(), seguro = false,
+            medidas = MedidasDoDia(aguaMl = agua, metaAguaMl = 2765, metaAguaDoDia = metas),
+        )
+        assertEquals(EstadoSemana.BOA, progresso.ultimaCompleta!!.estado)
+    }
+
+    @Test
+    fun hojeAbaixoDaMetaEAmpulhetaENaoDeslize() {
+        val medidas = MedidasDoDia(aguaMl = mapOf("2026-11-03" to 250), metaAguaMl = 2500)
+        val p = Jornada.progresso(
+            Habito.AGUA, "2026-11-02", "2026-11-03", emptyList(), emptyMap(), seguro = false, medidas = medidas,
+        )
+        assertEquals("⏳", Jornada.simboloDoDia(p.atual.dias[1]))
+        assertTrue("⏳ hoje ainda dá tempo" in Jornada.legendaDaSemana(Habito.AGUA))
+        assertEquals("Hoje, até agora: abaixo da meta de água ⏳", Jornada.textoHoje(p, seguro = false))
+        // Nos mantidos, o mesmo: hoje não conta, e sem outros dias aparece como em curso.
+        val vencida = Jornada.comVitoria(montada().copy(etapa = Habito.AGUA), Habito.AGUA, "2026-11-01")
+        val agua = Jornada.conferirMantidos(vencida, "2026-11-03", emptyList(), medidas).first { it.habito == Habito.AGUA }
+        assertEquals("⏳ Água: hoje ainda dá tempo", Jornada.textoConferencia(agua))
+        assertEquals("abaixo da meta de proteína", Jornada.rotuloDoDia(Habito.PROTEINA, EstadoDia.DESLIZE))
+    }
+
+    @Test
+    fun aCervejaSemAlcoolPeloNomeDoRotulo() {
+        confere(
+            Jornada::ehBebidaAlcoolica,
+            nomes("Cerveja Zero Carb", "Cerveja zero glúten", "Cerveja 10,0% álcool", "Pinga"),
+            nomes("Cerveja Zero", "Cerveja Brahma 0,0", "Cerveja 0% álcool", "Cerveja Heineken 0.0", "Chopp zero álcool"),
+        )
+    }
+
+    @Test
+    fun cachorroQuenteEMistoSaoEmbutidos() {
+        confere(
+            Jornada::ehEmbutido,
+            nomes("Cachorro-quente", "Hot dog", "Misto quente", "Salsichinha em lata", "Linguicinha frita"),
+            nomes("Pão de hot dog", "Cachorro quente vegano", "Linguicinha de soja"),
+        )
+    }
+
+    @Test
+    fun bebidaProntaComNomeDeCasaContaComoBebida() {
+        val beb = Jornada::bebidaComAcucar
+        listOf(
+            item("Chá gelado de pêssego", 28.0, 7.0, acucar = 7.0),
+            item("Chá Matte Leão Natural", 26.0, 6.5, acucar = 6.0, origem = ORIGEM_OFF),
+            item("Mate Leão pêssego", 30.0, 7.5, acucar = 7.0, origem = ORIGEM_OFF),
+            item("Guaraná natural", 40.0, 10.0, acucar = 9.0),
+            item("Milk shake de morango", 110.0, 17.0, acucar = 14.0),
+            item("Milk shake de sorvete", 150.0, 20.0, acucar = 18.0),
+            item("Del Valle uva", 50.0, 12.0, acucar = 12.0, origem = ORIGEM_OFF),
+        ).forEach {
+            assertTrue(it.nome, beb(it))
+            assertFalse(it.nome, Jornada.ehCafeOuChaAdocado(it))
+        }
+        // O chá de casa e o café gelado continuam no hábito do café e chá.
+        listOf(
+            item("Chá mate caseiro com açúcar", 20.0, 5.0, acucar = 5.0),
+            item("Café gelado com açúcar", 30.0, 7.0, acucar = 6.0),
+        ).forEach {
+            assertFalse(it.nome, beb(it))
+            assertTrue(it.nome, Jornada.ehCafeOuChaAdocado(it))
+        }
+        assertFalse(beb(item("Milk shake de whey", 70.0, 5.0, acucar = 3.0)))
+        assertFalse(beb(item("Tomate seco", 200.0, 30.0, acucar = 20.0)))
+    }
+
+    @Test
+    fun quibeChurrascoELanchesContamComoCarne() {
+        confere(
+            Jornada::ehCarneVermelha,
+            listOf(daTaco("Quibe, assado"), daTaco("Quibe, frito"), daTaco("Quibe, cru")) +
+                nomes("Churrasco", "X-salada", "X-tudo", "Big Mac", "Churrasco com farofa e picanha"),
+            nomes("Sal para churrasco", "Pão de alho de churrasco", "Quibe de abóbora", "X-frango", "Chicken burger"),
+        )
+        assertEquals(100.0, Jornada.gramasDeCarne(item("Hambúrguer com queijo e pão", 250.0, 25.0), 300.0), 0.001)
+        assertEquals(50.0, Jornada.gramasDeCarne(item("Cheeseburger", 300.0, 30.0), 150.0), 0.001)
+        assertEquals(100.0, Jornada.gramasDeCarne(daTaco("Quibe, assado"), 100.0), 0.001)
+    }
+
+    @Test
+    fun docePeloQueENaoPelaPalavra() {
+        confere(
+            Jornada::ehDoce,
+            nomes("Arroz doce", "Maria mole", "Brigadeiros", "Biscoitos recheados", "Toddy Cookies", "Wafer Nescau", "Trufa de rum") +
+                daTaco("Pêssego, enlatado, em calda"),
+            nomes("Batata doce de forno", "Batata doce em cubos", "Milho verde doce em conserva"),
+        )
+        assertFalse(Jornada.ehBebidaAlcoolica(item("Trufa de rum", 500.0, 55.0, acucar = 40.0)))
+        assertTrue(Jornada.bebidaComAcucar(item("Milk shake de cookies", 160.0, 22.0, acucar = 18.0)))
+    }
+
+    @Test
+    fun oDrinkContaComoUmCopo() {
+        val doses = { n: String, ml: Double -> Jornada.quantidadeDoDia(Habito.ALCOOL, dia("2026-11-02", item(n, 100.0, 5.0) to ml)) }
+        assertEquals(1.5, doses("Caipirinha de vodka", 300.0), 0.001)
+        assertEquals(1.0, doses("Mojito com rum", 200.0), 0.001)
+        assertEquals(1.0, doses("Drink de gin com limão", 200.0), 0.001)
+        assertEquals(1.0, doses("Pinga", 50.0), 0.001)
+        // "Pingado" é café com leite.
+        assertFalse(Jornada.ehBebidaAlcoolica(item("Pingado", 40.0, 5.0)))
+    }
+
+    @Test
+    fun aBebidaNaEsperaContinuaConferida() {
+        val jaNao = montada(montada().escolhas + (Habito.BEBIDA_ACUCAR to Escolha.JA_NAO_FACO))
+        assertEquals(Habito.EMBUTIDOS, jaNao.etapa)
+        val recaiu = Jornada.montar(jaNao, false, jaNao.escolhas + (Habito.BEBIDA_ACUCAR to Escolha.ELIMINAR), jaNao.outros, "2026-11-10")
+        assertEquals(Habito.EMBUTIDOS, recaiu.etapa)
+        assertTrue(Habito.BEBIDA_ACUCAR in Jornada.mantidos(recaiu))
+        // Na etapa dela, ela não aparece nos mantidos.
+        assertFalse(Habito.BEBIDA_ACUCAR in Jornada.mantidos(montada()))
+    }
+
+    @Test
+    fun naGravidezOTetoDeCafeinaE200() {
+        val cafe = daTaco("Café, infusão 10%")
+        val r = dia("2026-11-02", cafe to 600.0)
+        val h = Habito.ENERGETICO_CAFEINA
+        assertEquals(EstadoDia.NA_META, doDia(h, r, reduzir = true))
+        assertEquals(EstadoDia.DESLIZE, doDia(h, r, reduzir = true, seguro = true))
+        val p = Jornada.progresso(h, "2026-11-02", "2026-11-02", r, emptyMap(), seguro = true, reduzir = true)
+        assertEquals(EstadoDia.DESLIZE, p.hoje.estado)
+        val escolhas = Jornada.escolhasIniciais(true) +
+            mapOf(Habito.CIGARRO to Escolha.NAO_E_MEU_CASO, h to Escolha.REDUZIR)
+        val j = Jornada.montar(JornadaSalva(ligada = true), true, escolhas, emptyList(), "2026-11-02").copy(etapa = h)
+        assertTrue(Jornada.textoMeta(j), "200 mg" in Jornada.textoMeta(j) && "400" !in Jornada.textoMeta(j))
+        val vencida = Jornada.comVitoria(j, h, "2026-11-02")
+        assertEquals(EstadoDia.DESLIZE, Jornada.conferirMantidos(vencida, "2026-11-02", r).first { it.habito == h }.dias.last().estado)
+    }
+
+    @Test
+    fun naoEMeuCasoDepoisDaVitoriaNaoDeixaARegraMaisDura() {
+        var j = montada(montada().escolhas + (Habito.DOCES to Escolha.REDUZIR))
+        j = Jornada.comVitoria(j.copy(etapa = Habito.DOCES), Habito.DOCES, "2026-11-15")
+        assertEquals(Escolha.REDUZIR, j.vencidas.single().escolha)
+        val naoE = j.copy(escolhas = j.escolhas + (Habito.DOCES to Escolha.NAO_E_MEU_CASO))
+        val doce = item("Brigadeiro", 400.0, 60.0, acucar = 50.0)
+        val r = dia("2026-11-16", doce to 30.0) + dia("2026-11-17", doce to 30.0)
+        fun conf(s: JornadaSalva) = Jornada.conferirMantidos(s, "2026-11-17", r).first { it.habito == Habito.DOCES }
+        assertFalse(conf(naoE).atencao)
+        // As vitórias gravadas antes, sem a escolha, eram de quem reduzia.
+        val antiga = naoE.copy(vencidas = listOf(Vencida(Habito.DOCES, "2026-11-15")))
+        assertFalse(conf(antiga).atencao)
+        // A escolha vai e volta no texto guardado.
+        assertEquals(j.vencidas, Jornada.vencidasDeTexto(Jornada.vencidasParaTexto(j.vencidas)))
+        assertEquals(antiga.vencidas, Jornada.vencidasDeTexto(Jornada.vencidasParaTexto(antiga.vencidas)))
+    }
+
+    @Test
+    fun aProteinaDeHojeEADeAgora() {
+        val anotadas = mapOf("2026-11-01" to 2000, "2026-11-02" to 1800)
+        assertEquals(setOf("2026-11-01"), Calculos.protMinimaDosDias(anotadas, "2026-11-02").keys)
+    }
+
+    // --- Achados da segunda revisão ---
+
+    @Test
+    fun pingaSoContaQuandoEABebida() {
+        confere(
+            Jornada::ehBebidaAlcoolica,
+            // Depois de "com" é drink, mesmo num prato (DECISOES.md, 25/10).
+            nomes(
+                "Pinga", "Dose de pinga", "Copo americano de pinga", "2 pingas", "Pinga com limão", "Café com pinga",
+                "Mel com pinga", "Caldinho de feijão com pinga", "Velho Barreiro pinga", "Dose pinga",
+                "100 ml de pinga", "1 dose de 50ml de pinga",
+            ),
+            nomes(
+                "Frango pinga e frita", "Frango pinga-pinga", "Pinga e frita de porco", "Rosquinha de pinga",
+                "Sequilho de pinga", "Pingado",
+            ),
+        )
+        assertFalse(Bebidas.ehBebida("Biscoito de pinga"))
+        // A trufa no nome de uma bebida é o sabor.
+        assertTrue(Jornada.ehBebidaAlcoolica(item("Licor de trufa", 300.0, 30.0, acucar = 25.0)))
+        assertFalse(Jornada.ehBebidaAlcoolica(item("Trufa de rum", 500.0, 55.0, acucar = 40.0)))
+    }
+
+    @Test
+    fun subZeroEDoisMilkShakes() {
+        confere(
+            Jornada::ehBebidaAlcoolica,
+            nomes("Cerveja Antarctica Sub Zero", "Cerveja Sub-Zero lata"),
+            nomes("Cerveja Zero", "Cerveja Itaipava Zero Zero"),
+        )
+        val sabor = nomes(
+            "Biscoito recheado sabor milk shake", "Sorvete sabor milk shake", "Wafer sabor milk shake",
+            "Bala de milk shake", "Picolé milk shake", "Whey sabor milk shake",
+        )
+        sabor.forEach { assertFalse(it.nome, Jornada.bebidaComAcucar(it)) }
+        sabor.dropLast(1).forEach { assertTrue(it.nome, Jornada.ehDoce(it)) }
+        listOf("Milk shake de sorvete", "Chocolate milk shake", "Milkshake de Ovomaltine").forEach {
+            assertTrue(it, Jornada.bebidaComAcucar(item(it, 150.0, 20.0, acucar = 18.0)))
+        }
+    }
+
+    @Test
+    fun paoEMolhoDeCachorroQuenteNaoSaoOLanche() {
+        confere(
+            Jornada::ehEmbutido,
+            nomes("Pão com hot dog", "Cachorro quente com molho"),
+            nomes(
+                "Pão Hot Dog", "Pãozinho de hot dog", "Mini pão hot dog", "Bisnaguinha para cachorro quente",
+                "Molho para cachorro quente",
+            ),
+        )
+        confere(Jornada::ehDelivery, nomes("Cachorro-quente", "Pão com hot dog"), nomes("Pão Hot Dog", "Molho para cachorro quente"))
+    }
+
+    @Test
+    fun saborNoNomeDaBebidaNaoViraDoce() {
+        listOf("Toddynho sabor cookies", "Bebida láctea sabor cookies and cream", "Iogurte líquido sabor cookies")
+            .forEach { assertTrue(it, Jornada.bebidaComAcucar(item(it, 90.0, 14.0, acucar = 12.0))) }
+        listOf("Cappuccino sabor trufa", "Latte com cookies", "Mocha com wafer").forEach {
+            val a = item(it, 60.0, 10.0, acucar = 8.0)
+            assertTrue(it, Jornada.ehCafeOuChaAdocado(a))
+            assertTrue(it, Jornada.cafeinaMg(a, 200.0) > 0)
+        }
+    }
+
+    @Test
+    fun churrascoComoPratoEOQuibeSemCarne() {
+        confere(
+            Jornada::ehCarneVermelha,
+            nomes(
+                "Churrasco com farofa", "Churrasco com vinagrete", "Churrasco com pão de alho", "Arroz com churrasco",
+                "Prato de churrasco", "Farofa e churrasco", "Quibe de carne com abóbora",
+                "Quibe de abóbora recheado com carne seca", "Quibe recheado com ricota", "Quibe recheado de ricota",
+                "Quibe com recheio de ricota", "Espetinhos de churrasco", "200g de churrasco", "200 g de churrasco",
+                "Marmitex de churrasco", "X-churrasco", "Prato feito de churrasco", "Porções de churrasco",
+                "Sobras do churrasco",
+            ),
+            nomes(
+                "Ruffles Churrasco", "Salgadinho de churrasco", "Fandangos Churrasco", "Molho de churrasco",
+                "Queijo para churrasco", "Maionese de churrasco", "Quibe de berinjela", "Quibe de quinoa",
+                "Quibe de grão de bico", "Churrasco de queijo coalho", "Churrasco de legumes", "Quibe abóbora",
+                "Quibe sem carne", "Lanche natural com molho de churrasco", "Pão de alho de churrasco",
+            ),
+        )
+        val h = item("Hambúrguer de carne sem pão", 250.0, 2.0)
+        assertEquals(100.0, Jornada.gramasDeCarne(h, 100.0), 0.001)
+        assertEquals(100.0, Jornada.gramasDeCarne(item("Hambúrguer bovino sem o pão", 250.0, 2.0), 100.0), 0.001)
+    }
+
+    @Test
+    fun batataDoceNoPluralEOPeixeMariaMole() {
+        confere(
+            Jornada::ehDoce,
+            nomes("Maria mole", "Maria mole de coco", "Doces de leite"),
+            nomes(
+                "Batatas doces em cubos", "Batatas doces em palitos", "Milhos doces em conserva", "Filé de maria mole",
+                "Maria mole frita", "Pescada maria mole", "Maria mole assada", "Moqueca de maria mole",
+            ),
+        )
+    }
+
+    @Test
+    fun oDoceComChocolateOuIogurteNaFrenteNaoViraBebida() {
+        listOf("Chocolate trufa de café", "Chocolate wafer Nescau", "Iogurte com wafer Nescau").forEach {
+            val a = item(it, 500.0, 55.0, acucar = 40.0)
+            assertTrue(it, Jornada.ehDoce(a))
+            assertFalse(it, Jornada.bebidaComAcucar(a))
+            assertFalse(it, Jornada.ehCafeOuChaAdocado(a))
+        }
+        assertTrue(Jornada.bebidaComAcucar(item("Chocolate quente com wafer", 90.0, 12.0, acucar = 10.0)))
+    }
+
+    @Test
+    fun oAcucarContaTambemNoSemAcucarNoLightENoGelado() {
+        val acucar = daTaco("Açúcar, refinado")
+        val d = "2026-11-02"
+        fun manha(vararg i: Pair<Alimento, Double>) = refeicao(d, Refeicao.CAFE, *i)
+        val adocado = Habito.CAFE_CHA_ADOCADO
+        listOf("Café sem açúcar", "Café com leite light", "Café de garrafa").forEach {
+            val cafe = item(it, 10.0, 1.0)
+            assertEquals(it, EstadoDia.DESLIZE, doDia(adocado, manha(cafe to 100.0, acucar to 10.0)))
+        }
+        // Havendo café, o açúcar é dele, e não do suco.
+        val laranja = item("Suco de laranja natural", 45.0, 10.0, acucar = 9.0)
+        val semAcucar = item("Café sem açúcar", 2.0, 0.0)
+        assertEquals(
+            EstadoDia.NA_META,
+            doDia(Habito.BEBIDA_ACUCAR, manha(semAcucar to 100.0, laranja to 200.0, acucar to 10.0)),
+        )
+        // Sem café, o açúcar vai para a limonada ou o chá gelado sem açúcar.
+        listOf("Limonada sem açúcar", "Mate gelado", "Chá gelado sem açúcar").forEach {
+            val a = item(it, 5.0, 1.0)
+            assertEquals(it, EstadoDia.DESLIZE, doDia(Habito.BEBIDA_ACUCAR, manha(a to 300.0, acucar to 20.0)))
+        }
+        // O café de garrafa adoçado é café, e não bebida pronta.
+        val garrafa = item("Café de garrafa adoçado", 30.0, 7.0, acucar = 6.0)
+        assertTrue(Jornada.ehCafeOuChaAdocado(garrafa))
+        assertFalse(Jornada.bebidaComAcucar(garrafa))
+    }
+
+    @Test
+    fun aRecusaDaAguaFicaAoPassarPeloModoSeguro() {
+        val escolhas = montada().escolhas + (Habito.AGUA to Escolha.NAO_E_MEU_CASO) +
+            (Habito.PROTEINA to Escolha.NAO_E_MEU_CASO)
+        val j = montada(escolhas)
+        val seguro = Jornada.montar(j, true, Jornada.aoMudarSaude(j.escolhas, true), j.outros, "2026-11-05")
+        val de = Jornada.montar(seguro, false, Jornada.aoMudarSaude(seguro.escolhas, false), seguro.outros, "2026-11-08")
+        assertEquals(Escolha.NAO_E_MEU_CASO, de.escolhas[Habito.AGUA])
+        assertEquals(Escolha.NAO_E_MEU_CASO, de.escolhas[Habito.PROTEINA])
+        assertFalse(Habito.AGUA in Jornada.plano(de))
+    }
+
+    @Test
+    fun semEtapaNoModoSeguroNaoDizQueVenceuAAgua() {
+        var j = montada(montada().escolhas + (Habito.PROTEINA to Escolha.NAO_E_MEU_CASO))
+        listOf(Habito.BEBIDA_ACUCAR, Habito.EMBUTIDOS, Habito.ALCOOL).forEach {
+            j = Jornada.comVitoria(j.copy(etapa = it, aguardando = false), it, "2026-11-15")
+        }
+        j = Jornada.comProximaEtapa(j, "2026-11-16")
+        assertEquals(Habito.AGUA, j.etapa)
+        val escolhas = Jornada.aoMudarSaude(j.escolhas, true) +
+            listOf(Habito.BEBIDA_ACUCAR, Habito.EMBUTIDOS, Habito.ALCOOL).associateWith { Escolha.ELIMINAR }
+        val seguro = Jornada.montar(j, true, escolhas, j.outros, "2026-11-17")
+        assertNull(seguro.etapa)
+        val texto = Jornada.textoDaEtapaNaMontagem(j, seguro)
+        assertTrue(texto, texto.startsWith("Você venceu todas as etapas do modo seguro"))
+        assertEquals(Jornada.TEXTO_TUDO_VENCIDO, Jornada.textoSemEtapas(seguro = false, venceu = true))
+        assertTrue("modo seguro" in Jornada.textoSemEtapas(seguro = true, venceu = false))
     }
 }

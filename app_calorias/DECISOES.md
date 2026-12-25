@@ -190,3 +190,22 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Um nome antigo que já serviu a dois alimentos salvos não troca nada ao repetir: fica o que foi lançado.
 - Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem dizer que só volta de madrugada.
 - No aviso com "Tentar de novo", um toque fora não fecha (a foto ou o texto continuam guardados).
+
+### Jornada: as próximas etapas (ponto 16, 25/12/2026)
+
+Pedido dele: "Na jornada, as próximas etapas, sem deixar de conferir o refrigerante." Escolhas do Claude, a confirmar.
+
+- Ordem das etapas: bebida com açúcar, embutidos, álcool, cigarro, água, proteína e os hábitos do reduzir, na ordem da lista. A próxima começa no "Começar a próxima", e o cartão mostra "Etapa N de M".
+- Água e proteína: fora do modo seguro, entram como "Incluir" ("Não é meu caso" tira). Vale bater a meta em pelo menos 5 dias da semana: a de água do app e o mínimo de proteína do Resumo. Hoje abaixo da meta ainda não conta.
+- Reduzir, com os tetos que a montagem já mostrava: bebida com açúcar até 1 copo de 200 ml por dia; café ou chá adoçado, 1 colher rasa por xícara; suco até 150 ml por dia; cafeína até 400 mg por dia (200 mg com o sim na saúde, que junta a gravidez e a amamentação); embutidos e fritura, 1 dia na semana; ultraprocessados, delivery, beliscar e comer depois do jantar, 2 dias; doces e refri zero, 3 dias; álcool, 2 doses; carne vermelha, 500 g. Eliminar: 1 deslize na semana é perdoado.
+- O app acha cada hábito pelo nome do que foi lançado; um toque no dia vale mais que a conta. Cigarro, beliscar e comer depois do jantar o diário não vê: são dois botões no cartão.
+- Os mantidos ("Já não faço" e os vencidos) seguem numa linha no cartão, conferidos nos últimos 7 dias; o toque abre os dias de cada um, para corrigir. A bebida com açúcar entra na linha também quando espera a vez. No modo seguro, a água e a proteína vencidas saem da linha e voltam se a resposta mudar.
+- A vitória vem um dia depois do fim da 2ª semana boa, para ainda dar para corrigir o último dia; nesse dia o cartão avisa.
+- O açúcar, o mel, o melado ou a rapadura lançado à parte conta na bebida da mesma refeição: no café ou chá sem açúcar (o mel sem a bebida no nome, só no chá, porque no café da manhã costuma ser do pão); sem café nem chá, no suco ou limonada, que vira bebida com açúcar e deixa de ser suco 100%. No teto, são até 5 g por xícara e, na bebida, os ml do suco.
+- Em item vindo da IA, açúcar 0 é sem açúcar (antes, o carboidrato do leite marcava o cappuccino como adoçado).
+- Vencido em "Reduzir" e depois marcado "Não é meu caso", o hábito continua conferido pela regra com que foi vencido.
+- A meta de água de cada dia passado é a anotada nele, como a de calorias (ou a do peso que valia na data): uma pesagem nova não muda semanas que já fecharam.
+- Hoje abaixo da meta de água ou de proteína aparece com ⏳, e não com o laranja de deslize.
+- A recusa ("Não é meu caso") da água e da proteína continua valendo depois de passar pelo modo seguro.
+- O app passou a achar: cerveja "zero" e "0,0" como sem álcool; cachorro-quente, misto quente e salsichinha como embutido; chá gelado, mate Leão, guaraná natural e milk shake como bebida com açúcar; quibe, churrasco, X-tudo e Big Mac como carne vermelha (sanduíche conta 1/3); arroz doce, maria mole e fruta em calda como doce, sem pegar batata e milho doce; caipirinha e outros drinks como 1 copo. "Frango pinga e frita" e "rosquinha de pinga" não contam como bebida, e quibe de abóbora, berinjela ou quinoa não conta como carne.
+- "Outro hábito" fica anotado, mas ainda não vira etapa. A pausa, o mapa da jornada e os lembretes novos ainda não foram feitos.
