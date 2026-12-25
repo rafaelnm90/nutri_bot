@@ -34,20 +34,19 @@ class Ajustes private constructor(contexto: Context) {
             metaJejumHoras = prefs.getInt("meta_jejum", padrao.metaJejumHoras),
             lembretes = prefs.getBoolean("lembretes", padrao.lembretes),
             chaveGemini = prefs.getString("chave_gemini", "") ?: "",
+            ajusteKcal = prefs.getInt("ajuste_kcal", 0),
+            // Quem já estava na Fase 3 antes deste campo: conta do começo da fase.
+            inicioFase3 = prefs.getString("inicio_fase3", null)
+                ?: prefs.getString("inicio_fase", null).takeIf { prefs.getInt("fase", 1) == Fase.DRASTICA.numero },
+            balancaVista = prefs.getString("balanca_vista", null),
+            fase3Adiada = prefs.getString("fase3_adiada", null),
+            metaAdiada = prefs.getString("meta_adiada", null),
         )
     }
 
-    /**
-     * Grava o perfil. Mudou a fase ou o objetivo (ou é a primeira vez com um
-     * objetivo de emagrecer ou ganhar)? A contagem do check-in semanal recomeça hoje.
-     */
+    /** Grava o perfil, com o que muda junto com ele (ver [aoSalvarPerfil]). */
     fun salvar(novo: Perfil) {
-        val antigo = _perfil.value
-        val recomeca = novo.fase != antigo.fase || novo.objetivo != antigo.objetivo || antigo.inicioFase == null
-        val p = novo.copy(
-            chaveGemini = novo.chaveGemini.trim(),
-            inicioFase = if (recomeca) LocalDate.now().toString() else antigo.inicioFase,
-        )
+        val p = aoSalvarPerfil(_perfil.value, novo, LocalDate.now().toString())
         prefs.edit()
             .putString("sexo", p.sexo.name)
             .putInt("ano_nascimento", p.anoNascimento)
@@ -64,16 +63,23 @@ class Ajustes private constructor(contexto: Context) {
             .putInt("meta_jejum", p.metaJejumHoras)
             .putBoolean("lembretes", p.lembretes)
             .putString("chave_gemini", p.chaveGemini)
+            .putInt("ajuste_kcal", p.ajusteKcal)
+            .putString("inicio_fase3", p.inicioFase3)
+            .putString("balanca_vista", p.balancaVista)
+            .putString("fase3_adiada", p.fase3Adiada)
+            .putString("meta_adiada", p.metaAdiada)
             .apply()
         _perfil.value = p
     }
 
-    /** Resposta do check-in semanal: fica na fase escolhida e a contagem recomeça hoje. */
+    /** Resposta do check-in semanal (ver [aoResponderCheckIn]). */
     fun concluirCheckIn(fase: Fase) {
-        val p = _perfil.value.copy(fase = fase, inicioFase = LocalDate.now().toString())
+        val p = aoResponderCheckIn(_perfil.value, fase, LocalDate.now().toString())
         prefs.edit()
             .putInt("fase", p.fase.numero)
             .putString("inicio_fase", p.inicioFase)
+            .putString("inicio_fase3", p.inicioFase3)
+            .putString("balanca_vista", p.balancaVista)
             .apply()
         _perfil.value = p
     }

@@ -80,6 +80,8 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
         metaJejumHoras = lerNumero(metaJejum)?.toInt()?.takeIf { it in 1..72 } ?: salvo.metaJejumHoras,
         lembretes = lembretes,
         chaveGemini = chave,
+        // Trocar o objetivo zera o ajuste da balança: a prévia já mostra a meta que será salva.
+        ajusteKcal = if (objetivo == salvo.objetivo) salvo.ajusteKcal else 0,
     )
     // A montagem é outra tela e trocar de tela perde o que foi digitado: ela só abre com tudo
     // salvo. Os dois lados com uma casa, como os campos mostram: senão um peso salvo com duas
@@ -108,14 +110,23 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
                     novo.metaManualKcal != null -> "Meta digitada por você."
                     novo.preenchido -> "Gasto do dia ${inteiro(Calculos.gastoDiario(novo, anoAtual))} kcal " +
                         "(fórmula de Mifflin-St Jeor) " + when (novo.objetivo) {
-                            Objetivo.PERDER -> "menos ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}."
-                            Objetivo.GANHAR -> "mais ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}."
-                            Objetivo.MANTER -> "para manter o peso."
+                            Objetivo.PERDER -> "menos ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}"
+                            Objetivo.GANHAR -> "mais ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}"
+                            Objetivo.MANTER -> "para manter o peso"
+                        } + when {
+                            novo.objetivo == Objetivo.MANTER || novo.ajusteKcal == 0 -> "."
+                            novo.ajusteKcal > 0 -> ", e mais ${novo.ajusteKcal} kcal pela balança."
+                            else -> ", e menos ${-novo.ajusteKcal} kcal pela balança."
                         }
                     else -> "Preencha altura e peso para calcular."
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (salvo.ajusteKcal != 0 && salvo.metaManualKcal == null && salvo.objetivo != Objetivo.MANTER) {
+                TextButton(onClick = { ajustes.salvar(salvo.copy(ajusteKcal = 0)) }) {
+                    Text("Tirar o ajuste da balança")
+                }
+            }
         }
 
         Cartao {
@@ -160,7 +171,7 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
                 { metaManual = it },
                 "Meta de calorias à mão (opcional)",
                 sufixo = "kcal",
-                ajuda = "Vazio = calcular pelo perfil e pela fase.",
+                ajuda = avisoDaMetaManual(lerInteiro(metaManual), sexo) ?: "Vazio = calcular pelo perfil e pela fase.",
             )
         }
 

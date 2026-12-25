@@ -183,7 +183,7 @@ fun App() {
                     aoAbrirAjustes = { aba = Aba.AJUSTES },
                     aoMontarJornada = { montandoJornada = true },
                 )
-                Aba.PESO -> PesoTela()
+                Aba.PESO -> PesoTela(hojeTexto = ultimoHoje)
                 Aba.AJUSTES -> AjustesTela(aoMontarJornada = { montandoJornada = true })
             }
         }
