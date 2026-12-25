@@ -574,7 +574,7 @@ private fun Resumo(
             Box(contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
                     progress = { fracao(total.kcal, metaKcal.toDouble()) },
-                    modifier = Modifier.size(132.dp),
+                    modifier = Modifier.size(120.dp),
                     strokeWidth = 10.dp,
                     color = if (total.kcal > faixa.max) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -757,16 +757,18 @@ private fun NutrientesCartao(
                 }
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${m.emoji} ${m.nome}", Modifier.weight(1f))
-                    Text(
-                        "${if (valor < 10) umaCasa(valor) else inteiro(valor)} ${m.unidade}",
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "$alvo ${if (duvida) "❔" else if (ok) "✅" else if (falta) "⏳" else "❌"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // O alvo embaixo do valor: lado a lado, "Vitamina A" quebrava no meio com letra grande.
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            "${if (valor < 10) umaCasa(valor) else inteiro(valor)} ${m.unidade}",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "$alvo ${if (duvida) "❔" else if (ok) "✅" else if (falta) "⏳" else "❌"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 LinearProgressIndicator(
                     progress = { fracao(valor, m.teto ?: m.valor) },
