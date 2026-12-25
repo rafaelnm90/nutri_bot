@@ -24,7 +24,8 @@ defaults:
 
 jobs:
   telas:
-    runs-on: ubuntu-latest
+    # Versão fixa: no ubuntu-latest (26.04) o emulador não encontra as bibliotecas de que precisa.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -52,6 +53,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo apt-get update > /dev/null && sudo apt-get install -y libpulse0 > /dev/null
           ADB="$ANDROID_HOME/platform-tools/adb"
           IMAGEM="system-images;android-34;google_apis;x86_64"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -59,6 +61,8 @@ jobs:
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tela -k "$IMAGEM" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd tela -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > /tmp/emulador.log 2>&1 &
+          sleep 15
+          kill -0 $! || { tail -60 /tmp/emulador.log; exit 1; }
           # Se o emulador não subir, o adb esperaria para sempre: limite e o registro dele.
           if ! timeout 600 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'; then
             tail -60 /tmp/emulador.log
