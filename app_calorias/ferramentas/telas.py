@@ -69,7 +69,7 @@ def foto(pasta, nome):
     print("foto", nome)
 
 
-def fotografar_rolando(pasta, prefixo, paginas=25):
+def fotografar_rolando(pasta, prefixo, paginas=35):
     """Uma foto por página, até o fim da tela (quando a rolagem não muda mais nada)."""
     anterior = None
     for i in range(1, paginas + 1):
@@ -119,6 +119,8 @@ def conferir_que_nao_fechou():
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
     os.makedirs(pasta, exist_ok=True)
+    # O celular do Rafael usa letra grande: é nela que as telas têm de caber.
+    adb("shell", "settings", "put", "system", "font_scale", "1.3")
     adb("install", "-r", apk)
     adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-c")
