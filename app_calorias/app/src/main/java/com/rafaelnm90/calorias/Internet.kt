@@ -24,14 +24,18 @@ import java.net.UnknownHostException
 class ErroParaMostrar(mensagem: String) : Exception(mensagem)
 
 /**
- * O texto de uma falha de conexão. "Sem internet" só quando o endereço não é alcançado; nas
- * outras, o motivo técnico vai junto, para o print da tela dizer o que aconteceu.
+ * O texto de uma falha de conexão, sempre com o motivo técnico no fim: é por ele que um print
+ * da tela mostra a causa. O endereço pode não ser alcançado mesmo com o Wi-Fi funcionando.
  */
-internal fun falhaDeRede(paraQue: String, erro: IOException): String = when (erro) {
-    is UnknownHostException, is ConnectException, is NoRouteToHostException ->
-        "Sem internet $paraQue. Tente de novo."
-    is SocketTimeoutException -> "A internet demorou demais $paraQue. Tente de novo."
-    else -> "A conexão falhou $paraQue (${erro.javaClass.simpleName}: ${erro.message.orEmpty().take(150)}). Tente de novo."
+internal fun falhaDeRede(paraQue: String, erro: IOException): String {
+    val oQue = when (erro) {
+        is UnknownHostException, is ConnectException, is NoRouteToHostException ->
+            "Não consegui conectar $paraQue. Se a internet funciona, veja se há VPN, bloqueador de " +
+                "anúncios, DNS privado ou bloqueio de dados para o app."
+        is SocketTimeoutException -> "Demorou demais $paraQue. Tente de novo."
+        else -> "A conexão falhou $paraQue. Tente de novo."
+    }
+    return "$oQue (${erro.javaClass.simpleName}: ${erro.message.orEmpty().take(150)})"
 }
 
 object Gemini {
@@ -264,9 +268,9 @@ Responda só com JSON:
                 val resposta = try {
                     enviar(url, corpo, mapOf("x-goog-api-key" to chave.trim()))
                 } catch (e: SocketTimeoutException) {
-                    // Modelo lento (ou rede fraca): o próximo pode responder.
-                    if (++demoras == MAX_DEMORAS) throw ErroParaMostrar(falhaDeRede("para falar com o Gemini", e))
+                    // Só a resposta demorada chega aqui (ver conectar): o próximo modelo pode responder.
                     ultimoErro = "demora no $modelo"
+                    if (++demoras == MAX_DEMORAS) break
                     continue
                 } catch (e: IOException) {
                     throw ErroParaMostrar(falhaDeRede("para falar com o Gemini", e))
@@ -402,7 +406,19 @@ private fun ler(conexao: HttpURLConnection): Resposta {
     return Resposta(codigo, corpo)
 }
 
-private fun obter(url: String): Resposta = ler(abrir(url))
+/**
+ * Abre a ligação antes do pedido. Tempo estourado aqui é a rede que não respondeu, e não um
+ * modelo lento: vira ConnectException, que não passa para outro modelo nem dobra a espera.
+ */
+internal fun conectar(conexao: HttpURLConnection) {
+    try {
+        conexao.connect()
+    } catch (e: SocketTimeoutException) {
+        throw ConnectException("sem resposta ao conectar: ${e.message}")
+    }
+}
+
+private fun obter(url: String): Resposta = ler(abrir(url).also { conectar(it) })
 
 private fun postar(url: String, corpo: String, cabecalhos: Map<String, String>): Resposta {
     val conexao = abrir(url)
@@ -410,6 +426,7 @@ private fun postar(url: String, corpo: String, cabecalhos: Map<String, String>):
     conexao.doOutput = true
     conexao.setRequestProperty("Content-Type", "application/json; charset=utf-8")
     cabecalhos.forEach { (k, v) -> conexao.setRequestProperty(k, v) }
+    conectar(conexao)
     conexao.outputStream.use { it.write(corpo.toByteArray(Charsets.UTF_8)) }
     return ler(conexao)
 }

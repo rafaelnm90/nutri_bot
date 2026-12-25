@@ -4,9 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.ConnectException
+import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
+import java.net.URL
 import java.net.UnknownHostException
 import java.time.LocalDate
 import javax.net.ssl.SSLException
@@ -1447,11 +1451,10 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
     }
 
     @Test
-    fun falhaDeConexaoSoDizSemInternetQuandoNaoAlcancaOEndereco() {
-        assertEquals(
-            "erro: Sem internet para falar com o Gemini. Tente de novo.",
-            sugerirCom { _, _, _ -> throw UnknownHostException("generativelanguage.googleapis.com") },
-        )
+    fun falhaDeConexaoSempreMostraOMotivo() {
+        val semEndereco = sugerirCom { _, _, _ -> throw UnknownHostException("generativelanguage.googleapis.com") }
+        assertTrue(semEndereco, semEndereco.startsWith("erro: Não consegui conectar para falar com o Gemini."))
+        assertTrue(semEndereco, semEndereco.endsWith("(UnknownHostException: generativelanguage.googleapis.com)"))
         val falha = sugerirCom { _, _, _ -> throw SSLException("certificado recusado") }
         assertTrue(falha, falha.contains("A conexão falhou") && falha.contains("SSLException: certificado recusado"))
     }
@@ -1467,10 +1470,28 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         assertEquals(2, pedidos)
 
         pedidos = 0
-        assertEquals(
-            "erro: A internet demorou demais para falar com o Gemini. Tente de novo.",
-            sugerirCom { _, _, _ -> pedidos++; throw SocketTimeoutException("timeout") },
-        )
+        val semResposta = sugerirCom { _, _, _ -> pedidos++; throw SocketTimeoutException("timeout") }
+        assertTrue(semResposta, semResposta.startsWith("erro: O Gemini não respondeu agora (demora no "))
         assertEquals(2, pedidos)
+
+        // Um modelo sem cota e os seguintes lentos: a resposta é a da cota.
+        pedidos = 0
+        val semCota = sugerirCom { _, _, _ ->
+            if (++pedidos == 1) Resposta(429, """{"error":{"details":[{"retryDelay":"31s"}]}}""")
+            else throw SocketTimeoutException("timeout")
+        }
+        assertTrue(semCota, semCota.contains("cota") && semCota.contains("31 segundos"))
+        assertEquals(3, pedidos)
+    }
+
+    @Test
+    fun tempoEstouradoAoConectarNaoContaComoModeloLento() {
+        val conexao = object : HttpURLConnection(URL("https://exemplo.invalid")) {
+            override fun connect(): Unit = throw SocketTimeoutException("failed to connect after 15000ms")
+            override fun disconnect() {}
+            override fun usingProxy() = false
+        }
+        val erro = assertThrows(ConnectException::class.java) { conectar(conexao) }
+        assertTrue(erro.message.orEmpty().contains("failed to connect after 15000ms"))
     }
 }
