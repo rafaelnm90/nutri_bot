@@ -958,6 +958,8 @@ private fun NovoAlimento(
             Text(
                 when {
                     inicial != null -> "Corrigir alimento"
+                    // O Open Food Facts conhece o produto, mas sem as calorias.
+                    codigo != null && nomeInicial.isNotEmpty() -> "Produto sem calorias"
                     codigo != null -> "Produto não encontrado"
                     else -> "Criar alimento"
                 }
