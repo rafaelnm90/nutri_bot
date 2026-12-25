@@ -340,7 +340,8 @@ class UsoTeste {
         assertEquals(1718.75, doDia, 0.001)
         assertEquals(859.375, Calculos.basalAteAgora(doDia, 12 * 60), 0.001)
         // Num dia passado vale o peso daquele dia: 90 kg são 100 kcal a mais.
-        val pesos = listOf("2026-12-01" to 90.0, "2026-12-20" to 80.0)
+        // A última pesagem difere do perfil: hoje vale o peso do perfil.
+        val pesos = listOf("2026-12-01" to 90.0, "2026-12-20" to 85.0)
         assertEquals(1818.75, Calculos.basalDoDia(p, pesos, "2026-12-10", "2026-12-25", 2026), 0.001)
         assertEquals(1718.75, Calculos.basalDoDia(p, pesos, "2026-12-25", "2026-12-25", 2026), 0.001)
         val kcal = { v: Int -> v.toString() }
