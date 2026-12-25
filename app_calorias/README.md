@@ -16,7 +16,8 @@ App Android pessoal de contagem de calorias, escrito do zero.
 - **Jornada de hábitos** (opcional, ligada em Ajustes): um hábito por vez,
   começando pela bebida com açúcar, conferido pelo diário, com um toque para
   corrigir o dia.
-- **Lembretes**: água e comida atrasadas (8h às 22h), check-in e relatório.
+- **Lembretes** (8h às 22h): água e comida atrasadas (o de água com o botão
+  "+ 1 copo"), jejum cumprido, check-in e relatório.
 
 As regras e as funções de IA vêm do bot de nutrição do Rafael. O app mora na
 pasta `app_calorias/` do repositório do bot, mas é independente dele.
@@ -26,8 +27,8 @@ Os dados ficam só no celular (banco SQLite do app).
 ## Como instalar uma versão nova
 
 Cada merge na `main` que muda o app publica uma versão em **Releases**
-(`calorias-v1.N`). No celular, abra a
-versão mais nova, baixe o arquivo `Calorias-1.N.apk` e toque nele. Na primeira
+(`calorias-v1.N`). No celular, abra a versão mais nova (em Ajustes, "Baixar a
+versão mais nova" leva a ela), baixe o arquivo `Calorias-1.N.apk` e toque nele. Na primeira
 vez, o Android pede para permitir instalar apps desta fonte (navegador ou
 GitHub). As versões seguintes instalam por cima, sem perder o diário.
 
