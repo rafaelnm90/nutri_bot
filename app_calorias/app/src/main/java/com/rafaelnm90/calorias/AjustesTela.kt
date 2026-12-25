@@ -304,8 +304,8 @@ private fun FormularioDeAjustes(
                 Column(Modifier.weight(1f)) {
                     Text("Lembretes", fontWeight = FontWeight.Bold)
                     Text(
-                        "Avisa quando a água ou a comida estão atrasadas para a hora (das 8h às 22h), " +
-                            "o check-in semanal e o relatório do dia. Nada de comida durante o jejum.",
+                        "Avisa da água e da comida atrasadas para a hora, do jejum cumprido, do check-in " +
+                            "semanal e do relatório do dia, das 8h às 22h. Nada de comida durante o jejum.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

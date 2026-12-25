@@ -200,10 +200,13 @@ def conferir_que_pergunta_antes_de_sair(pasta):
     exigir_o_aviso_de_sair(pasta, "15-sair-dos-ajustes", "trocar de aba nos Ajustes")
 
 
-def agua_no_resumo():
-    for no in tela().iter("node"):
-        if (no.get("text") or "").startswith("💧 "):
-            return no.get("text")
+def agua_no_resumo(rolagens=8):
+    """O "X / Y ml" do resumo, que o cartão da jornada empurra para baixo da primeira tela."""
+    for _ in range(rolagens + 1):
+        for no in tela().iter("node"):
+            if re.match(r"\S+ [\d.]+ / [\d.]+ ml", no.get("text") or ""):
+                return no.get("text")
+        rolar()
     raise SystemExit("não achei a água no resumo")
 
 
