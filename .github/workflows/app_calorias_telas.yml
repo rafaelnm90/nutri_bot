@@ -24,7 +24,7 @@ defaults:
 
 jobs:
   telas:
-    # Versão fixa: no ubuntu-latest (26.04) o emulador não encontra as bibliotecas de que precisa.
+    # Versão fixa: o teste foi conferido nesta, e o ubuntu-latest muda sozinho.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -73,6 +73,17 @@ jobs:
 
       - name: Fotografar as telas
         run: python3 ferramentas/telas.py app/build/outputs/apk/debug/app-debug.apk telas
+
+      # A sessão na nuvem lê o registro, mas não baixa o pacote de fotos: cópias pequenas vão no registro.
+      - name: Fotos pequenas no registro
+        if: always()
+        run: |
+          for foto in telas/*.png; do
+            [ -f "$foto" ] || continue
+            echo "===FOTO $(basename "$foto" .png)"
+            convert "$foto" -resize 360x -quality 70 jpg:- | base64 -w 200
+          done
+          echo "===FIM"
 
       - name: Guardar as fotos
         if: always()

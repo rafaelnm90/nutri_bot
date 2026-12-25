@@ -69,7 +69,7 @@ def foto(pasta, nome):
     print("foto", nome)
 
 
-def fotografar_rolando(pasta, prefixo, paginas=12):
+def fotografar_rolando(pasta, prefixo, paginas=25):
     """Uma foto por página, até o fim da tela (quando a rolagem não muda mais nada)."""
     anterior = None
     for i in range(1, paginas + 1):
