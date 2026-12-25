@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -689,11 +690,11 @@ internal fun Quantidade(
         onDismissRequest = aoFechar,
         title = { Text(alimento.nome) },
         text = {
-            Column {
-                CampoNumero(
+            // Com o teclado aberto e letra grande, o nome e os avisos podem passar da tela.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                CampoQuantidade(
                     texto,
                     { texto = it },
-                    "Quantidade",
                     sufixo = unidade(alimento),
                     ajuda = alimento.porcaoNome?.let { "Porção do rótulo: $it" },
                 )
@@ -764,6 +765,8 @@ private fun RevisaoIa(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 revisados.forEachIndexed { i, r ->
+                  // A chave leva o campo de gramas junto do item, mesmo com um corrigido no meio.
+                  key(r) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = r.marcado, onCheckedChange = { r.marcado = it })
                         Column(Modifier.weight(1f)) {
@@ -780,16 +783,10 @@ private fun RevisaoIa(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(
-                            value = r.gramas,
-                            onValueChange = { novo -> r.gramas = novo.filter { it.isDigit() || it == ',' || it == '.' } },
-                            suffix = { Text(unidade(r.alimento)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                            modifier = Modifier.width(96.dp),
-                        )
+                        CampoGramas(r.gramas, { r.gramas = it }, unidade(r.alimento), Modifier.width(96.dp))
                     }
                     Spacer(Modifier.height(8.dp))
+                  }
                 }
                 TextButton(onClick = aoAcrescentar) { Text("➕ Esqueci um item") }
                 Text(

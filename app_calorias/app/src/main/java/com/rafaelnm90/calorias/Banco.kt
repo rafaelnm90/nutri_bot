@@ -121,8 +121,9 @@ class Banco private constructor(contexto: Context) :
             arrayOf(inicio, fim),
         ).use { c -> buildList { while (c.moveToNext()) add(c.registro()) } }
 
-    fun adicionar(dia: String, refeicao: Refeicao, alimento: Alimento, gramas: Double) {
-        writableDatabase.insert("registros", null, ContentValues().apply {
+    /** Devolve o número do registro, para poder desfazer. */
+    fun adicionar(dia: String, refeicao: Refeicao, alimento: Alimento, gramas: Double): Long {
+        val id = writableDatabase.insert("registros", null, ContentValues().apply {
             put("dia", dia)
             put("refeicao", refeicao.name)
             put("gramas", gramas)
@@ -130,16 +131,18 @@ class Banco private constructor(contexto: Context) :
             put("criado_em", System.currentTimeMillis())
         })
         mudou()
+        return id
     }
 
     /** Lança vários de uma vez (repetir ontem, refeição salva): tudo ou nada. */
-    fun adicionarVarios(dia: String, refeicao: Refeicao, itens: List<Pair<Alimento, Double>>) {
+    fun adicionarVarios(dia: String, refeicao: Refeicao, itens: List<Pair<Alimento, Double>>): List<Long> {
         val db = writableDatabase
+        val ids = mutableListOf<Long>()
         db.beginTransaction()
         try {
             val agora = System.currentTimeMillis()
             itens.forEachIndexed { i, (alimento, gramas) ->
-                db.insertOrThrow("registros", null, ContentValues().apply {
+                ids += db.insertOrThrow("registros", null, ContentValues().apply {
                     put("dia", dia)
                     put("refeicao", refeicao.name)
                     put("gramas", gramas)
@@ -153,6 +156,7 @@ class Banco private constructor(contexto: Context) :
             db.endTransaction()
         }
         mudou()
+        return ids
     }
 
     // --- Refeições salvas ---
@@ -195,6 +199,16 @@ class Banco private constructor(contexto: Context) :
         writableDatabase.update(
             "registros",
             ContentValues().apply { put("gramas", gramas) },
+            "id = ?",
+            arrayOf(id.toString()),
+        )
+        mudou()
+    }
+
+    fun mudarRefeicao(id: Long, refeicao: Refeicao) {
+        writableDatabase.update(
+            "registros",
+            ContentValues().apply { put("refeicao", refeicao.name) },
             "id = ?",
             arrayOf(id.toString()),
         )

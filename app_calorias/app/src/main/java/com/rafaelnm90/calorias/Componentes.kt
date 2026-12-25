@@ -31,13 +31,25 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import java.io.ByteArrayOutputStream
@@ -45,6 +57,8 @@ import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,7 +85,14 @@ fun paraCampo(v: Double): String =
     if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(PT_BR, v)
 
 /** Lê o que a pessoa digitou, aceitando vírgula ou ponto. */
-fun lerNumero(texto: String): Double? = texto.trim().replace(",", ".").toDoubleOrNull()
+fun lerNumero(texto: String): Double? {
+    val t = texto.trim()
+    // "1.000" e "1.250,5" têm ponto de milhar; "1.5" (teclado sem vírgula) é decimal.
+    val semMilhar = if (MILHAR.matches(t)) t.replace(".", "") else t
+    return semMilhar.replace(",", ".").toDoubleOrNull()
+}
+
+private val MILHAR = Regex("""\d{1,3}(\.\d{3})+(,\d*)?""")
 
 /** Inteiro digitado: "1.800" e "1800" valem 1800 (em pt-BR o ponto separa milhar). */
 fun lerInteiro(texto: String): Int? = texto.substringBefore(',').filter { it.isDigit() }.toIntOrNull()
@@ -192,7 +213,7 @@ fun CampoNumero(
 ) {
     OutlinedTextField(
         value = valor,
-        onValueChange = { novo -> aoMudar(novo.filter { it.isDigit() || it == ',' || it == '.' }) },
+        onValueChange = { novo -> aoMudar(soNumero(novo)) },
         label = { Text(rotulo) },
         suffix = if (sufixo != null) {
             { Text(sufixo) }
@@ -209,6 +230,68 @@ fun CampoNumero(
         modifier = modifier.fillMaxWidth(),
     )
 }
+
+/**
+ * A quantidade já aberta no teclado e com o valor todo selecionado: é só digitar o número,
+ * sem apagar o que veio sugerido.
+ */
+@Composable
+fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, ajuda: String? = null) {
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(0, valor.length))) }
+    val foco = remember { FocusRequester() }
+    val janela = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        // O teclado só abre depois que a janela do diálogo recebe o foco.
+        snapshotFlow { janela.isWindowFocused }.first { it }
+        foco.requestFocus()
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = { novo ->
+            campo = novo.copy(text = soNumero(novo.text))
+            aoMudar(campo.text)
+        },
+        label = { Text("Quantidade") },
+        suffix = { Text(sufixo) },
+        supportingText = if (ajuda != null) {
+            { Text(ajuda) }
+        } else {
+            null
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(foco),
+    )
+}
+
+/** As gramas na lista da IA: ao tocar, o número todo já fica selecionado. */
+@Composable
+fun CampoGramas(valor: String, aoMudar: (String) -> Unit, sufixo: String, modifier: Modifier = Modifier) {
+    var campo by remember { mutableStateOf(TextFieldValue(valor)) }
+    var focado by remember { mutableStateOf(false) }
+    LaunchedEffect(focado) {
+        if (focado) {
+            // O toque põe o cursor depois de focar: a seleção vem logo em seguida.
+            delay(50)
+            campo = campo.copy(selection = TextRange(0, campo.text.length))
+        }
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = { novo ->
+            campo = novo.copy(text = soNumero(novo.text))
+            aoMudar(campo.text)
+        },
+        suffix = { Text(sufixo) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier.onFocusChanged { focado = it.isFocused },
+    )
+}
+
+private fun soNumero(texto: String): String = texto.filter { it.isDigit() || it == ',' || it == '.' }
 
 object Imagens {
     /** A foto em JPEG com no máximo 1280 px no lado maior: chega rápido ao Gemini e basta para ele. */

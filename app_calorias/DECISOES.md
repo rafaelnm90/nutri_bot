@@ -148,3 +148,15 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 - Criar alimento aceita o açúcar (opcional; 0 digitado vale zero, vazio é "não sei").
 - Um toque fora não apaga o que foi digitado nem a análise da IA (a análise também não fecha com o voltar). Girar o celular não recria a tela.
 - Cópia de segurança em Ajustes: "Salvar cópia" grava um arquivo com o diário, o peso, os alimentos, as refeições salvas, os ajustes e a jornada, sem a chave do Gemini; "Restaurar uma cópia" troca o que está no app pela cópia, depois de confirmar.
+
+### Consertos da análise do app (25/12/2026)
+
+Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Escolhas do Claude, a confirmar.
+
+- A quantidade abre já no teclado, com o número selecionado (também as gramas na lista da IA, ao tocar).
+- Editar um item do diário: "Cancelar" e "Salvar" embaixo, "Apagar do diário" dentro do quadro, e dá para mudar a refeição. No exercício, "Cancelar" e "Apagar".
+- "Encerrar jejum" antes da meta pede confirmação.
+- Horários aceitam "2030", sem os dois pontos.
+- Nomes compridos aparecem em duas linhas.
+- A água de hoje aparece também no resumo, com o botão do copo.
+- No quadro de nutrientes, o mínimo ainda não alcançado hoje aparece com ⏳, não como erro.

@@ -2,6 +2,7 @@ package com.rafaelnm90.calorias
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import java.time.LocalTime
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -100,5 +101,44 @@ class UsoTeste {
         val comZero = alimentoFeitoAMao("Biscoito sem recheio", 400.0, 8.0, 70.0, 10.0, null, null, 0.0)
         assertEquals(0.0, Acucar.por100(comZero)!!, 0.01)
         assertNull(Acucar.por100(alimentoFeitoAMao("Biscoito sem recheio", 400.0, 8.0, 70.0, 10.0, null, null)))
+    }
+
+    @Test
+    fun oHorarioValeSemOsDoisPontos() {
+        assertEquals(LocalTime.of(20, 30), lerHora("2030"))
+        assertEquals(LocalTime.of(8, 30), lerHora("830"))
+        assertEquals(LocalTime.of(20, 30), lerHora("20:30"))
+        assertEquals(LocalTime.of(20, 30), lerHora(" 20h30 "))
+        assertEquals(LocalTime.of(20, 0), lerHora("20h"))
+        assertEquals(LocalTime.of(7, 0), lerHora("7"))
+        assertNull(lerHora("2460"))
+        assertNull(lerHora("20:ab"))
+        assertNull(lerHora("20301"))
+        assertNull(lerHora(""))
+    }
+
+    @Test
+    fun oPontoDeMilharNaoViraDecimal() {
+        assertEquals(1000.0, lerNumero("1.000")!!, 0.001)
+        assertEquals(1250.5, lerNumero("1.250,5")!!, 0.001)
+        assertEquals(1.5, lerNumero("1.5")!!, 0.001)
+        assertEquals(82.5, lerNumero("82,5")!!, 0.001)
+    }
+
+    @Test
+    fun noDiaEmCursoOMinimoQueFaltaNaoEFalha() {
+        val minimo = MetaNutriente("Fibra", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra }
+        val maximo = MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio }
+        assertTrue(aAlcancar(minimo, 10.0, diaEmCurso = true))
+        assertEquals(
+            "Nada passou do limite · 1 a alcançar",
+            resumoDosNutrientes(listOf(minimo to 0.0, maximo to 0.0), diaEmCurso = true),
+        )
+        assertEquals(
+            "1 fora da meta · 1 a alcançar",
+            resumoDosNutrientes(listOf(minimo to 10.0, maximo to 2500.0), diaEmCurso = true),
+        )
+        assertEquals("1 fora da meta", resumoDosNutrientes(listOf(minimo to 10.0), diaEmCurso = false))
+        assertEquals("Todos dentro da meta", resumoDosNutrientes(listOf(minimo to 30.0), diaEmCurso = true))
     }
 }

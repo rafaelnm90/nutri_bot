@@ -346,6 +346,22 @@ data class MetaNutriente(
     }
 }
 
+/** Num dia em curso, um mínimo ainda não alcançado é o que falta comer, não uma falha. */
+fun aAlcancar(m: MetaNutriente, consumido: Double, diaEmCurso: Boolean): Boolean =
+    diaEmCurso && m.tipo != TipoMeta.MAXIMO && consumido < m.valor
+
+/** A frase do cartão de nutrientes, fechado. */
+fun resumoDosNutrientes(valores: List<Pair<MetaNutriente, Double>>, diaEmCurso: Boolean): String {
+    val faltam = valores.count { (m, v) -> aAlcancar(m, v, diaEmCurso) }
+    val fora = valores.count { (m, v) -> !m.ok(v) && !aAlcancar(m, v, diaEmCurso) }
+    return when {
+        faltam == 0 && fora == 0 -> "Todos dentro da meta"
+        faltam == 0 -> "$fora fora da meta"
+        fora == 0 -> "Nada passou do limite · $faltam a alcançar"
+        else -> "$fora fora da meta · $faltam a alcançar"
+    }
+}
+
 object MetasNutrientes {
     /** O açúcar não vem na TACO: o resumo conta ele à parte (objeto Acucar). */
     const val ACUCAR = "Açúcar"
@@ -962,6 +978,23 @@ fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
 /** O instante em que a pessoa voltou a comer; null se for antes do início do jejum ou ainda não chegou. */
 fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =
     LocalDateTime.of(dia, hora).atZone(zona).toInstant().toEpochMilli().takeIf { it > inicio && it <= agora }
+
+/**
+ * O horário digitado: "20:30", "20h30", "20h" ou "2030" e "830". O teclado numérico de muitos
+ * celulares não tem os dois pontos. Null quando não é um horário.
+ */
+fun lerHora(texto: String): LocalTime? {
+    val partes = texto.trim().split(':', 'h', 'H', '.', ',').map { it.trim() }.filter { it.isNotEmpty() }
+    val inteiros = partes.map { it.toIntOrNull() ?: return null }
+    val (h, m) = when {
+        partes.size == 1 && partes[0].length in 3..4 -> inteiros[0] / 100 to inteiros[0] % 100
+        partes.size == 1 -> inteiros[0] to 0
+        partes.size == 2 -> inteiros[0] to inteiros[1]
+        else -> return null
+    }
+    if (h !in 0..23 || m !in 0..59) return null
+    return LocalTime.of(h, m)
+}
 
 object Busca {
     private val acentos = Regex("\\p{M}+")
