@@ -1,11 +1,15 @@
 package com.rafaelnm90.calorias
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.LocalDate
+import javax.net.ssl.SSLException
 
 class NutricaoTeste {
 
@@ -1428,5 +1432,45 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         )
         assertEquals(listOf("eliminar", "reduzir", "ja_nao_faco", "nao_e_meu_caso"), Escolha.entries.map { it.id })
         assertEquals(listOf("na_meta", "deslize", "sem_dado"), EstadoDia.entries.map { it.id })
+    }
+
+    private fun sugerirCom(envio: (String, String, Map<String, String>) -> Resposta): String {
+        val original = Gemini.enviar
+        Gemini.enviar = envio
+        return try {
+            runBlocking { Gemini.sugerirRefeicao("chave-do-teste", AlvoRefeicao("almoço", 700), Objetivo.PERDER, "nada") }
+        } catch (e: ErroParaMostrar) {
+            "erro: ${e.message}"
+        } finally {
+            Gemini.enviar = original
+        }
+    }
+
+    @Test
+    fun falhaDeConexaoSoDizSemInternetQuandoNaoAlcancaOEndereco() {
+        assertEquals(
+            "erro: Sem internet para falar com o Gemini. Tente de novo.",
+            sugerirCom { _, _, _ -> throw UnknownHostException("generativelanguage.googleapis.com") },
+        )
+        val falha = sugerirCom { _, _, _ -> throw SSLException("certificado recusado") }
+        assertTrue(falha, falha.contains("A conexão falhou") && falha.contains("SSLException: certificado recusado"))
+    }
+
+    @Test
+    fun modeloQueDemoraDaLugarAoProximo() {
+        var pedidos = 0
+        val resposta = sugerirCom { _, _, _ ->
+            if (++pedidos == 1) throw SocketTimeoutException("timeout")
+            Resposta(200, """{"candidates":[{"content":{"parts":[{"text":"Arroz e feijão"}]}}]}""")
+        }
+        assertEquals("Arroz e feijão", resposta)
+        assertEquals(2, pedidos)
+
+        pedidos = 0
+        assertEquals(
+            "erro: A internet demorou demais para falar com o Gemini. Tente de novo.",
+            sugerirCom { _, _, _ -> pedidos++; throw SocketTimeoutException("timeout") },
+        )
+        assertEquals(2, pedidos)
     }
 }
