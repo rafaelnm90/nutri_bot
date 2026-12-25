@@ -297,7 +297,9 @@ fun DiarioTela(
                     },
                 )
             }
-            item(key = "jejum") { JejumCartao(banco, perfil.metaJejumHoras, versao) }
+            item(key = "jejum") {
+                JejumCartao(banco, perfil.metaJejumHoras, versao, jornada.montada && jornada.seguro)
+            }
         }
         items(Refeicao.entries, key = { it.name }) { r ->
             RefeicaoCartao(
@@ -846,7 +848,7 @@ private fun BotaoFerramenta(emoji: String, rotulo: String, modifier: Modifier, a
 private val HORA = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
+private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int, seguro: Boolean) {
     val atual = remember(versao) { banco.jejumAtual() }
     val ultimo = remember(versao) { banco.ultimoJejumEncerrado() }
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -912,6 +914,15 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
                 Button(onClick = { banco.iniciarJejum() }) { Text("Começar jejum") }
                 OutlinedButton(onClick = { pedindoHora = true }) { Text("Comecei antes") }
             }
+        }
+        // No modo seguro da jornada o jejum não é bloqueado, mas o cartão pede orientação.
+        if (seguro) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Pela sua resposta de saúde, faça jejum só com orientação médica.",
+                style = MaterialTheme.typography.bodySmall,
+                color = COR_AVISO,
+            )
         }
     }
 
