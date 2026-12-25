@@ -6,8 +6,10 @@
 # Alimento cru que se come cozido (arroz, feijão, carne) fica sem medida. Na dúvida, a medida
 # sai. De fora, por engano provável: banana nanica (o peso é o da prata), romã (só a unidade
 # pequena), pote de iogurte (200 g; os de hoje são menores), barra de chocolate (170 g),
-# polpas congeladas (menos o açaí), sucos concentrados e de limão, pastel, paçoca, salame.
-# Coxinha e quibe fritos não abrem em 1 unidade: a do IBGE tem 50 g, e a de lanchonete, mais.
+# polpas congeladas (menos o açaí), sucos concentrados e de limão, pastel, paçoca, salame,
+# shoyu (6 g a colher de sopa; uma colher pesa quase o triplo, e o sódio sumia).
+# Coxinha, quibe e empada não abrem em 1 unidade: a do IBGE tem 50 a 55 g, e a de lanchonete
+# costuma pesar mais.
 
 # Cereais, leguminosas, pães, preparados e outros
 Arroz, integral, cozido	ARROZ INTEGRAL	NAO SE APLICA	COLHER DE SOPA,COLHER DE ARROZ/SERVIR
@@ -46,7 +48,7 @@ Azeitona, verde, conserva	AZEITONA	NAO SE APLICA	UNIDADE,COLHER DE SOPA
 Leite, de coco	LEITE DE COCO	NAO SE APLICA	COLHER DE SOPA
 Maionese, tradicional com ovos	MAIONESE (MOLHO)	NAO SE APLICA	COLHER DE SOPA,COLHER DE CHA,PONTA DE FACA,SACHE
 Acarajé	ACARAJE	NAO SE APLICA	*UNIDADE
-Arroz carreteiro	ARROZ CARRETEIRO	NAO SE APLICA	COLHER DE SOPA,COLHER DE ARROZ/SERVIR,ESCUMADEIRA
+Arroz carreteiro	ARROZ CARRETEIRO	NAO SE APLICA	COLHER DE SOPA,COLHER DE ARROZ/SERVIR
 Baião de dois, arroz e feijão-de-corda	BAIAO DE DOIS	NAO SE APLICA	COLHER DE SOPA,COLHER DE ARROZ/SERVIR,ESCUMADEIRA,CONCHA
 Charuto, de repolho	CHARUTO DE REPOLHO PRONTO	NAO SE APLICA	UNIDADE
 Cuscuz, de milho, cozido com sal	CUSCUZ	NAO SE APLICA	PEDACO
@@ -85,7 +87,6 @@ Pé-de-moleque, amendoim	PE DE MOLEQUE	NAO SE APLICA	UNIDADE
 Soja, extrato solúvel, natural, fluido	LEITE DE SOJA COM SABOR	NAO SE APLICA	COPO AMERICANO,COPO MEDIO,XICARA DE CHA
 Soja, extrato solúvel, pó	LEITE DE SOJA EM PO	NAO SE APLICA	COLHER DE SOPA,COLHER DE SOBREMESA
 Soja, queijo (tofu)	TOFU	NAO SE APLICA	FATIA
-Shoyu	MOLHO DE SOJA	NAO SE APLICA	COLHER DE SOPA
 
 # Carnes e pescados (só o preparo pronto)
 Abadejo, filé, congelado, assado	PEIXE DE MAR (INTEIRO, EM POSTA, EM FILE, ETC)	ASSADO(A)	FILE
@@ -145,7 +146,7 @@ Carne, bovina, picanha, sem gordura, grelhada	PICANHA	GRELHADO(A)/BRASA/CHURRASC
 Carne, bovina, seca, cozida	CARNE SECA	CROZIDO(A)	COLHER DE SOPA,PEDACO,COLHER DE ARROZ/SERVIR
 Coxinha de frango, frita	COXINHA	NAO SE APLICA	UNIDADE,UNIDADE PEQUENA
 Croquete, de carne, frito	CROQUETE	NAO SE APLICA	UNIDADE,UNIDADE PEQUENA
-Empada de frango, pré-cozida, assada	EMPADA (QUEIJO, CARNE, CAMARAO, ETC)	NAO SE APLICA	*UNIDADE,UNIDADE PEQUENA
+Empada de frango, pré-cozida, assada	EMPADA (QUEIJO, CARNE, CAMARAO, ETC)	NAO SE APLICA	UNIDADE,UNIDADE PEQUENA
 Frango, caipira, inteiro, com pele, cozido	FRANGO INTEIRO	CROZIDO(A)	PEDACO,COXA,SOBRECOXA,PEITO
 Frango, caipira, inteiro, sem pele, cozido	FRANGO INTEIRO	CROZIDO(A)	PEDACO,COXA,SOBRECOXA,PEITO
 Frango, coração, grelhado	CORACAO DE FRANGO	GRELHADO(A)/BRASA/CHURRASCO	UNIDADE,ESPETINHO

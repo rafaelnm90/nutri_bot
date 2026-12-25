@@ -97,12 +97,20 @@ class MedidasTeste {
     }
 
     @Test
-    fun coxinhaEQuibeNaoAbremNaUnidadePequenaDoIbge() {
-        // A unidade do IBGE tem 50 g; a de lanchonete pesa bem mais, e abrir nela registraria a menos.
-        for (nome in listOf("Coxinha de frango, frita", "Quibe, frito")) {
+    fun salgadoNaoAbreNaUnidadePequenaDoIbge() {
+        // A unidade do IBGE tem 50 a 55 g; a de lanchonete costuma pesar mais, e abrir nela
+        // registraria a menos.
+        for (nome in listOf("Coxinha de frango, frita", "Quibe, frito", "Empada de frango, pré-cozida, assada")) {
             val medidas = arquivo.getValue(nome)
-            assertTrue(medidas.any { it.nome == "unidade" && it.gramas == 50.0 })
+            assertTrue(medidas.any { it.nome == "unidade" && it.gramas <= 55.0 })
             assertEquals(nome, 100.0, Medidas.inicial(null, medidas), 0.0)
         }
+    }
+
+    @Test
+    fun medidaQueEnganaFicaDeFora() {
+        // 6 g de shoyu por colher é um terço do real; a escumadeira do carreteiro é a colher repetida.
+        assertNull(arquivo["Shoyu"])
+        assertTrue(arquivo.getValue("Arroz carreteiro").none { it.nome == "escumadeira" })
     }
 }

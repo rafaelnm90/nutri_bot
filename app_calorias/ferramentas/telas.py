@@ -136,28 +136,58 @@ def adicionar_da_busca(pasta, nome, foto_da_quantidade=None):
     tocar("Adicionar", so_texto=True)
 
 
+def quadro():
+    """Os textos da tela e os números escritos nos campos."""
+    nos = list(tela().iter("node"))
+    textos = [n.get("text") or "" for n in nos]
+    campos = [re.sub(r"\D", "", n.get("text") or "") for n in nos if n.get("class") == "android.widget.EditText"]
+    return textos, campos
+
+
+def conferir_o_botao_de_mais():
+    mais = achar(tela(), "Mais meia medida")
+    if mais is None or limites(mais)[2] - limites(mais)[0] < 100:
+        raise SystemExit("o + da medida sumiu ao lado do nome comprido")
+
+
 def conferir_a_medida_caseira(pasta):
-    """O pão francês abre em 1 unidade (50 g), e o + leva a 1½ e a 2. Sai sem lançar."""
+    """
+    O pão francês abre em 1 unidade (50 g), o + leva a 2, e o número digitado depois substitui o
+    da medida. No açúcar, o + não some ao lado do nome comprido. Sai sem lançar nada.
+    """
     buscar_alimento("frances")
     foto(pasta, "05b-busca-pao")
     tocar("Pão, trigo, francês")
     fechar_teclado()
-
-    def quadro():
-        nos = list(tela().iter("node"))
-        textos = [n.get("text") or "" for n in nos]
-        campo = " ".join(n.get("text") or "" for n in nos if n.get("class") == "android.widget.EditText")
-        return textos, campo
-
-    textos, campo = quadro()
-    if "1 unidade" not in textos or "50" not in campo:
-        raise SystemExit(f"o pão francês não abriu em 1 unidade de 50 g: {campo!r} {textos}")
+    textos, campos = quadro()
+    if "1 unidade" not in textos or "50" not in campos:
+        raise SystemExit(f"o pão francês não abriu em 1 unidade de 50 g: {campos} {textos}")
     tocar("Mais meia medida")
     tocar("Mais meia medida")
-    textos, campo = quadro()
-    if "2 unidades" not in textos or "100" not in campo:
-        raise SystemExit(f"o + da medida não chegou a 2 unidades: {campo!r} {textos}")
+    textos, campos = quadro()
+    if "2 unidades" not in textos or "100" not in campos:
+        raise SystemExit(f"o + da medida não chegou a 2 unidades: {campos} {textos}")
     foto(pasta, "05c-medida-caseira")
+    adb("shell", "input", "text", "80")
+    time.sleep(2)
+    textos, campos = quadro()
+    if "80" not in campos or "2 unidades" in textos:
+        raise SystemExit(f"o número digitado não substituiu o da medida: {campos} {textos}")
+    fechar_teclado()
+    tocar("Cancelar")
+
+    buscar_alimento("acucar")
+    tocar("Açúcar, refinado")
+    fechar_teclado()
+    tocar("colher de sobremesa · 16 g")
+    conferir_o_botao_de_mais()
+    tocar("Mais meia medida")
+    tocar("Mais meia medida")
+    conferir_o_botao_de_mais()
+    textos, campos = quadro()
+    if "2 colheres de sobremesa" not in textos or "32" not in campos:
+        raise SystemExit(f"o + não chegou a 2 colheres de sobremesa: {campos} {textos}")
+    foto(pasta, "05d-medida-nome-longo")
     tocar("Cancelar")
 
 

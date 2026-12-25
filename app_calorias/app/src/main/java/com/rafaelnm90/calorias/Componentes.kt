@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -333,8 +334,10 @@ fun CampoNumero(
 @Composable
 fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, ajuda: String? = null) {
     var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(0, valor.length))) }
-    // Quem muda o número de fora (a medida caseira) manda: o campo acompanha, com o cursor no fim.
-    val mostrado = if (campo.text == valor) campo else TextFieldValue(valor, TextRange(valor.length))
+    // Quem muda o número de fora (a medida caseira) manda: o campo acompanha, todo selecionado,
+    // para o que se digitar substituir o número em vez de emendar nele.
+    val mostrado = if (campo.text == valor) campo else TextFieldValue(valor, TextRange(0, valor.length))
+    SideEffect { campo = mostrado }
     val foco = remember { FocusRequester() }
     val janela = LocalWindowInfo.current
     LaunchedEffect(Unit) {
@@ -392,7 +395,8 @@ fun MedidasCaseiras(medidas: List<Medida>, marcada: Porcoes?, sufixo: String, ao
                     enabled = Medidas.menos(marcada) != marcada,
                     modifier = Modifier.semantics { contentDescription = "Menos meia medida" },
                 ) { Text("−", style = MaterialTheme.typography.titleLarge) }
-                Text(Medidas.descrever(marcada), fontWeight = FontWeight.Bold)
+                // Com o peso, o nome comprido quebra a linha em vez de empurrar o + para fora.
+                Text(Medidas.descrever(marcada), Modifier.weight(1f, fill = false), fontWeight = FontWeight.Bold)
                 TextButton(
                     onClick = { aoMarcar(Medidas.mais(marcada)) },
                     modifier = Modifier.semantics { contentDescription = "Mais meia medida" },

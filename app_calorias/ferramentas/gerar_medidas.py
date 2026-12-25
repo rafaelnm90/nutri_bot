@@ -11,6 +11,7 @@ quantidade abre). Os gramas vêm sempre da planilha do IBGE, nunca escritos à m
     python ferramentas/gerar_medidas.py                  # baixa a planilha do FTP do IBGE
     python ferramentas/gerar_medidas.py PLANILHA.xls     # planilha já baixada
 """
+import hashlib
 import io
 import json
 import re
@@ -144,7 +145,8 @@ def ler_mapa(texto):
             raise SystemExit(f"mapa, linha {n}: esperava 4 colunas separadas por TAB, vieram {len(partes)}")
         nome, alimento, preparo, lista = partes
         medidas, padrao = [], None
-        for medida in (m.strip() for m in lista.split(",")):
+        # "GARRAFA (1,5 L)" tem vírgula no nome: só separa nas de fora dos parênteses.
+        for medida in (m.strip() for m in re.split(r",(?![^()]*\))", lista)):
             if medida.startswith("*"):
                 medida = medida[1:].strip()
                 if padrao is not None:
@@ -153,6 +155,12 @@ def ler_mapa(texto):
             medidas.append(medida)
         casos.append((n, nome, alimento, preparo, medidas, padrao))
     return casos
+
+
+def marca_do_mapa(mapa):
+    """Muda quando muda alguma linha do mapa (comentário não conta): o teste acusa o json velho."""
+    linhas = [caso[1:] for caso in mapa]
+    return hashlib.sha256(json.dumps(linhas, ensure_ascii=False).encode()).hexdigest()
 
 
 def gerar(tabela, mapa, nomes_taco):
@@ -189,7 +197,7 @@ def gerar(tabela, mapa, nomes_taco):
         alimentos[nome] = lista
     if problemas:
         raise SystemExit("problemas no mapa:\n  " + "\n  ".join(problemas))
-    return {"fonte": FONTE, "alimentos": dict(sorted(alimentos.items()))}
+    return {"fonte": FONTE, "mapa": marca_do_mapa(mapa), "alimentos": dict(sorted(alimentos.items()))}
 
 
 def escrever(conteudo):
@@ -199,7 +207,7 @@ def escrever(conteudo):
 
     linhas = [f"  {curto(nome)}:{curto(medidas)}" for nome, medidas in conteudo["alimentos"].items()]
     return (
-        "{\n " + f'"fonte":{curto(conteudo["fonte"])},\n "alimentos":{{\n'
+        "{\n " + f'"fonte":{curto(conteudo["fonte"])},\n "mapa":{curto(conteudo["mapa"])},\n "alimentos":{{\n'
         + ",\n".join(linhas) + "\n }\n}\n"
     )
 

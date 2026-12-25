@@ -67,6 +67,24 @@ def teste_recusa_o_que_nao_existe():
     falha(lambda: mapa(["Pão, trigo, francês", "PAO DE SAL", "UNIDADE"]), "4 colunas")
 
 
+def teste_separa_medida_com_virgula_no_nome():
+    casos = mapa(["Café, infusão 10%", "CAFE", "NAO SE APLICA", "GARRAFA (1,5 L), *LATA (350 ML)"])
+    assert casos[0][4:] == (["GARRAFA (1,5 L)", "LATA (350 ML)"], "LATA (350 ML)")
+
+
+def teste_o_json_do_app_saiu_do_mapa_atual():
+    """Mapa mudado sem rodar o gerador (ou json mexido à mão) não passa."""
+    casos = g.ler_mapa(g.MAPA.read_text(encoding="utf-8"))
+    app = json.loads(g.SAIDA.read_text(encoding="utf-8"))
+    assert app["mapa"] == g.marca_do_mapa(casos), "rode o ferramentas/gerar_medidas.py"
+    esperado = {
+        nome: [(g.nomes_no_app(m)[0], m == padrao) for m in medidas]
+        for _, nome, _, _, medidas, padrao in casos
+    }
+    obtido = {nome: [(m["nome"], m.get("padrao", False)) for m in ms] for nome, ms in app["alimentos"].items()}
+    assert obtido == esperado, "rode o ferramentas/gerar_medidas.py"
+
+
 if __name__ == "__main__":
     for nome, teste in list(globals().items()):
         if nome.startswith("teste_"):

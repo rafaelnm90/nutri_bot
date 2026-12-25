@@ -1,5 +1,6 @@
 {
  "fonte":"IBGE, Pesquisa de Orçamentos Familiares 2008-2009, Tabela de Medidas Referidas para os Alimentos Consumidos no Brasil",
+ "mapa":"1c39807e492ede6c41eee740ddb11a6f834f48cb492e9afb3d619e7fe21f0334",
  "alimentos":{
   "Abacate, cru":[{"nome":"colher de sopa","plural":"colheres de sopa","g":45},{"nome":"metade","plural":"metades","g":215},{"nome":"unidade","plural":"unidades","g":430}],
   "Abacaxi, cru":[{"nome":"fatia","plural":"fatias","g":75,"padrao":true}],
@@ -28,7 +29,7 @@
   "Amendoim, torrado, salgado":[{"nome":"punhado","plural":"punhados","g":30},{"nome":"colher de sopa","plural":"colheres de sopa","g":17},{"nome":"pacote","plural":"pacotes","g":50}],
   "Amêndoa, torrada, salgada":[{"nome":"unidade","plural":"unidades","g":1}],
   "Apresuntado":[{"nome":"fatia","plural":"fatias","g":15}],
-  "Arroz carreteiro":[{"nome":"colher de sopa","plural":"colheres de sopa","g":30},{"nome":"colher de servir","plural":"colheres de servir","g":60},{"nome":"escumadeira","plural":"escumadeiras","g":60}],
+  "Arroz carreteiro":[{"nome":"colher de sopa","plural":"colheres de sopa","g":30},{"nome":"colher de servir","plural":"colheres de servir","g":60}],
   "Arroz, integral, cozido":[{"nome":"colher de sopa","plural":"colheres de sopa","g":20},{"nome":"colher de servir","plural":"colheres de servir","g":63}],
   "Arroz, tipo 1, cozido":[{"nome":"colher de sopa","plural":"colheres de sopa","g":25},{"nome":"colher de servir","plural":"colheres de servir","g":45},{"nome":"escumadeira","plural":"escumadeiras","g":85}],
   "Arroz, tipo 2, cozido":[{"nome":"colher de sopa","plural":"colheres de sopa","g":25},{"nome":"colher de servir","plural":"colheres de servir","g":45},{"nome":"escumadeira","plural":"escumadeiras","g":85}],
@@ -157,7 +158,7 @@
   "Dobradinha":[{"nome":"concha","plural":"conchas","g":150},{"nome":"colher de servir","plural":"colheres de servir","g":70},{"nome":"colher de sopa","plural":"colheres de sopa","g":35}],
   "Doce, de abóbora, cremoso":[{"nome":"colher de sopa","plural":"colheres de sopa","g":50},{"nome":"colher de sobremesa","plural":"colheres de sobremesa","g":35}],
   "Doce, de leite, cremoso":[{"nome":"colher de sopa","plural":"colheres de sopa","g":40},{"nome":"colher de sobremesa","plural":"colheres de sobremesa","g":25},{"nome":"colher de chá","plural":"colheres de chá","g":12}],
-  "Empada de frango, pré-cozida, assada":[{"nome":"unidade","plural":"unidades","g":55,"padrao":true},{"nome":"unidade pequena","plural":"unidades pequenas","g":12}],
+  "Empada de frango, pré-cozida, assada":[{"nome":"unidade","plural":"unidades","g":55},{"nome":"unidade pequena","plural":"unidades pequenas","g":12}],
   "Ervilha, enlatada, drenada":[{"nome":"colher de sopa","plural":"colheres de sopa","g":27},{"nome":"colher de servir","plural":"colheres de servir","g":38}],
   "Espinafre, Nova Zelândia, refogado":[{"nome":"colher de sopa","plural":"colheres de sopa","g":25}],
   "Estrogonofe de carne":[{"nome":"colher de sopa","plural":"colheres de sopa","g":25},{"nome":"colher de servir","plural":"colheres de servir","g":40},{"nome":"concha","plural":"conchas","g":170}],
@@ -338,7 +339,6 @@
   "Sarapatel":[{"nome":"concha","plural":"conchas","g":142}],
   "Sardinha, conserva em óleo":[{"nome":"unidade","plural":"unidades","g":41.5},{"nome":"unidade pequena","plural":"unidades pequenas","g":31.1},{"nome":"colher de sopa","plural":"colheres de sopa","g":16},{"nome":"lata","plural":"latas","g":125}],
   "Seleta de legumes, enlatada":[{"nome":"colher de sopa","plural":"colheres de sopa","g":25},{"nome":"escumadeira","plural":"escumadeiras","g":48}],
-  "Shoyu":[{"nome":"colher de sopa","plural":"colheres de sopa","g":6}],
   "Soja, extrato solúvel, natural, fluido":[{"nome":"copo americano","plural":"copos americanos","g":150},{"nome":"copo médio","plural":"copos médios","g":240},{"nome":"xícara de chá","plural":"xícaras de chá","g":200}],
   "Soja, extrato solúvel, pó":[{"nome":"colher de sopa","plural":"colheres de sopa","g":13},{"nome":"colher de sobremesa","plural":"colheres de sobremesa","g":6.5}],
   "Soja, queijo (tofu)":[{"nome":"fatia","plural":"fatias","g":20}],
