@@ -1,5 +1,6 @@
-# App de calorias (pasta app_calorias): liga um emulador Android, instala o app e
-# tira fotos das telas, para conferir o visual antes de publicar. Roda à mão (Run
+# App de calorias (pasta app_calorias): liga um emulador Android, instala o app,
+# tira fotos das telas e confere que o app se atualiza sozinho, para conferir o
+# visual e a atualização antes de publicar. Roda à mão (Run
 # workflow) e nos PRs que mudam o próprio teste. Não usa a chave fixa nem segredo
 # nenhum: monta o APK de teste.
 name: "App Calorias: Telas"
@@ -10,6 +11,7 @@ on:
     paths:
       - .github/workflows/app_calorias_telas.yml
       - app_calorias/ferramentas/telas.py
+      - app_calorias/app/src/main/java/com/rafaelnm90/calorias/Atualiza*.kt
 
 permissions:
   contents: read
@@ -26,7 +28,7 @@ jobs:
   telas:
     # Versão fixa: o teste foi conferido nesta, e o ubuntu-latest muda sozinho.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -38,7 +40,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Montar o APK de teste
-        run: ./gradlew assembleDebug --stacktrace
+        # O segundo, com a versão 1.2 e a mesma chave de teste, é o que o app baixa e instala.
+        run: |
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/calorias-teste.apk
+          ./gradlew assembleDebug -PnumeroVersao=2 --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/calorias-nova.apk
 
       - name: Liberar a virtualização
         run: |
@@ -72,7 +79,7 @@ jobs:
           "$ADB" shell settings put global transition_animation_scale 0
 
       - name: Fotografar as telas
-        run: python3 ferramentas/telas.py app/build/outputs/apk/debug/app-debug.apk telas
+        run: python3 ferramentas/telas.py /tmp/calorias-teste.apk telas /tmp/calorias-nova.apk
 
       # A sessão na nuvem lê o registro, mas não baixa o pacote de fotos: cópias pequenas vão no registro.
       - name: Fotos pequenas no registro
