@@ -121,6 +121,7 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
         Cartao {
             Text("Perfil", fontWeight = FontWeight.Bold)
             Sexo.entries.forEach { s -> Opcao(s.titulo, sexo == s) { sexo = s } }
+            Spacer(Modifier.height(4.dp))
             CampoNumero(ano, { ano = it }, "Ano de nascimento")
             CampoNumero(altura, { altura = it }, "Altura", sufixo = "cm")
             CampoNumero(peso, { peso = it }, "Peso atual", sufixo = "kg")
