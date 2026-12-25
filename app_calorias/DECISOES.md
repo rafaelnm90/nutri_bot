@@ -176,3 +176,6 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - A sugestão de refeição recebe quanto falta de proteína e de fibra (no modo seguro, o teto de proteína). O relatório antes das 20h é um balanço parcial.
 - "Desde DD/MM" no peso compara médias de 7 dias e só aparece com 14 dias entre a primeira e a última pesagem.
 - Meta que parou no mínimo seguro diz isso em Ajustes.
+- Gemini: a lista de modelos passou a ser 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3 Flash (prévia) e, de reserva, Helium e Hydrogen (os antigos saíram de linha). Depois de uma demora, o Flash-Lite vem antes. Sem "temperature" no pedido.
+- Chave recusada (401) para na hora e manda conferir em Ajustes. Cota do dia esgotada diz que volta de madrugada, sem prometer segundos.
+- A foto vai para a IA já girada pela orientação que a câmera gravou.

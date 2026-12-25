@@ -3,6 +3,8 @@ package com.rafaelnm90.calorias
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -393,16 +395,23 @@ object Imagens {
         val bitmap = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = amostra })
         } ?: throw ErroParaMostrar("Não deu para abrir a foto.")
-        val escala = min(1.0, ladoMax.toDouble() / max(bitmap.width, bitmap.height))
-        val final = if (escala < 1.0) {
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * escala).roundToInt(),
-                (bitmap.height * escala).roundToInt(),
-                true,
-            )
-        } else {
+        // O BitmapFactory ignora a orientação da foto, e o JPEG novo perde a marca.
+        val orientacao = runCatching {
+            resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+        val (graus, espelhar) = Gemini.orientacaoExif(orientacao)
+        val escala = min(1.0, ladoMax.toDouble() / max(bitmap.width, bitmap.height)).toFloat()
+        val matriz = Matrix().apply {
+            setRotate(graus.toFloat())
+            if (espelhar) postScale(-1f, 1f)
+            postScale(escala, escala)
+        }
+        val final = if (matriz.isIdentity) {
             bitmap
+        } else {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matriz, true)
         }
         return ByteArrayOutputStream().use { saida ->
             final.compress(Bitmap.CompressFormat.JPEG, 85, saida)

@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import kotlinx.coroutines.runBlocking
+import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -281,5 +282,59 @@ class UsoTeste {
         }
         assertTrue(corpo, corpo.contains("sal do preparo (a TACO"))
         assertTrue(corpo, corpo.contains("livre: o adicionado"))
+    }
+
+    private fun sugestaoCom(envio: (String) -> Resposta): Pair<String, List<String>> {
+        val modelos = mutableListOf<String>()
+        val original = Gemini.enviar
+        Gemini.enviar = { url, _, _ ->
+            val modelo = url.substringAfter("models/").substringBefore(':')
+            modelos += modelo
+            envio(modelo)
+        }
+        val texto = try {
+            runBlocking { Gemini.sugerirRefeicao("chave-do-teste", AlvoRefeicao("almoço", 700), Objetivo.PERDER, "nada") }
+        } catch (e: ErroParaMostrar) {
+            "erro: ${e.message}"
+        } finally {
+            Gemini.enviar = original
+        }
+        return texto to modelos
+    }
+
+    @Test
+    fun depoisDeUmaDemoraTentaOLeve() {
+        val (_, modelos) = sugestaoCom { throw SocketTimeoutException("timeout") }
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.5-flash-lite"), modelos)
+    }
+
+    @Test
+    fun chaveNaoAceitaParaNaHoraEMandaConferir() {
+        val (texto, modelos) = sugestaoCom { Resposta(401, "{}") }
+        assertTrue(texto, texto.contains("Confira a chave em Ajustes"))
+        assertEquals(1, modelos.size)
+    }
+
+    @Test
+    fun cotaDoDiaNaoPrometeSegundos() {
+        val doDia = """{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]},{"retryDelay":"31s"}]}}"""
+        val (texto, modelos) = sugestaoCom { Resposta(429, doDia) }
+        assertTrue(texto, texto.contains("de hoje") && !texto.contains("segundos"))
+        assertTrue(modelos.size > 1)
+        // Se um modelo só bateu o limite por minuto, é esse que volta primeiro.
+        val (misto, _) = sugestaoCom { modelo ->
+            Resposta(429, if (modelo == "gemini-3.8-flash") """{"error":{"details":[{"retryDelay":"7s"}]}}""" else doDia)
+        }
+        assertTrue(misto, misto.contains("7 segundos"))
+    }
+
+    @Test
+    fun fotoGiraPelaOrientacaoDaCamera() {
+        assertEquals(0 to false, Gemini.orientacaoExif(1))
+        assertEquals(90 to false, Gemini.orientacaoExif(6))
+        assertEquals(180 to false, Gemini.orientacaoExif(3))
+        assertEquals(270 to false, Gemini.orientacaoExif(8))
+        assertEquals(90 to true, Gemini.orientacaoExif(5))
+        assertEquals(0 to false, Gemini.orientacaoExif(0))
     }
 }

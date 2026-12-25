@@ -40,15 +40,17 @@ internal fun falhaDeRede(paraQue: String, erro: IOException): String {
 }
 
 object Gemini {
-    /** Ordem de tentativa: o primeiro que responder vence. Os "flash" têm cota grátis maior. */
+    /**
+     * Ordem de tentativa: o primeiro que responder vence. Cada um tem a sua cota grátis. Os da linha 4 vêm no
+     * fim, como reserva a mais.
+     */
     private val MODELOS = listOf(
-        "gemini-3.7-flash",
+        "gemini-3.8-flash",
         "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-3-flash-preview",
-        "gemini-2.5-flash",
         "gemini-3.5-flash-lite",
-        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-helium",
+        "gemini-4-hydrogen",
     )
 
     /** Quantas esperas estouradas (cada uma de até 90 s) antes de desistir. */
@@ -308,17 +310,19 @@ Responda só com JSON:
                     )
                 )
             }
-            val config = JSONObject().put("temperature", if (json) 0.2 else 0.7)
-            if (json) config.put("responseMimeType", "application/json")
-            val corpo = JSONObject()
-                .put("contents", JSONArray().put(JSONObject().put("parts", partes)))
-                .put("generationConfig", config)
-                .toString()
+            val pedido = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", partes)))
+            // Sem temperature: os modelos novos ignoram e o Google avisa que os próximos podem recusar.
+            if (json) pedido.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+            val corpo = pedido.toString()
 
             var ultimoErro = "nenhum modelo respondeu"
             var esperaCota: String? = null
+            var cotaDoDia = false
             var demoras = 0
-            for (modelo in MODELOS) {
+            var fila = MODELOS
+            while (fila.isNotEmpty()) {
+                val modelo = fila.first()
+                fila = fila.drop(1)
                 // Cancelado na tela: não gasta a cota nos modelos seguintes.
                 ensureActive()
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent"
@@ -328,6 +332,8 @@ Responda só com JSON:
                     // Só a resposta demorada chega aqui (ver conectar): o próximo modelo pode responder.
                     ultimoErro = "demora no $modelo"
                     if (++demoras == MAX_DEMORAS) break
+                    // Depois de uma demora, o leve vem antes: responde mais rápido.
+                    fila = fila.sortedBy { !it.endsWith("flash-lite") }
                     continue
                 } catch (e: IOException) {
                     throw ErroParaMostrar(falhaDeRede("para falar com o Gemini", e))
@@ -340,13 +346,22 @@ Responda só com JSON:
                     }
                     resposta.codigo == 400 && "API key" in resposta.corpo ->
                         throw ErroParaMostrar("O Gemini recusou a chave. Confira a chave em Ajustes.")
+                    resposta.codigo == 401 -> throw ErroParaMostrar(
+                        "O Gemini não aceitou a chave. Confira a chave em Ajustes (uma chave nova pode levar 1 " +
+                            "minuto para valer).",
+                    )
                     resposta.codigo == 403 ->
                         throw ErroParaMostrar("A chave do Gemini não tem permissão. Confira a chave em Ajustes.")
                     // Modelo que não existe (404), sem cota (429) ou fora do ar (5xx): tenta o próximo.
                     else -> {
                         ultimoErro = "erro ${resposta.codigo} no $modelo"
                         if (resposta.codigo == 429) {
-                            esperaCota = Regex("\"retryDelay\"\\s*:\\s*\"(\\d+)").find(resposta.corpo)?.groupValues?.get(1)
+                            // A cota do dia também manda retryDelay, mas só volta de madrugada.
+                            if ("PerDay" in resposta.corpo) {
+                                cotaDoDia = true
+                            } else {
+                                esperaCota = Regex("\"retryDelay\"\\s*:\\s*\"(\\d+)").find(resposta.corpo)?.groupValues?.get(1)
+                            }
                         }
                     }
                 }
@@ -354,8 +369,26 @@ Responda só com JSON:
             if (esperaCota != null) {
                 throw ErroParaMostrar("A cota grátis do Gemini acabou por agora. Ela volta em $esperaCota segundos: tente de novo depois.")
             }
+            if (cotaDoDia) {
+                throw ErroParaMostrar("A cota grátis de hoje do Gemini acabou. Ela volta de madrugada.")
+            }
             throw ErroParaMostrar("O Gemini não respondeu agora ($ultimoErro). Tente daqui a pouco.")
         }
+
+    /**
+     * A orientação que a câmera grava na foto (EXIF, de 1 a 8): quantos graus girar e se precisa
+     * desespelhar. Sem girar, a foto tirada em pé chega deitada ao Gemini, e o rótulo, de lado.
+     */
+    fun orientacaoExif(valor: Int): Pair<Int, Boolean> = when (valor) {
+        2 -> 0 to true
+        3 -> 180 to false
+        4 -> 180 to true
+        5 -> 90 to true
+        6 -> 90 to false
+        7 -> 270 to true
+        8 -> 270 to false
+        else -> 0 to false
+    }
 
     /** Junta o texto das partes da primeira resposta, sem as partes de raciocínio. */
     private fun textoDaResposta(json: String): String {
