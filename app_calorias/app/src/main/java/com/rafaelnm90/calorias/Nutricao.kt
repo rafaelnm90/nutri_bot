@@ -1126,11 +1126,14 @@ fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
     agora - inicio > (metaHoras + FOLGA_DO_JEJUM_HORAS) * 3_600_000L
 
 /**
- * O aviso de jejum cumprido sai uma vez por jejum ([jaAvisado] é o início do último avisado);
- * no esquecido, bem depois da meta, ele já não vale.
+ * O aviso de jejum cumprido sai uma vez por jejum ([avisadoId] e [avisadoEm] são o jejum e a hora do
+ * último aviso). Mudar o início não o repete, a não ser que a meta passe para depois do aviso. No
+ * esquecido, bem depois da meta, ele já não vale.
  */
-fun avisarJejumCumprido(inicio: Long, metaHoras: Int, agora: Long, jaAvisado: Long): Boolean =
-    inicio != jaAvisado && agora - inicio >= metaHoras * 3_600_000L && !jejumEsquecido(inicio, metaHoras, agora)
+fun avisarJejumCumprido(id: Long, inicio: Long, metaHoras: Int, agora: Long, avisadoId: Long, avisadoEm: Long): Boolean {
+    val naMeta = inicio + metaHoras * 3_600_000L
+    return (id != avisadoId || naMeta > avisadoEm) && agora >= naMeta && !jejumEsquecido(inicio, metaHoras, agora)
+}
 
 /** O instante em que a pessoa voltou a comer; null se for antes do início do jejum ou ainda não chegou. */
 fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =

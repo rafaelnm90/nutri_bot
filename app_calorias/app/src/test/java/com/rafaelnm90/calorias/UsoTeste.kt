@@ -340,11 +340,18 @@ class UsoTeste {
     fun oAvisoDeJejumCumpridoSaiUmaVezSo() {
         val hora = 3_600_000L
         val inicio = 1_700_000_000_000L
-        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 16 * hora - 1, 0L))
-        assertTrue(avisarJejumCumprido(inicio, 16, inicio + 16 * hora, 0L))
-        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 17 * hora, inicio))
+        val avisadoEm = inicio + 16 * hora
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 16 * hora - 1, 0L, 0L))
+        assertTrue(avisarJejumCumprido(7, inicio, 16, avisadoEm, 0L, 0L))
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 17 * hora, 7, avisadoEm))
+        // Pôr o início mais cedo não repete o aviso; pôr mais tarde, só quando a meta nova chegar.
+        assertFalse(avisarJejumCumprido(7, inicio - hora, 16, inicio + 17 * hora, 7, avisadoEm))
+        assertFalse(avisarJejumCumprido(7, inicio + 2 * hora, 16, inicio + 17 * hora, 7, avisadoEm))
+        assertTrue(avisarJejumCumprido(7, inicio + 2 * hora, 16, inicio + 18 * hora, 7, avisadoEm))
+        // Outro jejum avisa de novo.
+        assertTrue(avisarJejumCumprido(8, inicio + 24 * hora, 16, inicio + 40 * hora, 7, avisadoEm))
         // Bem depois da meta é jejum esquecido: o cartão pergunta quando voltou a comer.
-        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 21 * hora, 0L))
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 21 * hora, 0L, 0L))
     }
 
     @Test

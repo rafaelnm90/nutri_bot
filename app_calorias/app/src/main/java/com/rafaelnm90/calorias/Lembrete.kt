@@ -137,14 +137,18 @@ class LembreteWorker(contexto: Context, parametros: WorkerParameters) : Coroutin
             marcar("comida")
         }
 
+        val agora = System.currentTimeMillis()
         if (jejum != null &&
-            avisarJejumCumprido(jejum.inicio, perfil.metaJejumHoras, System.currentTimeMillis(), marcas.getLong("jejum_avisado", 0L))
+            avisarJejumCumprido(
+                jejum.id, jejum.inicio, perfil.metaJejumHoras, agora,
+                marcas.getLong("jejum_avisado", 0L), marcas.getLong("jejum_avisado_em", 0L),
+            )
         ) {
             Lembrete.notificar(
                 ctx, 5, "⏳ Jejum cumprido",
                 "Você completou as ${perfil.metaJejumHoras} h de jejum. Quando comer, encerre o jejum no Diário.",
             )
-            marcas.edit().putLong("jejum_avisado", jejum.inicio).apply()
+            marcas.edit().putLong("jejum_avisado", jejum.id).putLong("jejum_avisado_em", agora).apply()
         }
 
         if (CheckIn.pendente(perfil, LocalDate.now()) && !avisouHoje("checkin")) {
