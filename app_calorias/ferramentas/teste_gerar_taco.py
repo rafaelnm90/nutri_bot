@@ -45,6 +45,18 @@ def testar_colunas_e_valores():
     assert {c: primeiro[c] for c in esperado} == esperado, primeiro
 
 
+def testar_nome_quebrado_vem_de_outra_aba():
+    linhas = linhas_de_teste()
+    quebrada = [list(l) for l in linhas]
+    quebrada[4][1] = "L"  # o 1o alimento, depois do cabeçalho e da categoria
+    saida = io.BytesIO()
+    with pd.ExcelWriter(saida) as escritor:
+        pd.DataFrame(quebrada).to_excel(escritor, sheet_name="composicao", header=False, index=False)
+        pd.DataFrame(linhas).to_excel(escritor, sheet_name="gorduras", header=False, index=False)
+    alimentos = gerar_taco.ler_planilha(saida.getvalue())
+    assert alimentos[0]["nome"] == "Alimento 1", alimentos[0]
+
+
 def testar_alimento_sem_energia_fica_de_fora():
     alimentos = gerar_taco.ler_planilha(planilha(linhas_de_teste()))
     assert alimentos and not any(a["nome"].startswith("Leite") for a in alimentos)
