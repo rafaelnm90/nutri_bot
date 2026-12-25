@@ -222,8 +222,9 @@ def main():
     fotografar_rolando(pasta, "03-jornada")
     # Responde o que falta, começa e fotografa o cartão da jornada no Diário.
     tocar_subindo("Não, nenhum desses")
-    tocar("Vou parar")
-    tocar("Começar a jornada")
+    # A montagem é longa: o cigarro e o botão de começar ficam a várias rolagens.
+    tocar("Vou parar", rolagens=15)
+    tocar("Começar a jornada", rolagens=40)
     foto(pasta, "03b-cartao-jornada-01")
     rolar()
     foto(pasta, "03b-cartao-jornada-02")
