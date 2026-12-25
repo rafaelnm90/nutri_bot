@@ -11,14 +11,14 @@ import kotlinx.coroutines.flow.StateFlow
 /*
  * Tudo o que o app guarda no celular (banco SQLite "calorias.db"): o diário,
  * os alimentos criados ou lidos pelo código de barras, a água, os jejuns, os
- * exercícios e o peso.
+ * exercícios, o peso e a meta de cada dia.
  * Nada vai para servidor. As telas leem por aqui e redesenham quando "versao" muda.
  */
 
 data class Jejum(val id: Long, val inicio: Long, val fim: Long?)
 
 class Banco private constructor(contexto: Context) :
-    SQLiteOpenHelper(contexto, "calorias.db", null, 1) {
+    SQLiteOpenHelper(contexto, "calorias.db", null, 2) {
 
     private val _versao = MutableStateFlow(0)
 
@@ -71,10 +71,16 @@ class Banco private constructor(contexto: Context) :
                 minutos INTEGER NOT NULL,
                 kcal INTEGER NOT NULL)"""
         )
+        criarMetas(db)
     }
 
+    private fun criarMetas(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS metas (dia TEXT PRIMARY KEY, kcal INTEGER NOT NULL)")
+    }
+
+    // Cada versão só acrescenta: o diário que já existe fica como está.
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
-        // Versão 1: nada a migrar ainda.
+        if (antiga < 2) criarMetas(db)
     }
 
     // --- Diário ---
@@ -226,8 +232,13 @@ class Banco private constructor(contexto: Context) :
 
     // --- Exercícios ---
 
-    fun exerciciosDoDia(dia: String): List<Exercicio> =
-        readableDatabase.rawQuery("SELECT * FROM exercicios WHERE dia = ? ORDER BY id", arrayOf(dia)).use { c ->
+    fun exerciciosDoDia(dia: String): List<Exercicio> = exerciciosEntre(dia, dia)
+
+    fun exerciciosEntre(inicio: String, fim: String): List<Exercicio> =
+        readableDatabase.rawQuery(
+            "SELECT * FROM exercicios WHERE dia BETWEEN ? AND ? ORDER BY dia, id",
+            arrayOf(inicio, fim),
+        ).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     add(
@@ -257,6 +268,28 @@ class Banco private constructor(contexto: Context) :
         writableDatabase.delete("exercicios", "id = ?", arrayOf(id.toString()))
         mudou()
     }
+
+    // --- A meta de cada dia ---
+
+    /**
+     * A meta que valeu no dia, para o resumo da semana comparar cada dia com a dele. Não
+     * muda nada na tela: por isso não avisa as telas.
+     */
+    fun anotarMeta(dia: String, kcal: Int) {
+        writableDatabase.insertWithOnConflict(
+            "metas",
+            null,
+            ContentValues().apply {
+                put("dia", dia)
+                put("kcal", kcal)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    fun metasEntre(inicio: String, fim: String): Map<String, Int> =
+        readableDatabase.rawQuery("SELECT dia, kcal FROM metas WHERE dia BETWEEN ? AND ?", arrayOf(inicio, fim))
+            .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
     // --- Peso ---
 

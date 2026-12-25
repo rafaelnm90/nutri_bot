@@ -1758,4 +1758,284 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         assertEquals(0.0, Acucar.por100(meu("Refrigerante zero", 0.0))!!, 0.001)
         assertEquals(0.0, Acucar.por100(meu("Bolo diet", 30.0))!!, 0.001)
     }
+
+    // --- A balança, a semana e os exercícios ---
+
+    private val hojeDaBalanca = LocalDate.of(2026, 12, 31)
+    private fun atras(n: Int) = hojeDaBalanca.minusDays(n.toLong()).toString()
+
+    private val prato = Alimento("Prato", 100.0, 10.0, 10.0, 2.0, origem = ORIGEM_MEU)
+
+    /** Um dia com café, almoço e jantar somando [kcal]. */
+    private fun comido(dia: String, kcal: Double) =
+        listOf(Refeicao.CAFE, Refeicao.ALMOCO, Refeicao.JANTAR).map { Registro(0, dia, it, prato, kcal / 3) }
+
+    private fun diasComidos(kcal: Double, quantos: Int = 21) = (1..quantos).flatMap { comido(atras(it), kcal) }
+
+    /** 2 pesagens na 1ª e 2 na 3ª das últimas 3 semanas. */
+    private fun pesagens(antes: Double, agora: Double) =
+        listOf(atras(20) to antes, atras(15) to antes, atras(5) to agora, atras(0) to agora)
+
+    @Test
+    fun oAjusteDaBalancaEntraNaMetaSemPassarDoMinimo() {
+        assertEquals(2063, Calculos.metaKcal(homem.copy(ajusteKcal = -100), 2026))
+        assertEquals(2663, Calculos.metaKcal(homem.copy(objetivo = Objetivo.GANHAR, ajusteKcal = 100), 2026))
+        assertEquals(2363, Calculos.metaKcal(homem.copy(objetivo = Objetivo.MANTER, ajusteKcal = -100), 2026))
+        val pequena = homem.copy(
+            sexo = Sexo.FEMININO, pesoKg = 50.0, alturaCm = 150.0, atividade = Atividade.SEDENTARIO,
+            fase = Fase.DRASTICA, ajusteKcal = -100,
+        )
+        assertEquals(1200, Calculos.metaKcal(pequena, 2026))
+        assertEquals(1800, Calculos.metaKcal(homem.copy(metaManualKcal = 1800, ajusteKcal = -100), 2026))
+        assertNull(avisoDaMetaManual(1500, Sexo.MASCULINO))
+        assertTrue(avisoDaMetaManual(1400, Sexo.MASCULINO)!!.contains("1.500"))
+        assertTrue(avisoDaMetaManual(1150, Sexo.FEMININO)!!.contains("1.200"))
+        assertNull(avisoDaMetaManual(null, Sexo.FEMININO))
+    }
+
+    @Test
+    fun pesoPelaMediaDeSeteDias() {
+        val pesos = listOf(atras(10) to 82.0, atras(4) to 81.0, atras(0) to 80.0)
+        assertEquals(80.5, Balanca.media(pesos, hojeDaBalanca)!!, 0.001)
+        assertEquals(82.0, Balanca.media(pesos, hojeDaBalanca.minusDays(7))!!, 0.001)
+        assertNull(Balanca.media(pesos, hojeDaBalanca.minusDays(20)))
+        assertEquals(listOf(82.0, 81.5, 80.5), Balanca.tendencia(pesos))
+        assertTrue(Balanca.ehOMaisRecente(emptyList(), atras(3)))
+        assertTrue(Balanca.ehOMaisRecente(pesos, atras(0)))
+        assertFalse(Balanca.ehOMaisRecente(pesos, atras(1)))
+    }
+
+    @Test
+    fun chegarNaMetaESubirEmManter() {
+        assertEquals(3.0, Balanca.falta(Objetivo.PERDER, 75.0, 72.0)!!, 0.001)
+        assertEquals(5.0, Balanca.falta(Objetivo.GANHAR, 75.0, 80.0)!!, 0.001)
+        assertNull(Balanca.falta(Objetivo.MANTER, 75.0, 72.0))
+        val desceu = listOf(atras(40) to 74.0, atras(3) to 72.2, atras(1) to 71.6)
+        assertEquals(71.9, Balanca.chegouNaMeta(Objetivo.PERDER, 72.0, desceu, hojeDaBalanca)!!, 0.001)
+        // Começou já abaixo da meta: não é ter chegado.
+        assertNull(Balanca.chegouNaMeta(Objetivo.PERDER, 72.0, listOf(atras(1) to 71.0), hojeDaBalanca))
+        val subiu = listOf(atras(40) to 76.0, atras(1) to 80.5)
+        assertNotNull(Balanca.chegouNaMeta(Objetivo.GANHAR, 80.0, subiu, hojeDaBalanca))
+        assertNull(Balanca.chegouNaMeta(Objetivo.MANTER, 72.0, desceu, hojeDaBalanca))
+        assertEquals(2.0, Balanca.subiuEmManter(Objetivo.MANTER, 72.0, listOf(atras(1) to 74.0), hojeDaBalanca)!!, 0.001)
+        assertNull(Balanca.subiuEmManter(Objetivo.MANTER, 72.0, listOf(atras(1) to 73.9), hojeDaBalanca))
+    }
+
+    @Test
+    fun semanaDosSeteDiasAteOntemSoComDiaDeVerdade() {
+        val registros = comido(atras(8), 3000.0) + comido(atras(3), 2150.0) + comido(atras(2), 2150.0) +
+            comido(atras(0), 500.0) +
+            // Só o café: não entra. Um almoço grande (mais de 60% da meta): entra.
+            listOf(Registro(0, atras(4), Refeicao.CAFE, prato, 300.0)) +
+            listOf(Registro(0, atras(5), Refeicao.ALMOCO, prato, 1400.0))
+        val pesos = listOf(atras(10) to 81.0, atras(2) to 80.0)
+        val s = semana(registros, mapOf(atras(2) to 2000), 2163, pesos, hojeDaBalanca)
+        assertEquals(listOf(atras(5), atras(3), atras(2)), s.dias.map { it.dia })
+        // No dia com a meta 2.000, 2.150 passa da faixa; no dia com a de hoje, cabe.
+        assertEquals(1, s.diasNaFaixa)
+        assertEquals(1900.0, s.mediaKcal!!, 0.001)
+        assertEquals(-1.0, s.mudancaDoPeso!!, 0.001)
+    }
+
+    @Test
+    fun balancaParadaPedeAjusteDeCemComOToque() {
+        fun conferir(p: Perfil, antes: Double, agora: Double, registros: List<Registro>) =
+            conferirNaBalanca(p, pesagens(antes, agora), registros, emptyMap(), hojeDaBalanca)
+        val parado = conferir(homem, 80.0, 80.0, diasComidos(2150.0))!!
+        assertEquals(SinalDaBalanca.PARADO, parado.tipo)
+        assertEquals(-100, parado.ajusteKcal)
+        val fora = conferir(homem, 80.0, 80.0, diasComidos(2400.0))!!
+        assertEquals(SinalDaBalanca.PARADO, fora.tipo)
+        assertEquals(Consumo.ACIMA, fora.consumo)
+        assertEquals(0, fora.ajusteKcal)
+        val rapido = conferir(homem, 80.0, 78.0, diasComidos(2150.0))!!
+        assertEquals(SinalDaBalanca.RAPIDO_DEMAIS, rapido.tipo)
+        assertEquals(100, rapido.ajusteKcal)
+        assertNull(conferir(homem, 80.0, 79.2, diasComidos(2150.0)))
+        assertEquals(0, conferir(homem.copy(fase = Fase.DRASTICA), 80.0, 80.0, diasComidos(1750.0))!!.ajusteKcal)
+        assertEquals(0, conferir(homem.copy(metaManualKcal = 2000), 80.0, 80.0, diasComidos(2000.0))!!.ajusteKcal)
+        val ganhar = homem.copy(objetivo = Objetivo.GANHAR, fase = Fase.DRASTICA)
+        assertEquals(100, conferir(ganhar, 80.0, 80.0, diasComidos(2950.0))!!.ajusteKcal)
+        assertEquals(-100, conferir(ganhar, 80.0, 81.0, diasComidos(2950.0))!!.ajusteKcal)
+        assertNull(conferir(ganhar, 80.0, 80.5, diasComidos(2950.0)))
+        assertNull(conferir(homem.copy(objetivo = Objetivo.MANTER), 80.0, 80.0, diasComidos(2350.0)))
+        // Respondido há menos de 3 semanas, ou com pouco diário ou pouca pesagem: espera.
+        assertNull(conferir(homem.copy(balancaVista = atras(20)), 80.0, 80.0, diasComidos(2150.0)))
+        assertNotNull(conferir(homem.copy(balancaVista = atras(21)), 80.0, 80.0, diasComidos(2150.0)))
+        assertNull(conferir(homem, 80.0, 80.0, diasComidos(2150.0, quantos = 14)))
+        assertNull(conferirNaBalanca(homem, pesagens(80.0, 80.0).drop(1), diasComidos(2150.0), emptyMap(), hojeDaBalanca))
+    }
+
+    @Test
+    fun balancaOlhaOsDoisLadosDaFaixaEOSentidoDoPeso() {
+        fun conferir(p: Perfil, antes: Double, agora: Double, kcal: Double) =
+            conferirNaBalanca(p, pesagens(antes, agora), diasComidos(kcal), emptyMap(), hojeDaBalanca)
+        // Muito abaixo da faixa com o peso parado: não manda comer menos ainda.
+        val pouco = conferir(homem, 80.0, 80.0, 1500.0)!!
+        assertEquals(SinalDaBalanca.PARADO, pouco.tipo)
+        assertEquals(Consumo.ABAIXO, pouco.consumo)
+        assertEquals(0, pouco.ajusteKcal)
+        // O peso subiu emagrecendo: é outro aviso, não "parado".
+        val subiu = conferir(homem, 80.0, 81.0, 2150.0)!!
+        assertEquals(SinalDaBalanca.CONTRARIO, subiu.tipo)
+        assertEquals(-100, subiu.ajusteKcal)
+        assertEquals(Consumo.ACIMA, conferir(homem, 80.0, 81.0, 2500.0)!!.consumo)
+        val caiu = conferir(homem.copy(objetivo = Objetivo.GANHAR), 80.0, 79.0, 2550.0)!!
+        assertEquals(SinalDaBalanca.CONTRARIO, caiu.tipo)
+        assertEquals(100, caiu.ajusteKcal)
+        // Os textos dizem o que o peso fez e para onde foi o comido.
+        fun texto(a: AvisoDaBalanca, p: Perfil = homem) = textoDaBalanca(a, p) { "%.1f".format(it) }
+        assertTrue(texto(subiu).first.contains("subiu"))
+        assertTrue(texto(caiu, homem.copy(objetivo = Objetivo.GANHAR)).first.contains("caiu"))
+        assertTrue(texto(pouco).second.contains("abaixo da faixa"))
+        assertTrue(texto(pouco).second.contains("anotando tudo"))
+        assertTrue(texto(conferir(homem, 80.0, 80.0, 2400.0)!!).second.contains("ficar dentro dela"))
+    }
+
+    @Test
+    fun balancaNaoPedeApertoDepoisDeChegarNaMeta() {
+        val pesos = listOf(atras(40) to 74.0) + pesagens(71.8, 71.8)
+        assertNull(conferirNaBalanca(homem, pesos, diasComidos(2150.0), emptyMap(), hojeDaBalanca))
+        // Meta que não combina com o objetivo (sem nunca ter estado do outro lado) não cala a balança.
+        val ganhar = homem.copy(objetivo = Objetivo.GANHAR)
+        assertNotNull(conferirNaBalanca(ganhar, pesagens(80.0, 80.0), diasComidos(2950.0), emptyMap(), hojeDaBalanca))
+    }
+
+    @Test
+    fun oAjusteDizQuantoAMetaMudaDeVerdade() {
+        val perto = homem.copy(fase = Fase.IDEAL, alturaCm = 165.0, pesoKg = 57.7)
+        assertEquals(1571, Calculos.metaKcal(perto, 2026))
+        val aviso = conferirNaBalanca(perto, pesagens(80.0, 80.0), diasComidos(1571.0), emptyMap(), hojeDaBalanca)!!
+        assertEquals(-71, aviso.ajusteKcal)
+        // Quase no mínimo seguro: sem botão para mexer 16 kcal.
+        val noPiso = perto.copy(pesoKg = 53.7)
+        assertEquals(1516, Calculos.metaKcal(noPiso, 2026))
+        assertEquals(0, conferirNaBalanca(noPiso, pesagens(80.0, 80.0), diasComidos(1516.0), emptyMap(), hojeDaBalanca)!!.ajusteKcal)
+    }
+
+    @Test
+    fun aMetaDoPesoComparaComUmaCasa() {
+        assertEquals(0.0, Balanca.falta(Objetivo.PERDER, 72.7, 72.7f.toDouble())!!, 0.0)
+        assertEquals(0.0, Balanca.falta(Objetivo.PERDER, 79.03, 79.0)!!, 0.0)
+        assertEquals(0.0, Balanca.falta(Objetivo.GANHAR, 80.1f.toDouble(), 80.1)!!, 0.0)
+    }
+
+    @Test
+    fun metaAtingidaSoDepoisDeEstarDoOutroLado() {
+        fun texto(objetivo: Objetivo, peso: Double, meta: Double, pesos: List<Double>) =
+            Balanca.textoDaMeta(objetivo, peso, meta, pesos.mapIndexed { i, p -> atras(pesos.size - i) to p }) { "%.1f".format(it) }
+        assertTrue(texto(Objetivo.PERDER, 71.8, 72.0, listOf(75.0, 71.8)).contains("atingida"))
+        // Emagrecer com a meta acima do peso de sempre: a meta é que está errada.
+        assertTrue(texto(Objetivo.PERDER, 55.0, 65.0, listOf(55.0)).contains("não combina"))
+        assertTrue(texto(Objetivo.PERDER, 75.0, 72.0, listOf(75.0)).startsWith("Faltam"))
+        assertEquals("Você está na meta.", texto(Objetivo.PERDER, 65.0, 65.0, listOf(65.0)))
+        assertTrue(texto(Objetivo.MANTER, 74.0, 72.0, listOf(74.0)).contains("acima da meta"))
+    }
+
+    @Test
+    fun naFase3OCheckInMandaVoltarEOCartaoNaoRepete() {
+        val p = homem.copy(fase = Fase.DRASTICA, inicioFase = atras(7), inicioFase3 = atras(14))
+        assertEquals(14L, diasDemaisNaFase3(p.copy(fase3Adiada = atras(0)), hojeDaBalanca))
+        val c = CheckIn.conselho(Sensacao.EQUILIBRIO, Fase.DRASTICA, diasNaFase3 = 14)
+        assertEquals(listOf(Fase.IDEAL, Fase.DRASTICA), c.fases)
+        assertTrue(c.recomendacao.contains("Fase 2"))
+        // Com o check-in pendente, o cartão da Fase 3 não repete o mesmo aviso.
+        val pesos = listOf(atras(1) to 80.0)
+        assertNull(avisoDoPeso(p, pesos, emptyList(), emptyMap(), hojeDaBalanca))
+        assertEquals(
+            AvisoDoPeso.MuitoTempoNaFase3(14),
+            avisoDoPeso(p.copy(inicioFase = atras(3)), pesos, emptyList(), emptyMap(), hojeDaBalanca),
+        )
+        // Perdendo rápido demais, o check-in não oferece avançar.
+        val rapido = CheckIn.conselho(Sensacao.ENERGIA_ALTA, Fase.IDEAL, mudandoRapido = true)
+        assertEquals(listOf(Fase.IDEAL), rapido.fases)
+        assertEquals(listOf(Fase.ADAPTACAO), CheckIn.conselho(Sensacao.FOME_FRAQUEZA, Fase.ADAPTACAO, mudandoRapido = true).fases)
+    }
+
+    @Test
+    fun treinoDeAcademiaContaComoForcaECordaSoPulando() {
+        assertEquals(true to 0, Treino.classificar("Tríceps na corda", 40))
+        assertEquals(true to 0, Treino.classificar("Leg press e cadeira extensora", 40))
+        assertEquals(true to 0, Treino.classificar("Remada curvada e rosca direta", 40))
+        assertEquals(false to 40, Treino.classificar("Pular corda", 20))
+        assertEquals(false to 0, Treino.classificar("Exercício de correção postural", 30))
+        assertEquals(false to 30, Treino.classificar("Trote leve", 30))
+        assertEquals(false to 45, Treino.classificar("Beach tennis", 45))
+        assertEquals(false to 60, Treino.classificar("Corri no parque", 30))
+    }
+
+    @Test
+    fun fase3PorDuasSemanasPedeParaVoltar() {
+        val hoje = atras(0)
+        assertEquals(hoje, inicioDaFase3(Fase.IDEAL, null, Fase.DRASTICA, hoje))
+        assertEquals(atras(30), inicioDaFase3(Fase.DRASTICA, atras(30), Fase.DRASTICA, hoje))
+        assertEquals(hoje, inicioDaFase3(Fase.DRASTICA, null, Fase.DRASTICA, hoje))
+        assertNull(inicioDaFase3(Fase.DRASTICA, atras(30), Fase.IDEAL, hoje))
+        val p = homem.copy(fase = Fase.DRASTICA, inicioFase3 = atras(14))
+        assertEquals(14L, fase3Demais(p, hojeDaBalanca))
+        assertNull(fase3Demais(p.copy(inicioFase3 = atras(13)), hojeDaBalanca))
+        assertNull(fase3Demais(p.copy(fase3Adiada = atras(2)), hojeDaBalanca))
+        assertEquals(14L, fase3Demais(p.copy(fase3Adiada = atras(3)), hojeDaBalanca))
+        assertNull(fase3Demais(p.copy(metaManualKcal = 1600), hojeDaBalanca))
+        assertNull(fase3Demais(p.copy(objetivo = Objetivo.MANTER), hojeDaBalanca))
+    }
+
+    @Test
+    fun umAvisoDoPesoPorVezOMaisImportante() {
+        val p = homem.copy(fase = Fase.DRASTICA, inicioFase3 = atras(20))
+        val pesos = listOf(atras(40) to 74.0, atras(1) to 71.5)
+        fun aviso(q: Perfil) = avisoDoPeso(q, pesos, emptyList(), emptyMap(), hojeDaBalanca)
+        assertTrue(aviso(p) is AvisoDoPeso.ChegouNaMeta)
+        assertEquals(AvisoDoPeso.MuitoTempoNaFase3(20), aviso(p.copy(metaAdiada = atras(13))))
+        assertTrue(aviso(p.copy(metaAdiada = atras(14))) is AvisoDoPeso.ChegouNaMeta)
+    }
+
+    @Test
+    fun salvarOPerfilGuardaOsPrazos() {
+        val hoje = atras(0)
+        val primeiro = aoSalvarPerfil(Perfil(), homem, hoje)
+        assertEquals(hoje, primeiro.inicioFase)
+        assertNull(primeiro.balancaVista)
+        val antigo = homem.copy(inicioFase = atras(30), ajusteKcal = -100)
+        val naFase3 = aoSalvarPerfil(antigo, antigo.copy(fase = Fase.DRASTICA), hoje)
+        assertEquals(hoje, naFase3.inicioFase3)
+        assertEquals(hoje, naFase3.balancaVista)
+        assertEquals(-100, naFase3.ajusteKcal)
+        val depois = naFase3.copy(inicioFase = atras(20), inicioFase3 = atras(20), balancaVista = atras(20))
+        val mesma = aoSalvarPerfil(depois, depois.copy(pesoKg = 79.0), hoje)
+        assertEquals(atras(20), mesma.inicioFase)
+        assertEquals(atras(20), mesma.inicioFase3)
+        val manter = aoSalvarPerfil(depois, depois.copy(objetivo = Objetivo.MANTER), hoje)
+        assertEquals(0, manter.ajusteKcal)
+        assertEquals(hoje, manter.inicioFase3)
+        assertEquals(hoje, aoSalvarPerfil(depois, depois.copy(metaManualKcal = 1600), hoje).inicioFase3)
+        val ficou = aoResponderCheckIn(depois, Fase.DRASTICA, hoje)
+        assertEquals(hoje, ficou.inicioFase)
+        assertEquals(atras(20), ficou.inicioFase3)
+        assertEquals(atras(20), ficou.balancaVista)
+        val voltou = aoResponderCheckIn(depois, Fase.IDEAL, hoje)
+        assertNull(voltou.inicioFase3)
+        assertEquals(hoje, voltou.balancaVista)
+    }
+
+    @Test
+    fun metaDaSemanaDeForcaEAerobico() {
+        assertEquals(true to 0, Treino.classificar("Musculação", 60))
+        assertEquals(false to 40, Treino.classificar("Caminhada leve", 40))
+        assertEquals(false to 60, Treino.classificar("Corrida na esteira", 30))
+        assertEquals(false to 60, Treino.classificar("Natação de costas", 30))
+        assertEquals(true to 30, Treino.classificar("Musculação e caminhada", 60))
+        assertEquals(true to 0, Treino.classificar("Academia: peito e tríceps", 50))
+        assertEquals(false to 0, Treino.classificar("Alongamento", 20))
+        fun treino(dia: Int, descricao: String, minutos: Int) = Exercicio(0, atras(dia), descricao, minutos, 0)
+        val m = movimentoDaSemana(
+            listOf(
+                treino(0, "Musculação", 60), treino(0, "Flexões e agachamento", 15), treino(2, "Academia", 50),
+                treino(3, "Caminhada", 40), treino(4, "Corrida", 30), treino(6, "Bicicleta", 50), treino(7, "Futebol", 90),
+            ),
+            hojeDaBalanca,
+        )
+        assertEquals(Movimento(2, 150), m)
+        assertTrue(m.cumprido)
+    }
 }

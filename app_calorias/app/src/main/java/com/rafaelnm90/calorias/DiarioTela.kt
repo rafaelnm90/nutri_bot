@@ -72,11 +72,12 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 /*
  * A aba Diário: o resumo do dia (calorias na faixa, macros, nutrientes), o
- * check-in semanal das fases, o cartão da jornada de hábitos (só hoje, com a
- * jornada ligada), as ferramentas de IA (sugerir refeição, ler rótulo,
+ * check-in semanal das fases, o aviso sobre o peso, o cartão da jornada de hábitos
+ * (só hoje, com a jornada ligada), as ferramentas de IA (sugerir refeição, ler rótulo,
  * relatório do dia), o jejum, as quatro refeições, os exercícios e a água. As
  * setas trocam o dia mostrado.
  */
@@ -106,7 +107,10 @@ fun DiarioTela(
     val agua = remember(versao, dia) { banco.aguaMl(dia) }
     val ano = LocalDate.now().year
     val metaKcal = Calculos.metaKcal(perfil, ano)
-    val meta = Calculos.metaMacros(metaKcal)
+    // Um dia passado é julgado pela meta que valeu nele, como na "Sua semana".
+    val metaDoDia = remember(versao, dia, metaKcal) {
+        if (dia == hoje()) metaKcal else banco.metasEntre(dia, dia)[dia] ?: metaKcal
+    }
     val total = registros.somar()
     val micros = registros.somarMicros()
     val acucar = remember(registros) { Acucar.doDia(registros) }
@@ -120,6 +124,26 @@ fun DiarioTela(
     val aguaExtra = registros.aguaExtraMl()
     val metaAgua = Calculos.metaAguaMl(perfil) + aguaExtra
     val ehHoje = dia == hoje()
+    // A meta de cada dia fica anotada: o resumo da semana compara cada dia com a dele.
+    LaunchedEffect(dia, metaKcal) { if (dia == hoje()) banco.anotarMeta(dia, metaKcal) }
+    val sobreOPeso = remember(versao, perfil, dia) {
+        if (dia != hoje()) {
+            null
+        } else {
+            val agora = LocalDate.now()
+            val de = agora.minusDays(DIAS_ENTRE_AJUSTES).toString()
+            val ontem = agora.minusDays(1).toString()
+            avisoDoPeso(perfil, banco.pesos(), banco.registrosEntre(de, ontem), banco.metasEntre(de, ontem), agora)
+        }
+    }
+    val movimento = remember(versao, dia) {
+        if (dia != hoje()) {
+            null
+        } else {
+            val agora = LocalDate.now()
+            movimentoDaSemana(banco.exerciciosEntre(agora.minusDays(6).toString(), agora.toString()), agora)
+        }
+    }
 
     var editando by remember { mutableStateOf<Registro?>(null) }
     var esperando by remember { mutableStateOf<String?>(null) }
@@ -215,12 +239,19 @@ fun DiarioTela(
             item { AvisoPerfil(aoAbrirAjustes) }
         }
         if (ehHoje && CheckIn.pendente(perfil, LocalDate.now())) {
-            item { CheckInCartao(perfil.fase) { fase -> ajustes.concluirCheckIn(fase) } }
+            val diasNaFase3 = diasDemaisNaFase3(perfil, LocalDate.now())
+            val mudandoRapido = (sobreOPeso as? AvisoDoPeso.DaBalanca)?.aviso?.tipo == SinalDaBalanca.RAPIDO_DEMAIS
+            item {
+                CheckInCartao(perfil.fase, diasNaFase3, mudandoRapido) { fase -> ajustes.concluirCheckIn(fase) }
+            }
+        }
+        sobreOPeso?.let { sobre ->
+            item { CartaoDoPeso(sobre, perfil) { ajustes.salvar(it) } }
         }
         if (ehHoje && jornada.ligada) {
             item { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
         }
-        item { Resumo(total, metaKcal, meta, gastas, ehHoje, proteinaComTeto) }
+        item { Resumo(total, metaDoDia, Calculos.metaMacros(metaDoDia), gastas, ehHoje, proteinaComTeto) }
         item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar) }
         if (ehHoje) {
             item {
@@ -250,6 +281,7 @@ fun DiarioTela(
         item {
             ExerciciosCartao(
                 exercicios,
+                movimento,
                 aoAdicionar = { descrevendoTreino = true },
                 aoTocar = { apagandoTreino = it },
             )
@@ -350,7 +382,7 @@ private fun AvisoPerfil(aoAbrirAjustes: () -> Unit) {
 }
 
 @Composable
-private fun CheckInCartao(fase: Fase, aoEscolherFase: (Fase) -> Unit) {
+private fun CheckInCartao(fase: Fase, diasNaFase3: Long?, mudandoRapido: Boolean, aoEscolherFase: (Fase) -> Unit) {
     var conselho by remember { mutableStateOf<Conselho?>(null) }
     Cartao {
         Text("🗓️ Check-in semanal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -360,9 +392,19 @@ private fun CheckInCartao(fase: Fase, aoEscolherFase: (Fase) -> Unit) {
                 "Você completou 7 dias na Fase ${fase.numero} (${fase.nome}). Como estão a fome e a energia nos últimos dias?",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (diasNaFase3 != null) {
+                Text(
+                    "🚨 São $diasNaFase3 dias na Fase 3: passou das 2 semanas. O mais seguro é voltar para a Fase 2.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Sensacao.entries.forEach { s ->
-                OutlinedButton(onClick = { conselho = CheckIn.conselho(s, fase) }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { conselho = CheckIn.conselho(s, fase, diasNaFase3, mudandoRapido) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(s.titulo)
                 }
             }
@@ -389,6 +431,84 @@ private fun CheckInCartao(fase: Fase, aoEscolherFase: (Fase) -> Unit) {
         }
     }
 }
+
+/** O aviso sobre o peso (meta atingida, Fase 3 longa, peso parado...). Nada muda sem o toque. */
+@Composable
+private fun CartaoDoPeso(sobre: AvisoDoPeso, perfil: Perfil, aoSalvar: (Perfil) -> Unit) {
+    val hoje = hoje()
+    Cartao {
+        when (sobre) {
+            is AvisoDoPeso.ChegouNaMeta -> {
+                AvisoComTitulo(
+                    "🎉 Você chegou ao peso meta",
+                    "Média de 7 dias: ${umaCasa(sobre.media)} kg (meta ${umaCasa(perfil.pesoMetaKg)} kg). Agora é " +
+                        "ficar aí: em Manter o peso, a meta de calorias passa a ser o seu gasto do dia." +
+                        if (perfil.metaManualKcal != null) " A sua é digitada à mão: confira em Ajustes." else "",
+                )
+                BotaoCheio("Passar para Manter o peso") { aoSalvar(perfil.copy(objetivo = Objetivo.MANTER)) }
+                BotaoVazado("Ainda não") { aoSalvar(perfil.copy(metaAdiada = hoje)) }
+            }
+            is AvisoDoPeso.SubiuEmManter -> {
+                AvisoComTitulo(
+                    "⚖️ Peso acima da meta",
+                    "A média de 7 dias está ${umaCasa(sobre.kg)} kg acima do peso meta. Se quiser emagrecer, " +
+                        "mude o objetivo em Ajustes.",
+                )
+                BotaoVazado("Entendi") { aoSalvar(perfil.copy(metaAdiada = hoje)) }
+            }
+            is AvisoDoPeso.MuitoTempoNaFase3 -> {
+                AvisoComTitulo(
+                    "🚨 ${sobre.dias} dias na Fase 3",
+                    "A Fase 3 é para uso pontual. Por mais de 2 semanas, " +
+                        if (perfil.objetivo == Objetivo.PERDER) "aumenta o risco de perder músculo."
+                        else "o que se ganha vira mais gordura.",
+                )
+                BotaoCheio("Voltar para a Fase 2") { aoSalvar(perfil.copy(fase = Fase.IDEAL)) }
+                BotaoVazado("Continuar por enquanto") { aoSalvar(perfil.copy(fase3Adiada = hoje)) }
+            }
+            is AvisoDoPeso.DaBalanca -> {
+                val a = sobre.aviso
+                val emagrecer = perfil.objetivo == Objetivo.PERDER
+                val (titulo, texto) = textoDaBalanca(a, perfil) { umaCasa(it) }
+                AvisoComTitulo(titulo, texto)
+                val respondido = perfil.copy(balancaVista = hoje)
+                if (a.ajusteKcal != 0) {
+                    val verbo = if (a.ajusteKcal < 0) "Baixar" else "Subir"
+                    BotaoCheio("$verbo a meta em ${abs(a.ajusteKcal)} kcal") {
+                        aoSalvar(respondido.copy(ajusteKcal = perfil.ajusteKcal + a.ajusteKcal))
+                    }
+                    val recusa = if (a.tipo != SinalDaBalanca.RAPIDO_DEMAIS && emagrecer) "Prefiro andar mais" else "Agora não"
+                    BotaoVazado(recusa) { aoSalvar(respondido) }
+                } else {
+                    BotaoVazado("Entendi") { aoSalvar(respondido) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvisoComTitulo(titulo: String, texto: String) {
+    Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Text(texto, style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun BotaoCheio(texto: String, aoTocar: () -> Unit) {
+    Button(onClick = aoTocar, modifier = Modifier.fillMaxWidth()) { Text(texto) }
+}
+
+@Composable
+private fun BotaoVazado(texto: String, aoTocar: () -> Unit) {
+    OutlinedButton(onClick = aoTocar, modifier = Modifier.fillMaxWidth()) { Text(texto) }
+}
+
+/** "Últimos 7 dias: força em 1 dia (meta 2) · aeróbico 90 min (meta 150)". */
+fun textoDoMovimento(m: Movimento): String =
+    "Últimos 7 dias: 💪 força em ${m.diasDeForca} ${if (m.diasDeForca == 1) "dia" else "dias"} " +
+        "(meta ${Treino.META_DIAS_DE_FORCA}) · 🚶 aeróbico ${m.minutosAerobicos} min " +
+        "(meta ${Treino.META_MINUTOS_AEROBICOS})" + if (m.cumprido) " ✅" else ""
 
 @Composable
 private fun Resumo(
@@ -869,7 +989,12 @@ private fun RefeicaoCartao(
 }
 
 @Composable
-private fun ExerciciosCartao(exercicios: List<Exercicio>, aoAdicionar: () -> Unit, aoTocar: (Exercicio) -> Unit) {
+private fun ExerciciosCartao(
+    exercicios: List<Exercicio>,
+    movimento: Movimento?,
+    aoAdicionar: () -> Unit,
+    aoTocar: (Exercicio) -> Unit,
+) {
     Cartao {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🏋️", style = MaterialTheme.typography.headlineSmall)
@@ -881,6 +1006,14 @@ private fun ExerciciosCartao(exercicios: List<Exercicio>, aoAdicionar: () -> Uni
             FilledIconButton(onClick = aoAdicionar) {
                 Icon(Icons.Filled.Add, contentDescription = "Registrar exercício")
             }
+        }
+        movimento?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                textoDoMovimento(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         exercicios.forEach { e ->
             Row(

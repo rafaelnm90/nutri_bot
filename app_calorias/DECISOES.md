@@ -125,3 +125,14 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 
 - A planilha oficial traz a feijoada com o nome "L" na aba principal, e ela não aparecia na busca. O gerador passou a usar o nome de outra aba quando o principal vem quebrado.
 
+### Balança, semana e exercícios (pontos 4 a 7 e 9)
+
+- Peso pela média de 7 dias: a aba Peso mostra o último peso, a média e a meta, e quanto falta pela média. Dá para registrar o peso de um dia passado; só o mais novo muda o do perfil (e a meta de calorias). Apagar pede confirmação. O gráfico põe cada pesagem na sua data, com a linha da média.
+- "Sua semana" (aba Peso): os 7 dias até ontem. Conta o dia anotado com 3 refeições ou mais, ou com pelo menos 60% da meta. Mostra os dias na faixa (cada dia com a meta que valeu nele, que o app passa a guardar), a média de calorias e de proteína e a variação do peso pela média.
+- A balança confere a meta (cartão no Diário) quando há diário em 15 dos últimos 21 dias e 2 pesagens na 1ª e na 3ª semana. Peso quase parado (menos de 0,2 kg) ou indo para o outro lado (com aviso próprio, "o peso subiu" ou "caiu") comendo na faixa: sugere 100 kcal a menos (a mais, ganhando massa); comendo fora da faixa, acima ou abaixo, só avisa. Perdendo mais de 1% do peso por semana (ganhando mais de 0,5%): sugere o contrário. Depois de chegar ao peso meta, não sugere apertar. Nada muda sem o toque. Depois da resposta, ou de trocar a fase ou o objetivo, espera 3 semanas. O botão diz quanto a meta muda de verdade: perto do mínimo seguro (1.500/1.200) muda menos, e abaixo de 50 kcal de diferença ele não aparece. O ajuste aparece em Ajustes, com o botão de tirar, e zera ao trocar o objetivo. Emagrecendo na Fase 3 não aperta mais.
+- Fase 3 por 2 semanas ou mais: aviso com "Voltar para a Fase 2" ou "Continuar por enquanto" (volta em 3 dias). Com o check-in semanal na tela, é ele que manda voltar, sem o segundo aviso. Com o peso mudando rápido demais, o check-in não oferece avançar de fase.
+- Meta atingida (pela média de 7 dias, tendo começado do outro lado dela): oferece "Passar para Manter o peso" ou "Ainda não" (volta em 14 dias). A aba Peso só diz "Meta atingida" com essa mesma regra; meta do lado errado do objetivo pede para conferir Ajustes. A comparação usa uma casa decimal. Em Manter, avisa quando a média passa 2 kg ou mais do peso meta ("Peso acima da meta").
+- Um dia passado no Diário é julgado pela meta que valeu nele, como na "Sua semana". A proteína da semana mostra o teto no modo seguro.
+- Meta de calorias à mão abaixo do mínimo seguro: aviso em Ajustes.
+- Força e caminhada: a meta da OMS (2 dias de força e 150 minutos de aeróbico por semana, o puxado em dobro), contada pelas descrições dos exercícios dos últimos 7 dias; aparece no cartão de exercícios e em "Sua semana". Remada, rosca, leg press e prancha contam como força; "corda" só como aeróbico quando é pular corda (tríceps na corda é musculação).
+

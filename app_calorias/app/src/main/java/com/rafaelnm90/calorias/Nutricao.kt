@@ -8,6 +8,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -17,7 +18,8 @@ import kotlin.math.roundToInt
 /*
  * Regras de nutrição do app, sem nada de tela nem de Android: metas de calorias,
  * macros, água e micronutrientes, o açúcar do dia, fases da dieta e check-in
- * semanal, busca de alimentos (e o aviso do peso cru ou em pó), leitura das
+ * semanal, a balança (média do peso, resumo da semana e conferência da meta), os
+ * exercícios da semana, busca de alimentos (e o aviso do peso cru ou em pó), leitura das
  * respostas da IA, a decisão dos lembretes e a jornada de hábitos (etapas,
  * semanas e a bebida com açúcar achada no diário). Usado pelas telas, pelos
  * lembretes e pelos testes locais (app/src/test).
@@ -178,6 +180,14 @@ data class Perfil(
     val metaJejumHoras: Int = 16,
     val lembretes: Boolean = true,
     val chaveGemini: String = "",
+    /** Ajuste da meta pela balança, de 100 em 100, só com o toque da pessoa; some ao trocar o objetivo. */
+    val ajusteKcal: Int = 0,
+    /** Dia em que a Fase 3 começou: o check-in recomeça o inicioFase, este não. */
+    val inicioFase3: String? = null,
+    /** Dia em que a pessoa respondeu cada aviso do peso: ele espera antes de voltar. */
+    val balancaVista: String? = null,
+    val fase3Adiada: String? = null,
+    val metaAdiada: String? = null,
 ) {
     val preenchido get() = alturaCm > 0 && pesoKg > 0
 
@@ -230,13 +240,11 @@ object Calculos {
         if (!p.preenchido) return META_SEM_PERFIL
         val gasto = gastoDiario(p, anoAtual)
         val meta = when (p.objetivo) {
-            Objetivo.PERDER -> gasto - p.fase.ajusteKcal
+            Objetivo.PERDER -> gasto - p.fase.ajusteKcal + p.ajusteKcal
             Objetivo.MANTER -> gasto
-            Objetivo.GANHAR -> gasto + p.fase.ajusteKcal
+            Objetivo.GANHAR -> gasto + p.fase.ajusteKcal + p.ajusteKcal
         }
-        // Abaixo disso a dieta deixa de ser segura sem acompanhamento.
-        val minimo = if (p.sexo == Sexo.MASCULINO) 1500.0 else 1200.0
-        return max(meta, minimo).roundToInt()
+        return max(meta, minimoSeguro(p.sexo).toDouble()).roundToInt()
     }
 
     /**
@@ -333,7 +341,28 @@ object CheckIn {
         return ChronoUnit.DAYS.between(inicio, hoje) >= DIAS
     }
 
-    fun conselho(sensacao: Sensacao, fase: Fase): Conselho {
+    /**
+     * Os botões do check-in. [diasNaFase3] (só depois de 2 semanas nela): manda voltar.
+     * [mudandoRapido]: o peso muda rápido demais pela balança, e avançar de fase não é opção.
+     */
+    fun conselho(sensacao: Sensacao, fase: Fase, diasNaFase3: Long? = null, mudandoRapido: Boolean = false): Conselho {
+        if (fase == Fase.DRASTICA && diasNaFase3 != null) {
+            return Conselho(
+                "Você está há $diasNaFase3 dias na Fase 3.",
+                "A Fase 3 é para uso pontual: o mais seguro agora é voltar para a Fase 2.",
+                listOf(Fase.IDEAL, Fase.DRASTICA),
+            )
+        }
+        val normal = conselhoPelaSensacao(sensacao, fase)
+        if (!mudandoRapido || normal.fases.none { it.numero > fase.numero }) return normal
+        return Conselho(
+            normal.diagnostico,
+            "O peso está mudando rápido demais: não é hora de avançar de fase.",
+            normal.fases.filter { it.numero <= fase.numero }.ifEmpty { listOf(fase) },
+        )
+    }
+
+    private fun conselhoPelaSensacao(sensacao: Sensacao, fase: Fase): Conselho {
         val anterior = Fase.entries.firstOrNull { it.numero == fase.numero - 1 }
         val proxima = Fase.entries.firstOrNull { it.numero == fase.numero + 1 }
         return when (sensacao) {
@@ -354,6 +383,437 @@ object CheckIn {
             )
         }
     }
+}
+
+/** Abaixo disso a dieta deixa de ser segura sem acompanhamento. */
+fun minimoSeguro(sexo: Sexo) = if (sexo == Sexo.MASCULINO) 1500 else 1200
+
+fun avisoDaMetaManual(kcal: Int?, sexo: Sexo): String? =
+    if (kcal != null && kcal < minimoSeguro(sexo)) {
+        "⚠️ Abaixo de ${if (sexo == Sexo.MASCULINO) "1.500" else "1.200"} kcal, só com acompanhamento médico."
+    } else {
+        null
+    }
+
+// --- A balança: a média do peso, a semana e a meta conferida com o peso ---
+
+/** Um peso sozinho sobe e desce com água e sal: o app olha a média destes dias. */
+const val DIAS_DA_MEDIA = 7L
+
+/** A Fase 3 por mais de 2 semanas pede o aviso de voltar (a regra do nutri_bot). */
+const val DIAS_MAXIMOS_NA_FASE_3 = 14L
+
+/** Depois de "Continuar por enquanto" e de "Ainda não", o aviso espera estes dias. */
+const val DIAS_SEM_AVISO_DA_FASE_3 = 3L
+const val DIAS_SEM_AVISO_DA_META = 14L
+
+private fun diasDesde(dia: String?, hoje: LocalDate): Long? =
+    dia?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { ChronoUnit.DAYS.between(it, hoje) }
+
+/** Os pesos: (dia yyyy-MM-dd, kg), do mais antigo ao mais novo, como o banco devolve. */
+object Balanca {
+    fun entre(pesos: List<Pair<String, Double>>, de: LocalDate, ate: LocalDate): List<Double> {
+        val periodo = de.toString()..ate.toString()
+        return pesos.filter { it.first in periodo }.map { it.second }
+    }
+
+    /** A média das pesagens nos [DIAS_DA_MEDIA] dias que terminam em [ate]; null sem nenhuma neles. */
+    fun media(pesos: List<Pair<String, Double>>, ate: LocalDate): Double? =
+        entre(pesos, ate.minusDays(DIAS_DA_MEDIA - 1), ate).takeIf { it.isNotEmpty() }?.average()
+
+    /** A média de 7 dias no dia de cada pesagem: a linha do gráfico. */
+    fun tendencia(pesos: List<Pair<String, Double>>): List<Double> =
+        pesos.map { media(pesos, LocalDate.parse(it.first)) ?: it.second }
+
+    /**
+     * Quanto falta para a meta no sentido do objetivo; zero ou menos = chegou. Null sem
+     * meta ou em "Manter". Compara com uma casa, como a tela mostra: a meta volta das
+     * preferências com casas a mais (72,7 vira 72,699997).
+     */
+    fun falta(objetivo: Objetivo, peso: Double, meta: Double): Double? = when {
+        meta <= 0 || objetivo == Objetivo.MANTER -> null
+        objetivo == Objetivo.PERDER -> umaCasaDecimal(peso) - umaCasaDecimal(meta)
+        else -> umaCasaDecimal(meta) - umaCasaDecimal(peso)
+    }
+
+    private fun umaCasaDecimal(x: Double) = Math.round(x * 10) / 10.0
+
+    /**
+     * A frase da aba Peso sobre a meta ([peso]: a média ou o último). "Meta atingida" só com
+     * alguma pesagem do outro lado; sem isso, a meta não combina com o objetivo.
+     */
+    fun textoDaMeta(
+        objetivo: Objetivo,
+        peso: Double,
+        meta: Double,
+        pesos: List<Pair<String, Double>>,
+        kg: (Double) -> String,
+    ): String {
+        val falta = falta(objetivo, peso, meta)
+        return when {
+            falta == null && abs(peso - meta) < 0.05 -> "Você está na meta."
+            falta == null -> "${kg(abs(peso - meta))} kg ${if (peso > meta) "acima" else "abaixo"} da meta."
+            falta > 0 -> "Faltam ${kg(falta)} kg para a meta."
+            pesos.any { (falta(objetivo, it.second, meta) ?: 0.0) > 0 } -> "🎉 Meta atingida."
+            falta == 0.0 -> "Você está na meta."
+            else -> "O peso meta não combina com o objetivo \"${objetivo.titulo}\": confira em Ajustes."
+        }
+    }
+
+    /**
+     * A média, quando ela chegou na meta e alguma pesagem estava do outro lado (começar já
+     * abaixo da meta não é chegar).
+     */
+    fun chegouNaMeta(objetivo: Objetivo, meta: Double, pesos: List<Pair<String, Double>>, hoje: LocalDate): Double? {
+        val media = media(pesos, hoje) ?: return null
+        val falta = falta(objetivo, media, meta) ?: return null
+        if (falta > 0 || pesos.none { (falta(objetivo, it.second, meta) ?: 0.0) > 0 }) return null
+        return media
+    }
+
+    /** Só o peso mais novo atualiza o do perfil, que calcula as metas: um dia passado não. */
+    fun ehOMaisRecente(pesos: List<Pair<String, Double>>, dia: String): Boolean =
+        pesos.isEmpty() || dia >= pesos.last().first
+
+    /** Em "Manter", quanto a média passou da meta, quando passou 2 kg ou mais. */
+    fun subiuEmManter(objetivo: Objetivo, meta: Double, pesos: List<Pair<String, Double>>, hoje: LocalDate): Double? {
+        if (objetivo != Objetivo.MANTER || meta <= 0) return null
+        val media = media(pesos, hoje) ?: return null
+        return (media - meta).takeIf { it >= 2.0 }
+    }
+}
+
+/** Um dia do diário que entra nas médias: o que foi comido e a meta daquele dia. */
+data class DiaContado(val dia: String, val kcal: Double, val prot: Double, val meta: Int)
+
+/**
+ * Os dias de [de] a [ate] anotados de verdade: com 3 refeições ou mais, ou pelo menos 60%
+ * da meta (um dia só com o café puxaria a média para baixo). A meta de cada dia é a que
+ * valeu nele ([metas]) ou, sem ela anotada, a de hoje.
+ */
+fun diasContados(
+    registros: List<Registro>,
+    metas: Map<String, Int>,
+    metaDeHoje: Int,
+    de: LocalDate,
+    ate: LocalDate,
+): List<DiaContado> {
+    val periodo = de.toString()..ate.toString()
+    return registros.filter { it.dia in periodo }.groupBy { it.dia }.mapNotNull { (dia, doDia) ->
+        val meta = metas[dia] ?: metaDeHoje
+        val kcal = doDia.sumOf { it.kcal }
+        if (doDia.map { it.refeicao }.distinct().size < 3 && kcal < meta * 0.6) {
+            null
+        } else {
+            DiaContado(dia, kcal, doDia.sumOf { it.prot }, meta)
+        }
+    }.sortedBy { it.dia }
+}
+
+/** Os 7 dias até ontem (o de hoje ainda não acabou) e o peso pela média. */
+data class Semana(val dias: List<DiaContado>, val peso: Double?, val pesoAntes: Double?) {
+    val mediaKcal get() = dias.map { it.kcal }.takeIf { it.isNotEmpty() }?.average()
+    val mediaProt get() = dias.map { it.prot }.takeIf { it.isNotEmpty() }?.average()
+    val diasNaFaixa get() = dias.count { it.kcal in Calculos.faixaKcal(it.meta) }
+    val mudancaDoPeso get() = if (peso != null && pesoAntes != null) peso - pesoAntes else null
+}
+
+fun semana(
+    registros: List<Registro>,
+    metas: Map<String, Int>,
+    metaDeHoje: Int,
+    pesos: List<Pair<String, Double>>,
+    hoje: LocalDate,
+) = Semana(
+    diasContados(registros, metas, metaDeHoje, hoje.minusDays(7), hoje.minusDays(1)),
+    Balanca.media(pesos, hoje),
+    Balanca.media(pesos, hoje.minusDays(DIAS_DA_MEDIA)),
+)
+
+/** PARADO: a média quase não andou; CONTRARIO: andou para o outro lado do objetivo. */
+enum class SinalDaBalanca { PARADO, CONTRARIO, RAPIDO_DEMAIS }
+
+/** O que foi comido, na média dos dias anotados, contra a faixa de cada dia. */
+enum class Consumo { ABAIXO, NA_FAIXA, ACIMA }
+
+/**
+ * [mudancaKg]: a média desta semana menos a de 2 semanas antes. [ajusteKcal]: o que somar na
+ * meta; 0 = sem botão (comendo fora da faixa, o primeiro passo é voltar para ela).
+ */
+data class AvisoDaBalanca(
+    val tipo: SinalDaBalanca,
+    val mudancaKg: Double,
+    val ajusteKcal: Int,
+    val consumo: Consumo = Consumo.NA_FAIXA,
+)
+
+const val PASSO_DO_AJUSTE = 100
+
+/** Um ajuste que o mínimo seguro corta para menos que isto não vale um botão. */
+const val MENOR_AJUSTE = 50
+
+/** Entre uma resposta e o próximo aviso da balança, e o prazo que ela olha. */
+const val DIAS_ENTRE_AJUSTES = 21L
+
+/** Dias anotados, dos últimos 21, para o app confiar no diário ao olhar a balança. */
+const val DIAS_ANOTADOS_PARA_O_AJUSTE = 15
+
+/** Menos que isto em 2 semanas é peso parado. */
+const val PARADO_KG = 0.2
+
+/**
+ * A meta conferida com a balança: o peso parado (ou andando para o outro lado) há 3 semanas,
+ * ou mudando rápido demais, vira uma sugestão de 100 kcal, nunca uma mudança sozinha. Precisa
+ * de 2 pesagens na 1ª e na 3ª semana e do diário anotado em 15 dos 21 dias. Quem já chegou
+ * ao peso meta não recebe sugestão de apertar mais.
+ */
+fun conferirNaBalanca(
+    p: Perfil,
+    pesos: List<Pair<String, Double>>,
+    registros: List<Registro>,
+    metas: Map<String, Int>,
+    hoje: LocalDate,
+): AvisoDaBalanca? {
+    if (p.objetivo == Objetivo.MANTER) return null
+    val desdeAResposta = diasDesde(p.balancaVista, hoje)
+    if (desdeAResposta != null && desdeAResposta < DIAS_ENTRE_AJUSTES) return null
+    val antes = Balanca.entre(pesos, hoje.minusDays(20), hoje.minusDays(14))
+    val agora = Balanca.entre(pesos, hoje.minusDays(6), hoje)
+    if (antes.size < 2 || agora.size < 2) return null
+    val metaDeHoje = Calculos.metaKcal(p, hoje.year)
+    val dias = diasContados(registros, metas, metaDeHoje, hoje.minusDays(21), hoje.minusDays(1))
+    if (dias.size < DIAS_ANOTADOS_PARA_O_AJUSTE) return null
+
+    val mudanca = agora.average() - antes.average()
+    // No sentido do objetivo: o perdido ao emagrecer, o ganho ao ganhar massa.
+    val sentido = if (p.objetivo == Objetivo.PERDER) 1 else -1
+    val andou = -mudanca * sentido
+    // Mais de 1% do peso por semana ao emagrecer (0,5% ao ganhar), em 2 semanas.
+    val rapidoDemais = antes.average() * if (p.objetivo == Objetivo.PERDER) 0.02 else 0.01
+    val consumo = consumoNaFaixa(dias)
+    if (andou > rapidoDemais) {
+        val ajuste = ajustePossivel(p, sentido * PASSO_DO_AJUSTE, hoje.year)
+        return AvisoDaBalanca(SinalDaBalanca.RAPIDO_DEMAIS, mudanca, ajuste, consumo)
+    }
+    if (andou >= PARADO_KG) return null
+    // Já chegou ao peso meta: a balança não pede para apertar mais.
+    if (Balanca.chegouNaMeta(p.objetivo, p.pesoMetaKg, pesos, hoje) != null) return null
+    val tipo = if (andou <= -PARADO_KG) SinalDaBalanca.CONTRARIO else SinalDaBalanca.PARADO
+    val ajuste = when {
+        // Comendo fora da faixa, o primeiro passo é voltar para ela, não mudar a meta.
+        consumo != Consumo.NA_FAIXA -> 0
+        // Emagrecendo na Fase 3 a meta já é a mais baixa: não há o que apertar.
+        p.objetivo == Objetivo.PERDER && p.fase == Fase.DRASTICA -> 0
+        else -> ajustePossivel(p, -sentido * PASSO_DO_AJUSTE, hoje.year)
+    }
+    return AvisoDaBalanca(tipo, mudanca, ajuste, consumo)
+}
+
+/** A média do que foi comido contra a média das faixas dos mesmos dias. */
+private fun consumoNaFaixa(dias: List<DiaContado>): Consumo {
+    val kcal = dias.map { it.kcal }.average()
+    val faixas = dias.map { Calculos.faixaKcal(it.meta) }
+    return when {
+        kcal > faixas.map { it.max }.average() -> Consumo.ACIMA
+        kcal < faixas.map { it.min }.average() -> Consumo.ABAIXO
+        else -> Consumo.NA_FAIXA
+    }
+}
+
+/**
+ * O título e o texto do aviso da balança: o que o peso fez e o que foi comido nesses dias.
+ * [kg] escreve o peso como a tela (uma casa).
+ */
+fun textoDaBalanca(a: AvisoDaBalanca, p: Perfil, kg: (Double) -> String): Pair<String, String> {
+    val emagrecer = p.objetivo == Objetivo.PERDER
+    val mudou = "${if (a.mudancaKg > 0) "+" else ""}${kg(a.mudancaKg)} kg da 1ª para a 3ª semana"
+    val comido = if (a.consumo == Consumo.ACIMA) "acima" else "abaixo"
+    // Comendo para o lado que atrapalha o objetivo, o passo é voltar para a faixa; para o outro,
+    // a conta não fecha: provavelmente falta anotar algo ou a pesagem varia.
+    val foraDaFaixa = if ((a.consumo == Consumo.ACIMA) == emagrecer) {
+        "o que você comeu ficou, na média, $comido da faixa. Antes de mudar a meta, vale ficar dentro dela " +
+            "por 2 ou 3 semanas."
+    } else {
+        "o que você comeu ficou, na média, $comido da faixa. Confira se está anotando tudo (óleo, molhos, " +
+            "bebidas) e se pese sempre do mesmo jeito: de manhã, depois de ir ao banheiro."
+    }
+    val oQueFazer = when {
+        a.ajusteKcal < 0 -> "O corpo passa a gastar um pouco menos: dá para comer ${abs(a.ajusteKcal)} kcal a " +
+            "menos ou andar uns 25 minutos a mais por dia."
+        a.ajusteKcal > 0 -> "Para ganhar, falta um pouco de energia: ${a.ajusteKcal} kcal a mais por dia."
+        p.metaManualKcal != null -> "A sua meta é digitada à mão: se quiser, mude em Ajustes."
+        emagrecer && p.fase == Fase.DRASTICA -> "Na Fase 3 o app não aperta mais a meta: o caminho é se mexer " +
+            "mais (uns 25 minutos de caminhada gastam 100 kcal)."
+        emagrecer -> "A meta já está no mínimo seguro: o caminho é se mexer mais (uns 25 minutos de caminhada " +
+            "gastam 100 kcal)."
+        else -> "Se quiser, aumente a meta à mão em Ajustes."
+    }
+    val naFaixa = a.consumo == Consumo.NA_FAIXA
+    return when (a.tipo) {
+        SinalDaBalanca.PARADO -> "⚖️ Peso parado há 3 semanas" to
+            if (naFaixa) "Você anotou direitinho, mas a média quase não andou: $mudou. $oQueFazer"
+            else "A média quase não andou ($mudou), e $foraDaFaixa"
+        SinalDaBalanca.CONTRARIO -> "⚖️ O peso ${if (a.mudancaKg > 0) "subiu" else "caiu"} em 3 semanas" to
+            if (naFaixa) "Você anotou direitinho, mas a média foi para o outro lado: $mudou. $oQueFazer"
+            else "A média foi para o outro lado ($mudou), e $foraDaFaixa"
+        SinalDaBalanca.RAPIDO_DEMAIS -> {
+            // Perdendo rápido comendo menos que a faixa (ou ganhando rápido comendo mais): voltar a ela.
+            val voltar = when {
+                emagrecer && a.consumo == Consumo.ABAIXO -> " Você comeu, na média, abaixo da faixa: comece voltando a ela."
+                !emagrecer && a.consumo == Consumo.ACIMA -> " Você comeu, na média, acima da faixa: comece voltando a ela."
+                else -> ""
+            }
+            if (emagrecer) "⚠️ Perdendo rápido demais" to "$mudou. Assim vai embora também o músculo.$voltar"
+            else "⚠️ Ganhando rápido demais" to "$mudou. Boa parte disso vira gordura.$voltar"
+        }
+    }
+}
+
+/**
+ * Quanto a meta muda de verdade com o ajuste: 0 com a meta à mão, ou quando o mínimo seguro
+ * deixaria a mudança pequena demais.
+ */
+private fun ajustePossivel(p: Perfil, ajuste: Int, ano: Int): Int {
+    val muda = Calculos.metaKcal(p.copy(ajusteKcal = p.ajusteKcal + ajuste), ano) - Calculos.metaKcal(p, ano)
+    return if (abs(muda) >= MENOR_AJUSTE) muda else 0
+}
+
+/**
+ * O perfil como deve ser gravado. Mudar a fase ou o objetivo recomeça a contagem do
+ * check-in e faz a balança esperar 3 semanas; trocar de objetivo zera o ajuste dela.
+ */
+fun aoSalvarPerfil(antigo: Perfil, novo: Perfil, hoje: String): Perfil {
+    val mudouDePlano = novo.fase != antigo.fase || novo.objetivo != antigo.objetivo
+    // Trocar de objetivo (ou pôr ou tirar a meta à mão) recomeça a contagem da Fase 3.
+    val mesmaContagem = novo.objetivo == antigo.objetivo &&
+        (novo.metaManualKcal == null) == (antigo.metaManualKcal == null)
+    return novo.copy(
+        chaveGemini = novo.chaveGemini.trim(),
+        inicioFase = if (mudouDePlano || antigo.inicioFase == null) hoje else antigo.inicioFase,
+        inicioFase3 = inicioDaFase3(antigo.fase, antigo.inicioFase3.takeIf { mesmaContagem }, novo.fase, hoje),
+        ajusteKcal = if (novo.objetivo != antigo.objetivo) 0 else novo.ajusteKcal,
+        balancaVista = if (mudouDePlano) hoje else novo.balancaVista,
+    )
+}
+
+/** O perfil depois do check-in: a contagem recomeça hoje, mesmo ficando na mesma fase. */
+fun aoResponderCheckIn(antigo: Perfil, fase: Fase, hoje: String): Perfil = antigo.copy(
+    fase = fase,
+    inicioFase = hoje,
+    inicioFase3 = inicioDaFase3(antigo.fase, antigo.inicioFase3, fase, hoje),
+    balancaVista = if (fase != antigo.fase) hoje else antigo.balancaVista,
+)
+
+/** O dia em que a Fase 3 começou: o mesmo enquanto a pessoa fica nela. */
+fun inicioDaFase3(antiga: Fase, inicioAntigo: String?, nova: Fase, hoje: String): String? = when {
+    nova != Fase.DRASTICA -> null
+    antiga == Fase.DRASTICA -> inicioAntigo ?: hoje
+    else -> hoje
+}
+
+/** Há quantos dias a pessoa está na Fase 3, passadas as 2 semanas; null fora disso. */
+fun diasDemaisNaFase3(p: Perfil, hoje: LocalDate): Long? {
+    if (p.objetivo == Objetivo.MANTER || p.metaManualKcal != null || p.fase != Fase.DRASTICA) return null
+    return diasDesde(p.inicioFase3, hoje)?.takeIf { it >= DIAS_MAXIMOS_NA_FASE_3 }
+}
+
+/** O mesmo, para o aviso do Diário: quieto por uns dias depois de "Continuar por enquanto". */
+fun fase3Demais(p: Perfil, hoje: LocalDate): Long? {
+    val adiado = diasDesde(p.fase3Adiada, hoje)
+    if (adiado != null && adiado < DIAS_SEM_AVISO_DA_FASE_3) return null
+    return diasDemaisNaFase3(p, hoje)
+}
+
+/** O aviso do Diário sobre o peso: um por vez, o mais importante primeiro. */
+sealed class AvisoDoPeso {
+    data class ChegouNaMeta(val media: Double) : AvisoDoPeso()
+    data class MuitoTempoNaFase3(val dias: Long) : AvisoDoPeso()
+    data class SubiuEmManter(val kg: Double) : AvisoDoPeso()
+    data class DaBalanca(val aviso: AvisoDaBalanca) : AvisoDoPeso()
+}
+
+fun avisoDoPeso(
+    p: Perfil,
+    pesos: List<Pair<String, Double>>,
+    registros: List<Registro>,
+    metas: Map<String, Int>,
+    hoje: LocalDate,
+): AvisoDoPeso? {
+    val adiada = diasDesde(p.metaAdiada, hoje)
+    if (adiada == null || adiada >= DIAS_SEM_AVISO_DA_META) {
+        Balanca.chegouNaMeta(p.objetivo, p.pesoMetaKg, pesos, hoje)?.let { return AvisoDoPeso.ChegouNaMeta(it) }
+        Balanca.subiuEmManter(p.objetivo, p.pesoMetaKg, pesos, hoje)?.let { return AvisoDoPeso.SubiuEmManter(it) }
+    }
+    // Com o check-in semanal na tela, é ele que manda voltar da Fase 3 (um aviso só).
+    if (!CheckIn.pendente(p, hoje)) fase3Demais(p, hoje)?.let { return AvisoDoPeso.MuitoTempoNaFase3(it) }
+    return conferirNaBalanca(p, pesos, registros, metas, hoje)?.let { AvisoDoPeso.DaBalanca(it) }
+}
+
+// --- Exercícios da semana ---
+
+/**
+ * A meta da OMS (2020) por semana: 150 minutos de aeróbico (o vigoroso conta em dobro) e
+ * 2 dias de força. A descrição do treino é a que a IA devolveu.
+ */
+object Treino {
+    const val META_DIAS_DE_FORCA = 2
+    const val META_MINUTOS_AEROBICOS = 150
+
+    private val FORCA = listOf(
+        "muscula", "forca", "crossfit", "funcional", "pilates", "agachament", "flexao", "flexoes",
+        "abdomin", "supino", "halter", "calistenia", "levantament", "kettlebell", "elastico",
+        "rosca", "remada", "puxada", "stiff", "prancha", "panturrilha", "crucifixo", "pump",
+    )
+
+    /** Só são força sem um aeróbico junto: "natação de costas" é natação. */
+    private val FORCA_SE_SOZINHO = listOf(
+        "academia", "peso", "pesos", "perna", "pernas", "peito", "costas", "ombro", "ombros",
+        "braco", "bracos", "biceps", "triceps", "gluteo", "gluteos",
+    )
+    // "corre" sozinho pegaria "correção postural": só as formas de correr.
+    private val AEROBICO = listOf(
+        "caminh", "andar", "andei", "andando", "corri", "correr", "corrend", "correu", "trote", "cooper",
+        "bicicleta", "bike", "pedal", "ciclis", "spinning", "natac", "nadar", "nadei", "nadando", "nado",
+        "danc", "zumba", "jump", "step", "eliptico", "transport", "esteira", "futebol", "futsal", "futevolei",
+        "volei", "basquete", "handebol", "tenis", "tennis", "padel", "squash", "remo", "hiit", "escada",
+        "trilha", "hidro", "patins", "skate", "boxe", "muay", "jiu", "judo", "capoeira", "surf", "aerobic",
+    )
+    private val VIGOROSO = listOf(
+        "corri", "correr", "corrend", "correu", "futebol", "futsal", "futevolei", "basquete", "handebol",
+        "squash", "natac", "nadar", "nadei", "nadando", "nado", "hiit", "boxe", "muay", "jiu", "judo",
+        "spinning",
+    )
+
+    /** "Corda" só conta como aeróbico pulando: "tríceps na corda" é musculação. */
+    private val PULAR = setOf("pular", "pulando", "pulei", "pula", "pulou", "pulo")
+
+    /** Se foi de força e quantos minutos de aeróbico valem; num treino misto, metade deles. */
+    fun classificar(descricao: String, minutos: Int): Pair<Boolean, Int> {
+        val palavras = Busca.palavras(descricao)
+        fun tem(lista: List<String>) = palavras.any { p -> lista.any { p.startsWith(it) } }
+        val pulaCorda = "corda" in palavras && palavras.any { it in PULAR }
+        val aerobico = tem(AEROBICO) || pulaCorda
+        val legPress = "leg" in palavras && "press" in palavras
+        val forca = tem(FORCA) || legPress || (!aerobico && palavras.any { it in FORCA_SE_SOZINHO })
+        if (!aerobico) return forca to 0
+        val base = if (forca) minutos / 2 else minutos
+        return forca to if (tem(VIGOROSO) || pulaCorda) base * 2 else base
+    }
+}
+
+data class Movimento(val diasDeForca: Int, val minutosAerobicos: Int) {
+    val cumprido
+        get() = diasDeForca >= Treino.META_DIAS_DE_FORCA && minutosAerobicos >= Treino.META_MINUTOS_AEROBICOS
+}
+
+/** Os exercícios dos 7 dias até hoje. */
+fun movimentoDaSemana(exercicios: List<Exercicio>, hoje: LocalDate): Movimento {
+    val periodo = hoje.minusDays(6).toString()..hoje.toString()
+    val daSemana = exercicios.filter { it.dia in periodo }.map { it.dia to Treino.classificar(it.descricao, it.minutos) }
+    return Movimento(
+        daSemana.filter { it.second.first }.map { it.first }.distinct().size,
+        daSemana.sumOf { it.second.second },
+    )
 }
 
 /** Quanto a próxima refeição deve ter, para a IA sugerir pratos que cabem no dia. */

@@ -11,8 +11,8 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 
 | Arquivo | O que tem |
 |---|---|
-| `Nutricao.kt` | Regras sem Android: `Alimento` e `Micros` (valores de 100 g), `Registro`, `Perfil`, `Fase`, `Calculos` (metas e faixas), `MetasNutrientes`, `Acucar` (o açúcar do dia, que a TACO não traz), `CheckIn`, `Sugestao`, `Lembretes` (quando avisar e o texto), `Bebidas`, `Busca` e `Preparo` (peso cru ou em pó), `LeitorIa` (respostas do Gemini), `Taco` e `Jornada` (a jornada de hábitos: hábitos, escolhas, semanas da etapa e a bebida com açúcar achada no diário) |
-| `Banco.kt` | SQLite do celular: diário, meus alimentos, água, jejum, exercícios e peso. `versao` muda a cada gravação e as telas releem; `registrosEntre` lê um período |
+| `Nutricao.kt` | Regras sem Android: `Alimento` e `Micros` (valores de 100 g), `Registro`, `Perfil`, `Fase`, `Calculos` (metas e faixas), `MetasNutrientes`, `Acucar` (o açúcar do dia, que a TACO não traz), `CheckIn`, a balança (`Balanca`, `semana`, `avisoDoPeso` e o que o perfil guarda ao salvar, `aoSalvarPerfil`), `Treino` (força e caminhada da semana), `Sugestao`, `Lembretes` (quando avisar e o texto), `Bebidas`, `Busca` e `Preparo` (peso cru ou em pó), `LeitorIa` (respostas do Gemini), `Taco` e `Jornada` (a jornada de hábitos: hábitos, escolhas, semanas da etapa e a bebida com açúcar achada no diário) |
+| `Banco.kt` | SQLite do celular: diário, meus alimentos, água, jejum, exercícios, peso e a meta de cada dia. `versao` muda a cada gravação e as telas releem; `registrosEntre` lê um período |
 | `Ajustes.kt` | Perfil (com fase e início dela) e chave do Gemini nas preferências do celular; a jornada de hábitos (`JornadaAjustes`) no arquivo de preferências à parte `jornada` |
 | `Internet.kt` | `Gemini` (foto, descrição, correção, sugestão, rótulo, relatório e exercício, com cascata de modelos) e `OpenFoodFacts` (código de barras) |
 | `Lembrete.kt` | Os lembretes: WorkManager a cada 30 min e as notificações |
