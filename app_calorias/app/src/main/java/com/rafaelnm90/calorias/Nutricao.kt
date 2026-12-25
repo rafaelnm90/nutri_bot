@@ -84,6 +84,10 @@ const val ORIGEM_MEU = "meu"
 const val ORIGEM_OFF = "off"
 const val ORIGEM_IA = "ia"
 
+/** Receita montada no app; "incompleta" quando não se sabe o açúcar de algum ingrediente. */
+const val ORIGEM_RECEITA = "receita"
+const val ORIGEM_RECEITA_INCOMPLETA = "receita_incompleta"
+
 enum class Refeicao(val titulo: String, val emoji: String, private val plural: Boolean = false) {
     CAFE("Café da manhã", "☕"),
     ALMOCO("Almoço", "🍛"),
@@ -96,6 +100,16 @@ enum class Refeicao(val titulo: String, val emoji: String, private val plural: B
 
     /** "O que você comeu no jantar?", "O que você comeu nos lanches?" */
     val oQueComeu get() = "O que você comeu ${if (plural) "nos" else "no"} ${titulo.lowercase()}?"
+
+    companion object {
+        /** A refeição do botão "+ Comida", pela hora do dia: fora do café, do almoço e do jantar, lanche. */
+        fun daHora(hora: Int): Refeicao = when (hora) {
+            in 5..10 -> CAFE
+            in 11..14 -> ALMOCO
+            in 18..22 -> JANTAR
+            else -> LANCHES
+        }
+    }
 }
 
 /** O que foi comido: o alimento (por 100 g) e quantos gramas (ou ml, nas bebidas). */
@@ -115,6 +129,42 @@ data class Registro(
     /** Água a mais que o dia pede por causa desta bebida (1 ml para cada ml bebido). */
     val aguaExtraMl get() = if (alimento.pedeAgua) gramas else 0.0
 }
+
+/** Um alimento de "Meus alimentos", com o número dele no banco (para corrigir ou apagar). */
+data class MeuAlimento(val id: Long, val alimento: Alimento)
+
+/**
+ * Os recentes vêm dos lançamentos antigos, com os valores daquele dia: o da TACO passa a usar
+ * a tabela de agora e o que foi corrigido em "Meus alimentos" (mesmo nome), os valores novos,
+ * sempre na quantidade que a pessoa usou da última vez.
+ */
+fun comCorrecoes(recentes: List<Alimento>, salvos: List<MeuAlimento>, taco: List<Alimento> = emptyList()): List<Alimento> {
+    val porNome = salvos.sortedBy { it.id }.associate { it.alimento.nome to it.alimento }
+    val daTabela = taco.associateBy { it.nome }
+    return recentes.map { r ->
+        val atual = when (r.origem) {
+            ORIGEM_TACO -> daTabela[r.nome]
+            ORIGEM_IA -> null
+            else -> porNome[r.nome]
+        }
+        atual?.copy(porcaoG = r.porcaoG, porcaoNome = r.porcaoNome) ?: r
+    }
+}
+
+/**
+ * "0 g" de açúcar digitado não é o mesmo que campo vazio (desconhecido): fica guardado como
+ * um valor que arredonda para zero, para as contas saberem que a pessoa informou.
+ */
+const val ACUCAR_ZERO_INFORMADO = 0.001
+
+/** Uma refeição guardada com um nome, para lançar de novo com um toque. */
+data class RefeicaoSalva(val nome: String, val itens: List<Pair<Alimento, Double>>) {
+    val kcal get() = itens.sumOf { (a, g) -> a.kcal(g) }
+}
+
+/** "3 itens · 420 kcal", para o botão de repetir e a lista das refeições salvas. */
+fun resumoDosItens(itens: Int, kcal: Double): String =
+    "$itens ${if (itens == 1) "item" else "itens"} · ${kcal.roundToInt()} kcal"
 
 data class Exercicio(val id: Long, val dia: String, val descricao: String, val minutos: Int, val kcal: Int)
 
@@ -1231,12 +1281,14 @@ object Acucar {
 
     /** Gramas de açúcar em 100 g, ou null quando tem açúcar mas não se sabe quanto. */
     fun por100(a: Alimento): Double? {
+        // Na receita incompleta, o que se sabe é só uma parte (somada à parte em doDia).
+        if (a.origem == ORIGEM_RECEITA_INCOMPLETA) return null
         if (a.micros100.acucar > 0) return a.micros100.acucar
         val palavras = Busca.palavras(a.nome)
         return when (a.origem) {
             ORIGEM_TACO -> tacoPor100(a, Busca.normalizar(a.nome.substringBefore(",").trim()), palavras)
-            // A IA já estimou o açúcar: zero é zero.
-            ORIGEM_IA -> 0.0
+            // A IA já estimou o açúcar, e a receita somou o dos ingredientes: zero é zero.
+            ORIGEM_IA, ORIGEM_RECEITA -> 0.0
             else -> if (podeTerAcucar(a, palavras)) null else 0.0
         }
     }
@@ -1271,7 +1323,12 @@ object Acucar {
         val semDado = mutableListOf<String>()
         for (r in registros) {
             val por100 = por100(r.alimento)
-            if (por100 == null) semDado += r.alimento.nome else gramas += por100 * r.gramas / 100
+            if (por100 == null) {
+                semDado += r.alimento.nome
+                if (r.alimento.origem == ORIGEM_RECEITA_INCOMPLETA) gramas += r.alimento.micros100.acucar * r.gramas / 100
+            } else {
+                gramas += por100 * r.gramas / 100
+            }
         }
         return AcucarDoDia(gramas, semDado.distinct())
     }
@@ -1360,17 +1417,51 @@ fun alimentoFeitoAMao(
     gord100: Double,
     porcaoG: Double?,
     codigoBarras: String?,
+    acucar100: Double? = null,
 ) = Alimento(
     nome = nome.trim(),
     kcal100 = kcal100,
     prot100 = prot100,
     carb100 = carb100,
     gord100 = gord100,
+    micros100 = Micros(acucar = acucarDigitado(acucar100) ?: 0.0),
     pedeAgua = Bebidas.pedeAgua(nome),
     porcaoG = porcaoG,
     origem = ORIGEM_MEU,
     codigoBarras = codigoBarras,
 )
+
+private fun acucarDigitado(g: Double?): Double? = g?.let { if (it <= 0) ACUCAR_ZERO_INFORMADO else it }
+
+/**
+ * Um alimento salvo com os valores corrigidos: fibra, sódio e o resto ficam como estavam;
+ * o açúcar só muda se foi preenchido; o código de barras e a origem continuam.
+ */
+fun corrigirAlimento(
+    antes: Alimento,
+    nome: String,
+    kcal100: Double,
+    prot100: Double,
+    carb100: Double,
+    gord100: Double,
+    porcaoG: Double?,
+    acucar100: Double?,
+): Alimento {
+    val acucar = acucarDigitado(acucar100)
+    return antes.copy(
+        nome = nome.trim(),
+        kcal100 = kcal100,
+        prot100 = prot100,
+        carb100 = carb100,
+        gord100 = gord100,
+        micros100 = if (acucar == null) antes.micros100 else antes.micros100.copy(acucar = acucar),
+        pedeAgua = if (nome.trim() == antes.nome) antes.pedeAgua else Bebidas.pedeAgua(nome),
+        porcaoG = porcaoG,
+        porcaoNome = if (porcaoG == antes.porcaoG) antes.porcaoNome else null,
+        // A receita incompleta com o açúcar preenchido passa a ter o açúcar sabido.
+        origem = if (acucar != null && antes.origem == ORIGEM_RECEITA_INCOMPLETA) ORIGEM_RECEITA else antes.origem,
+    )
+}
 
 /**
  * O dia que o Diário mostra quando o app volta para a frente. Quem estava vendo
@@ -2546,4 +2637,46 @@ object Jornada {
         val a = try { JSONArray(texto) } catch (e: Exception) { return emptyList() }
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
     }
+}
+
+// --- Receitas e valores digitados ---
+
+object Receita {
+    /**
+     * A receita como um alimento: os valores de 100 g da panela pronta e a porção de 1/[porcoes]
+     * dela. Sem o peso pronto, vale a soma dos ingredientes (o cozimento muda a água, não as
+     * calorias).
+     */
+    fun montar(nome: String, ingredientes: List<Pair<Alimento, Double>>, pesoProntoG: Double?, porcoes: Int): Alimento {
+        require(ingredientes.isNotEmpty() && porcoes >= 1)
+        val peso = pesoProntoG?.takeIf { it > 0 } ?: ingredientes.sumOf { it.second }
+        val f = 100 / peso
+        val acucares = ingredientes.map { (a, g) -> Acucar.por100(a)?.let { it * g / 100 } }
+        val micros = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
+        return Alimento(
+            nome = nome.trim(),
+            kcal100 = ingredientes.sumOf { (a, g) -> a.kcal(g) } * f,
+            prot100 = ingredientes.sumOf { (a, g) -> a.prot(g) } * f,
+            carb100 = ingredientes.sumOf { (a, g) -> a.carb(g) } * f,
+            gord100 = ingredientes.sumOf { (a, g) -> a.gord(g) } * f,
+            micros100 = micros.copy(acucar = acucares.sumOf { it ?: 0.0 }).vezes(f),
+            pedeAgua = Bebidas.pedeAgua(nome),
+            porcaoG = peso / porcoes,
+            porcaoNome = if (porcoes == 1) "a receita toda" else "1 porção de $porcoes",
+            origem = if (acucares.any { it == null }) ORIGEM_RECEITA_INCOMPLETA else ORIGEM_RECEITA,
+        )
+    }
+}
+
+/**
+ * Calorias que não batem com os carboidratos, as proteínas e as gorduras (4, 4 e 9 por grama)
+ * quase sempre são erro de digitação ou do rótulo do código de barras. O álcool tem calorias
+ * próprias: bebida fica de fora.
+ */
+fun avisoDasCalorias(a: Alimento): String? {
+    if (a.pedeAgua || a.prot100 + a.carb100 + a.gord100 <= 0) return null
+    val pelosMacros = 4 * a.prot100 + 4 * a.carb100 + 9 * a.gord100
+    if (abs(a.kcal100 - pelosMacros) <= max(40.0, 0.25 * a.kcal100)) return null
+    return "⚠️ Pelos carboidratos, proteínas e gorduras seriam umas ${pelosMacros.roundToInt()} kcal em 100 g: " +
+        "confira os valores."
 }

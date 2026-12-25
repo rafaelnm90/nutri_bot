@@ -31,6 +31,7 @@ public class JSONObject {
     public JSONObject put(String k, boolean v) { mapa.put(k, v); return this; }
 
     public Object opt(String k) { return mapa.get(k); }
+    public java.util.Iterator<String> keys() { return mapa.keySet().iterator(); }
     public boolean has(String k) { return mapa.containsKey(k); }
     public int length() { return mapa.size(); }
 

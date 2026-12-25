@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
@@ -84,6 +85,16 @@ class Ajustes private constructor(contexto: Context) {
         _perfil.value = p
     }
 
+    /** As preferências para a cópia de segurança (a chave fica de fora na [Copia]). */
+    fun exportar(): Map<String, Any> = prefs.tudo()
+
+    /** Troca as preferências pelas da cópia, mantendo a chave que já está neste celular. */
+    fun restaurar(valores: Map<String, Any>) {
+        val chave = prefs.getString("chave_gemini", null)
+        prefs.trocarPor(if (chave == null) valores else valores + ("chave_gemini" to chave))
+        _perfil.value = ler()
+    }
+
     private inline fun <reified T : Enum<T>> enumOu(nome: String?, padrao: T): T =
         enumValues<T>().firstOrNull { it.name == nome } ?: padrao
 
@@ -138,6 +149,13 @@ class JornadaAjustes private constructor(contexto: Context) {
         toques = Jornada.toquesDeTexto(prefs.getString("toques", null)),
     )
 
+    fun exportar(): Map<String, Any> = prefs.tudo()
+
+    fun restaurar(valores: Map<String, Any>) {
+        prefs.trocarPor(valores)
+        _salva.value = ler()
+    }
+
     // Grava tudo de uma vez: o estado é pequeno, e assim nenhuma chave fica para trás.
     private fun gravar(nova: JornadaSalva) {
         prefs.edit()
@@ -164,4 +182,22 @@ class JornadaAjustes private constructor(contexto: Context) {
                 unico ?: JornadaAjustes(contexto.applicationContext).also { unico = it }
             }
     }
+}
+
+private fun SharedPreferences.tudo(): Map<String, Any> =
+    buildMap { for ((chave, valor) in this@tudo.all) if (valor != null) put(chave, valor) }
+
+/** Apaga o que havia e grava os valores, cada um com o seu tipo. */
+private fun SharedPreferences.trocarPor(valores: Map<String, Any>) {
+    val editor = edit().clear()
+    for ((chave, valor) in valores) {
+        when (valor) {
+            is String -> editor.putString(chave, valor)
+            is Int -> editor.putInt(chave, valor)
+            is Long -> editor.putLong(chave, valor)
+            is Float -> editor.putFloat(chave, valor)
+            is Boolean -> editor.putBoolean(chave, valor)
+        }
+    }
+    editor.commit()
 }
