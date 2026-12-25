@@ -229,7 +229,9 @@ fun DiarioTela(
                     aoLerRotulo = { escolhendoFotoRotulo = true },
                     aoRelatorio = {
                         pedirTexto("📈 Relatório do dia", "Revendo as anotações do seu dia…") {
-                            Gemini.relatorioDoDia(perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas)
+                            Gemini.relatorioDoDia(
+                                perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas, proteinaComTeto,
+                            )
                         }
                     },
                 )

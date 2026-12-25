@@ -540,6 +540,13 @@ class NutricaoTeste {
     }
 
     @Test
+    fun relatorioDoDiaDaAMetaDeProteinaENaoDescontaExercicio() {
+        val pedido = Gemini.textoRelatorio(Objetivo.PERDER, 2000, Macros(1800.0, 90.0, 200.0, 60.0), 1500, 2800, 300)
+        assertTrue(pedido, pedido.contains("meta: pelo menos 135 g"))
+        assertTrue(pedido, pedido.contains("não desconte o exercício"))
+    }
+
+    @Test
     fun pedidoDosItensPedeOOleoAParte() {
         var corpo = ""
         val original = Gemini.enviar
