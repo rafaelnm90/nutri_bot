@@ -326,6 +326,17 @@ class UsoTeste {
     }
 
     @Test
+    fun oAvisoDeJejumCumpridoSaiUmaVezSo() {
+        val hora = 3_600_000L
+        val inicio = 1_700_000_000_000L
+        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 16 * hora - 1, 0L))
+        assertTrue(avisarJejumCumprido(inicio, 16, inicio + 16 * hora, 0L))
+        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 17 * hora, inicio))
+        // Bem depois da meta é jejum esquecido: o cartão pergunta quando voltou a comer.
+        assertFalse(avisarJejumCumprido(inicio, 16, inicio + 21 * hora, 0L))
+    }
+
+    @Test
     fun alimentoAMaoGuardaFibraESodio() {
         val pao = alimentoFeitoAMao("Pão caseiro", 250.0, 8.0, 50.0, 2.0, null, null, fibra100 = 3.0, sodio100 = 400.0)
         assertEquals(400.0, pao.micros100.sodio, 0.0)

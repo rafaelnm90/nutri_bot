@@ -24,8 +24,8 @@ import java.util.concurrent.TimeUnit
 
 /*
  * Os lembretes no celular, como os do nutri_bot: água e comida atrasadas para a
- * hora (das 8h às 22h, regras em Nutricao.kt, objeto Lembretes), o check-in
- * semanal das fases e o relatório do dia. O Android roda a conferência a cada
+ * hora (das 8h às 22h, regras em Nutricao.kt, objeto Lembretes), o jejum cumprido,
+ * o check-in semanal das fases e o relatório do dia. O Android roda a conferência a cada
  * 30 minutos, mesmo com o app fechado.
  */
 object Lembrete {
@@ -135,6 +135,16 @@ class LembreteWorker(contexto: Context, parametros: WorkerParameters) : Coroutin
                 Lembretes.textoComida(perfil.objetivo, registros.isNotEmpty(), inteiro(metaKcal - consumidas)),
             )
             marcar("comida")
+        }
+
+        if (jejum != null &&
+            avisarJejumCumprido(jejum.inicio, perfil.metaJejumHoras, System.currentTimeMillis(), marcas.getLong("jejum_avisado", 0L))
+        ) {
+            Lembrete.notificar(
+                ctx, 5, "⏳ Jejum cumprido",
+                "Você completou as ${perfil.metaJejumHoras} h de jejum. Quando comer, encerre o jejum no Diário.",
+            )
+            marcas.edit().putLong("jejum_avisado", jejum.inicio).apply()
         }
 
         if (CheckIn.pendente(perfil, LocalDate.now()) && !avisouHoje("checkin")) {
