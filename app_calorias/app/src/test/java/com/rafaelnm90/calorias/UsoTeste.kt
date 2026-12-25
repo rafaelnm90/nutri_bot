@@ -337,6 +337,22 @@ class UsoTeste {
     }
 
     @Test
+    fun marcaNaFrenteNaoEscondeOLeite() {
+        fun produto(nome: String, marca: String, acucar: Double) = OpenFoodFacts.lerProduto(
+            "789",
+            """{"status":1,"product":{"product_name":"$nome","brands":"$marca",
+               "nutriments":{"energy-kcal_100g":61,"sugars_100g":$acucar}}}""",
+        )!!
+        val leite = produto("Italac Leite Integral", "Italac", 4.8)
+        assertEquals("Leite Integral (Italac)", leite.nome)
+        assertEquals(0.0, Acucar.por100(leite)!!, 0.001)
+        // Na frente de outra coisa, o nome fica como veio.
+        assertEquals("Coca-Cola Original", produto("Coca-Cola Original", "Coca-Cola", 10.6).nome)
+        // Marca que só começa parecida não é cortada no meio da palavra.
+        assertEquals("Italactose Leite", produto("Italactose Leite", "Italac", 4.8).nome)
+    }
+
+    @Test
     fun alimentoAMaoGuardaFibraESodio() {
         val pao = alimentoFeitoAMao("Pão caseiro", 250.0, 8.0, 50.0, 2.0, null, null, fibra100 = 3.0, sodio100 = 400.0)
         assertEquals(400.0, pao.micros100.sodio, 0.0)

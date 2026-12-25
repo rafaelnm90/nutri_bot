@@ -451,9 +451,26 @@ object OpenFoodFacts {
         return nomeComMarca(nome, produto.optString("brands"))
     }
 
+    /**
+     * O nome com a marca. A marca escrita na frente ("Italac Leite Integral") escondia o leite da
+     * conta do açúcar: quando o que sobra começa por leite, iogurte, queijo ou fruta, ela vai para o fim.
+     */
     private fun nomeComMarca(nome: String, marcas: String): String {
-        val marca = marcas.substringBefore(",").trim()
-        return if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome
+        val lista = marcas.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val marca = lista.firstOrNull() ?: return nome
+        var resto = nome.trim()
+        val naFrente = mutableListOf<String>()
+        while (true) {
+            val achada = lista.firstNotNullOfOrNull { m ->
+                Regex("^" + Regex.escape(m) + """(?=[\s,:\-–—])""", RegexOption.IGNORE_CASE).find(resto)
+            } ?: break
+            naFrente += achada.value
+            resto = resto.substring(achada.value.length).trimStart(' ', ',', ':', '-', '–', '—')
+        }
+        if (naFrente.isNotEmpty() && Acucar.comecaNatural(resto)) {
+            return "${resto.replaceFirstChar { it.uppercase() }} (${naFrente.joinToString(" ")})"
+        }
+        return if (nome.contains(marca, ignoreCase = true)) nome else "$nome ($marca)"
     }
 
     fun lerProduto(codigo: String, json: String): Alimento? {

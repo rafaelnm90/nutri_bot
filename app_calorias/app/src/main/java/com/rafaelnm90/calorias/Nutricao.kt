@@ -1463,6 +1463,14 @@ object Acucar {
 
     private val LATICINIOS = setOf("leite", "queijo", "requeijao")
 
+    /** O nome começa por um alimento cujo açúcar pode ser o natural dele (leite, iogurte, queijo ou fruta). */
+    internal fun comecaNatural(nome: String): Boolean {
+        val palavras = Busca.palavras(nome)
+        val primeira = noSingular(palavras.firstOrNull() ?: return false)
+        return primeira in LATICINIOS || primeira in FRUTAS || primeira == "iogurte" ||
+            (primeira == "creme" && palavras.getOrNull(1) == "de" && palavras.getOrNull(2) == "leite")
+    }
+
     /** Sozinha, o açúcar dela é o da própria fruta, que não conta. */
     internal val FRUTAS = setOf(
         "banana", "maca", "pera", "mamao", "melancia", "melao", "manga", "uva", "laranja", "tangerina",
