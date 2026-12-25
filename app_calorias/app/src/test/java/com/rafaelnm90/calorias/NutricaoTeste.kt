@@ -886,6 +886,44 @@ class NutricaoTeste {
     }
 
     @Test
+    fun receitaAdocadaContaMesmoSendoSucoVitaminaOuLeite() {
+        val acucar = Alimento("Açúcar, refinado", 387.0, 0.3, 99.5, 0.0)
+        val maracuja = Alimento("Maracujá, cru", 68.0, 2.0, 12.3, 2.1)
+        val banana = Alimento("Banana, nanica, crua", 92.0, 1.4, 23.8, 0.1)
+        val leite = Alimento("Leite, de vaca, integral", 61.0, 3.0, 4.5, 3.2)
+        val suco = Receita.montar("Suco de maracujá", listOf(maracuja to 100.0, acucar to 20.0), 300.0, 1)
+        val vitamina = Receita.montar("Vitamina de banana", listOf(banana to 100.0, leite to 200.0, acucar to 20.0), 320.0, 1)
+        val batido = Receita.montar("Leite batido com banana", listOf(leite to 200.0, banana to 100.0, acucar to 20.0), 320.0, 1)
+        listOf(suco, vitamina, batido).forEach {
+            assertTrue(it.nome, it.adocado)
+            assertTrue(it.nome, Jornada.bebidaComAcucar(it))
+        }
+        // Sem açúcar entre os ingredientes, continua sendo suco e vitamina.
+        val semAcucar = Receita.montar("Vitamina de banana", listOf(banana to 100.0, leite to 200.0), 300.0, 1)
+        assertFalse(semAcucar.adocado)
+        assertFalse(Jornada.bebidaComAcucar(semAcucar))
+    }
+
+    @Test
+    fun oAcucarParcialDaReceitaNaoEscondeOCarboidrato() {
+        val acucar = Alimento("Açúcar, refinado", 387.0, 0.3, 99.5, 0.0)
+        val leite = alimentoFeitoAMao("Leite integral", 60.0, 3.0, 4.7, 3.3, null, null)
+        val achocolatado = Alimento("Achocolatado, pó", 401.0, 4.2, 91.2, 2.2)
+        val r = Receita.montar("Leite com achocolatado", listOf(leite to 200.0, achocolatado to 20.0, acucar to 5.0), null, 1)
+        assertEquals(ORIGEM_RECEITA_INCOMPLETA, r.origem)
+        assertTrue(Jornada.bebidaComAcucar(r))
+    }
+
+    @Test
+    fun ingredientesQueAdocam() {
+        fun alimento(nome: String) = Alimento(nome, 300.0, 1.0, 70.0, 1.0)
+        listOf("Açúcar, refinado", "Mel, de abelha", "Leite, condensado", "Achocolatado, pó", "Rapadura", "Melado")
+            .forEach { assertTrue(it, Jornada.adoca(alimento(it))) }
+        listOf("Banana, nanica, crua", "Melão, cru", "Leite, de vaca, integral", "Achocolatado zero açúcar", "Adoçante")
+            .forEach { assertFalse(it, Jornada.adoca(alimento(it))) }
+    }
+
+    @Test
     fun alcoolSeparadoDoRefriSemMudarAAgua() {
         assertTrue(Bebidas.temAlcool("Cerveja sem álcool"))
         assertTrue(Bebidas.temAlcool("Vinho tinto"))

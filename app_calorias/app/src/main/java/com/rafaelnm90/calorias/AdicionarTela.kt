@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +70,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /*
  * Tela de adicionar alimento a uma refeição (a do título, que dá para trocar). Os caminhos:
@@ -106,8 +108,12 @@ fun AdicionarTela(
 
     var termo by rememberSaveable { mutableStateOf("") }
     val meus = remember(versao) { banco.meusAlimentos() }
-    val recentes = remember(versao) { comCorrecoes(banco.recentes(), meus, taco) }
-    val salvas = remember(versao) { banco.refeicoesSalvas() }
+    // Um alimento que mudou de nome não aparece duas vezes, com o nome antigo e o novo.
+    val recentes = remember(versao) { comCorrecoes(banco.recentes(), meus, taco).distinctBy { it.nome } }
+    // Refeição salva também leva o que foi corrigido depois de guardada.
+    val salvas = remember(versao) {
+        banco.refeicoesSalvas().map { it.copy(itens = comValoresDeAgora(it.itens, meus, taco)) }
+    }
     val resultados = remember(termo, versao) {
         val salvos = meus.map { it.alimento }
         if (termo.isBlank()) emptyList() else Busca.buscar(recentes + salvos + taco, termo, usados = recentes + salvos)
@@ -131,7 +137,7 @@ fun AdicionarTela(
     var escolhendoGordura by remember { mutableStateOf(false) }
     var adicionados by remember { mutableIntStateOf(0) }
     var escolhendoRefeicao by remember { mutableStateOf(false) }
-    var montandoReceita by remember { mutableStateOf(false) }
+    var montandoReceita by rememberSaveable { mutableStateOf(false) }
     // O alimento salvo sendo corrigido; sem o número dele, o do mesmo código de barras.
     var editando by remember { mutableStateOf<Pair<Long?, Alimento>?>(null) }
     var apagandoSalva by remember { mutableStateOf<RefeicaoSalva?>(null) }
@@ -364,7 +370,7 @@ fun AdicionarTela(
                     }
                     if (salvas.isNotEmpty()) {
                         item { Secao("Refeições salvas") }
-                        items(salvas) { s ->
+                        items(salvas, key = { "salva-" + it.nome }) { s ->
                             LinhaSalva(
                                 s,
                                 aoUsar = { lancou(banco.adicionarVarios(dia, refeicao, s.itens), s.nome) },
@@ -471,10 +477,12 @@ fun AdicionarTela(
             aoAdicionar = { gramas -> adicionar(a, gramas) },
             aoFechar = { escolhido = null },
             // Produto do código de barras com valor errado: corrige antes de lançar.
-            aoCorrigir = if (a.codigoBarras == null) null else ({
-                escolhido = null
-                editando = null to a
-            }),
+            aoCorrigir = a.codigoBarras?.let { codigo ->
+                {
+                    escolhido = null
+                    editando = null to (banco.porCodigo(codigo) ?: a)
+                }
+            },
         )
     }
     editando?.let { (id, antes) ->
@@ -679,11 +687,19 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
 
 @Composable
 private fun LinhaSalva(s: RefeicaoSalva, aoUsar: () -> Unit, aoApagar: () -> Unit) {
+    var ultimoToque by remember { mutableLongStateOf(0L) }
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = aoUsar)
+                .clickable {
+                    // A linha lança direto: um toque duplo não pode gravar a refeição duas vezes.
+                    val agora = SystemClock.elapsedRealtime()
+                    if (agora - ultimoToque > 1000) {
+                        ultimoToque = agora
+                        aoUsar()
+                    }
+                }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -727,6 +743,7 @@ internal fun Quantidade(
     val valido = gramas != null && gramas > 0
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(alimento.nome) },
         text = {
             // Com o teclado aberto e letra grande, o nome e os avisos podem passar da tela.
@@ -735,7 +752,9 @@ internal fun Quantidade(
                     texto,
                     { texto = it },
                     sufixo = unidade(alimento),
-                    ajuda = alimento.porcaoNome?.let { "Porção do rótulo: $it" },
+                    ajuda = alimento.porcaoNome?.let {
+                        if (alimento.origem == ORIGEM_OFF) "Porção do rótulo: $it" else "Porção: $it"
+                    },
                 )
                 if (gramas != null && valido) LinhaValores(alimento, gramas)
                 if (aviso != null) Text(aviso, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
@@ -892,15 +911,28 @@ private fun NovoAlimento(
     var prot by remember { mutableStateOf(inicial?.let { paraCampo(it.prot100) }.orEmpty()) }
     var carb by remember { mutableStateOf(inicial?.let { paraCampo(it.carb100) }.orEmpty()) }
     var gord by remember { mutableStateOf(inicial?.let { paraCampo(it.gord100) }.orEmpty()) }
-    var acucar by remember {
-        mutableStateOf(inicial?.micros100?.acucar?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
-    }
+    var acucar by remember { mutableStateOf(acucarNoCampo(inicial)?.let { paraCampo(it) }.orEmpty()) }
     var porcao by remember { mutableStateOf(inicial?.porcaoG?.let { paraCampo(it) }.orEmpty()) }
     var fibra by remember {
         mutableStateOf(inicial?.micros100?.fibra?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
     }
     var sodio by remember {
         mutableStateOf(inicial?.micros100?.sodio?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
+    }
+    var apagando by remember { mutableStateOf(false) }
+    if (apagando && aoApagar != null) {
+        AlertDialog(
+            onDismissRequest = { apagando = false },
+            title = { Text("Apagar \"${inicial?.nome}\"?") },
+            text = { Text("O que já está no diário continua lá.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    aoApagar()
+                    aoFechar()
+                }) { Text("Apagar") }
+            },
+            dismissButton = { TextButton(onClick = { apagando = false }) { Text("Cancelar") } },
+        )
     }
     val kcalLida = lerNumero(kcal)
     val valido = nome.isNotBlank() && kcalLida != null
@@ -966,10 +998,9 @@ private fun NovoAlimento(
                     avisoDasCalorias(a)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO) }
                 }
                 if (aoApagar != null) {
-                    TextButton(onClick = {
-                        aoApagar()
-                        aoFechar()
-                    }) { Text("Apagar este alimento", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { apagando = true }) {
+                        Text("Apagar este alimento", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         },

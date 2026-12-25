@@ -111,9 +111,18 @@ fun DiarioTela(
     val jornada by jornadaAjustes.salva.collectAsStateWithLifecycle()
 
     val registros = remember(versao, dia) { banco.registrosDoDia(dia) }
-    // Para o "Repetir de ontem": o mesmo que se comeu em cada refeição no dia anterior.
-    val anteriores = remember(versao, dia) { banco.registrosDoDia(LocalDate.parse(dia).minusDays(1).toString()) }
-    var salvandoRefeicao by remember { mutableStateOf<Refeicao?>(null) }
+    // A TACO dá a categoria (os registros não a guardam) e os valores de agora; lida fora da tela.
+    val taco by produceState(emptyList<Alimento>()) {
+        value = withContext(Dispatchers.IO) { TacoNoApp.de(contexto) }
+    }
+    // Para o "Repetir de ontem": o mesmo que se comeu no dia anterior, com o que foi corrigido.
+    val anteriores = remember(versao, dia, taco) {
+        val ontem = banco.registrosDoDia(LocalDate.parse(dia).minusDays(1).toString())
+        val agora = comValoresDeAgora(ontem.map { it.alimento to it.gramas }, banco.meusAlimentos(), taco)
+        ontem.zip(agora) { r, (a, _) -> r.copy(alimento = a) }
+    }
+    // Os itens ficam guardados quando o quadro do nome abre: o dia pode virar antes do Salvar.
+    var salvandoRefeicao by remember { mutableStateOf<List<Pair<Alimento, Double>>?>(null) }
     val exercicios = remember(versao, dia) { banco.exerciciosDoDia(dia) }
     val agua = remember(versao, dia) { banco.aguaMl(dia) }
     val ano = LocalDate.now().year
@@ -126,9 +135,7 @@ fun DiarioTela(
     val micros = registros.somarMicros()
     val acucar = remember(registros) { Acucar.doDia(registros) }
     // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
-    val categorias by produceState(emptyMap<String, String>()) {
-        value = withContext(Dispatchers.IO) { categoriaPorNome(TacoNoApp.de(contexto)) }
-    }
+    val categorias = remember(taco) { categoriaPorNome(taco) }
     // No modo seguro (que inclui doença nos rins), proteína demais continua fora.
     val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
@@ -289,7 +296,9 @@ fun DiarioTela(
                 anterior = anteriores.filter { it.refeicao == r },
                 rotuloDeRepetir = if (ehHoje) "Repetir de ontem" else "Repetir do dia anterior",
                 aoRepetir = { itens -> banco.adicionarVarios(dia, r, itens.map { it.alimento to it.gramas }) },
-                aoSalvar = { salvandoRefeicao = r },
+                aoSalvar = {
+                    salvandoRefeicao = registros.filter { it.refeicao == r }.map { it.alimento to it.gramas }
+                },
             )
         }
         item(key = "exercicios") {
@@ -303,13 +312,13 @@ fun DiarioTela(
         item(key = "agua") { AguaCartao(agua, metaAgua, aguaExtra, perfil.copoMl, aoSomar = { banco.somarAgua(dia, it) }) }
     }
 
-    salvandoRefeicao?.let { r ->
+    salvandoRefeicao?.let { itens ->
         PedirTexto(
             titulo = "Salvar como…",
             exemplo = "Ex.: Meu café de sempre",
             botao = "Salvar",
             aoEnviar = { nome ->
-                banco.salvarRefeicao(nome, registros.filter { it.refeicao == r }.map { it.alimento to it.gramas })
+                banco.salvarRefeicao(nome, itens)
                 Toast.makeText(contexto, "Salva: aparece em Refeições salvas, no +.", Toast.LENGTH_LONG).show()
             },
             aoFechar = { salvandoRefeicao = null },
@@ -934,6 +943,7 @@ private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar:
     val fim = hora?.let { fimDoJejum(inicio, dia, it, System.currentTimeMillis(), zona) }
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("Quando você voltou a comer?") },
         text = {
             Column {
@@ -986,6 +996,7 @@ private fun PedirHora(titulo: String, aoConfirmar: (Long) -> Unit, aoFechar: () 
     var erro by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(titulo) },
         text = {
             OutlinedTextField(
@@ -1181,6 +1192,7 @@ private fun EditarRegistro(
     val valor = lerNumero(gramas)
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(registro.alimento.nome) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

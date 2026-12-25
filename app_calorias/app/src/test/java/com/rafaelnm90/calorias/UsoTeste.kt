@@ -337,4 +337,61 @@ class UsoTeste {
         assertEquals(90 to true, Gemini.orientacaoExif(5))
         assertEquals(0 to false, Gemini.orientacaoExif(0))
     }
+
+    @Test
+    fun aCorrecaoQueTrocaONomeChegaAoQueJaFoiLancado() {
+        val errada = Alimento("Barra de cerial", 40.0, 2.0, 20.0, 3.0, origem = ORIGEM_MEU)
+        val certa = corrigirAlimento(errada, "Barra de cereal", 380.0, 6.0, 70.0, 8.0, null, null)
+        val salvos = listOf(MeuAlimento(9, certa, listOf("Barra de cerial")))
+        val corrigido = comCorrecoes(listOf(errada.copy(porcaoG = 25.0)), salvos).single()
+        assertEquals("Barra de cereal", corrigido.nome)
+        assertEquals(380.0, corrigido.kcal100, 0.001)
+        assertEquals(25.0, corrigido.porcaoG!!, 0.001)
+    }
+
+    @Test
+    fun refeicaoSalvaERepetidaUsamOsValoresCorrigidosNaMesmaQuantidade() {
+        val corrigida = barra.copy(kcal100 = 380.0)
+        val itens = comValoresDeAgora(listOf(barra to 50.0, banana to 80.0), listOf(MeuAlimento(7, corrigida)))
+        assertEquals(380.0, itens[0].first.kcal100, 0.001)
+        assertEquals(50.0, itens[0].second, 0.001)
+        assertEquals(banana to 80.0, itens[1])
+        // Dois alimentos com o mesmo nome: fica o que foi lançado.
+        val doisIogurtes = listOf(
+            MeuAlimento(1, Alimento("Iogurte natural", 50.0, 4.0, 5.0, 2.0, origem = ORIGEM_MEU)),
+            MeuAlimento(2, Alimento("Iogurte natural", 90.0, 5.0, 8.0, 4.0, origem = ORIGEM_MEU)),
+        )
+        val lancado = doisIogurtes[0].alimento to 100.0
+        assertEquals(50.0, comValoresDeAgora(listOf(lancado), doisIogurtes).single().first.kcal100, 0.001)
+    }
+
+    @Test
+    fun aPorcaoQueVoltaPeloCampoContinuaAMesma() {
+        val receita = Alimento(
+            "Sopa", 50.0, 2.0, 8.0, 1.0, porcaoG = 800.0 / 3, porcaoNome = "1 porção de 3", origem = ORIGEM_RECEITA,
+        )
+        val corrigida = corrigirAlimento(receita, "Sopa", 55.0, 2.0, 8.0, 1.0, 266.7, null)
+        assertEquals(800.0 / 3, corrigida.porcaoG!!, 0.000001)
+        assertEquals("1 porção de 3", corrigida.porcaoNome)
+    }
+
+    @Test
+    fun oAcucarParcialDaReceitaNaoVaiParaOCampo() {
+        val incompleta = Alimento("Pavê", 300.0, 4.0, 40.0, 12.0, micros100 = Micros(acucar = 49.8), origem = ORIGEM_RECEITA_INCOMPLETA)
+        assertNull(acucarNoCampo(incompleta))
+        assertEquals(49.8, acucarNoCampo(incompleta.copy(origem = ORIGEM_RECEITA))!!, 0.001)
+        assertNull(acucarNoCampo(null))
+    }
+
+    @Test
+    fun oRascunhoDaReceitaVoltaComoEstava() {
+        val alimento = Alimento(
+            "Iogurte", 60.0, 4.0, 5.0, 2.0,
+            micros100 = Micros(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), pedeAgua = true,
+            porcaoG = 170.0, porcaoNome = "1 pote", origem = ORIGEM_OFF, codigoBarras = "789",
+            categoria = "Leite e derivados", adocado = true,
+        )
+        val itens = listOf(alimento to 170.0, banana to 80.0)
+        assertEquals(itens, Rascunho.itensDeTexto(Rascunho.itensParaTexto(itens)))
+    }
 }

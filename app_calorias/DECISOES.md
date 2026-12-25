@@ -179,3 +179,8 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Gemini: a lista de modelos passou a ser 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3 Flash (prévia) e, de reserva, Helium e Hydrogen (os antigos saíram de linha). Depois de uma demora, o Flash-Lite vem antes. Sem "temperature" no pedido.
 - Chave recusada (401) para na hora e manda conferir em Ajustes. Cota do dia esgotada diz que volta de madrugada, sem prometer segundos.
 - A foto vai para a IA já girada pela orientação que a câmera gravou.
+- Alimento corrigido: as refeições salvas e o "Repetir de ontem" também usam os valores novos, na mesma quantidade (com dois alimentos de mesmo nome, fica o que foi lançado). Uma correção que troca o nome alcança o que já tinha sido lançado, sem aparecer duas vezes nos recentes.
+- "Corrigir os valores" de um produto lido parte do alimento salvo, com a porção do rótulo. O açúcar de uma receita incompleta não vem preenchido (é só uma parte). Apagar um alimento salvo pede confirmação.
+- Jornada: receita que leva açúcar, mel, leite condensado, achocolatado ou outra bebida com açúcar conta como bebida com açúcar, mesmo sendo suco, vitamina ou leite batido; numa receita sem o açúcar completo, o carboidrato ainda diz se conta.
+- Um toque fora não fecha a quantidade, a edição de um item nem a hora do jejum. Toque duplo numa refeição salva lança uma vez só. A receita sendo montada volta se o Android fechar o app.
+- Restaurar uma cópia sem alguma parte (um arquivo editado ou cortado) é recusado, sem mudar nada.

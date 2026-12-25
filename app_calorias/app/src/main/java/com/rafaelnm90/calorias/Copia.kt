@@ -16,6 +16,11 @@ private const val VERSAO_DA_COPIA = 1
 /** Fora da cópia: a chave é senha, e a pessoa digita de novo se precisar. */
 private val FORA_DA_COPIA = setOf("chave_gemini")
 
+/** Todas as tabelas do app: o que a cópia leva. Faltando uma, restaurar apagaria o que havia nela. */
+val TABELAS_DA_COPIA = listOf("registros", "meus_alimentos", "salvas", "agua", "jejum", "exercicios", "peso", "metas")
+
+private val PREFERENCIAS_DA_COPIA = listOf("ajustes", "jornada")
+
 /** As linhas de uma tabela: coluna -> texto, inteiro (Long), real (Double) ou nulo. */
 typealias Linhas = List<Map<String, Any?>>
 
@@ -100,6 +105,9 @@ data class Copia(
                         }
                     }
                 }
+            }
+            if (!tabelas.keys.containsAll(TABELAS_DA_COPIA) || !preferencias.keys.containsAll(PREFERENCIAS_DA_COPIA)) {
+                throw ErroParaMostrar("A cópia está incompleta: restaurar apagaria parte dos dados.")
             }
             conferir(tabelas)
             return Copia(raiz.optString("criada_em"), tabelas, preferencias)
