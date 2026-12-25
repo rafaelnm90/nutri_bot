@@ -51,4 +51,6 @@ echo "== compilando os testes"
 kotlinc -cp "$CP_APP:$SAIDA/main:$JUNIT" -Xfriend-paths="$SAIDA/main" -d "$SAIDA/test" \
   "$APP/test/java/com/rafaelnm90/calorias/NutricaoTeste.kt"
 echo "== rodando os testes"
+# Como no Gradle, os testes rodam na pasta do módulo (leem o src/main/assets/taco.json).
+cd "$RAIZ/app"
 java -cp "$CP_APP:$SAIDA/main:$SAIDA/test:$JUNIT" org.junit.runner.JUnitCore com.rafaelnm90.calorias.NutricaoTeste

@@ -55,6 +55,9 @@ import kotlin.math.roundToInt
  * reduzida para a IA e a tabela TACO carregada uma vez.
  */
 
+/** Atenção sem ser erro: peso cru ou em pó, açúcar sem dado, jejum esquecido. */
+val COR_AVISO = Color(0xFF9A5B00)
+
 val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 
 /** 1886.4 -> "1.886" */

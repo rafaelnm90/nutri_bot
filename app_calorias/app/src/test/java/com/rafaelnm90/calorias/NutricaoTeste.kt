@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -364,6 +365,89 @@ class NutricaoTeste {
     fun buscaNaoRepeteOMesmoNome() {
         val repetida = tabela + Alimento("Feijao, Carioca, cozido", 80.0, 5.0, 14.0, 0.5, origem = ORIGEM_MEU)
         assertEquals(1, Busca.buscar(repetida, "feijão").size)
+    }
+
+    // A tabela de verdade, a mesma que o app carrega (o teste roda na pasta do módulo).
+    private val taco by lazy { Taco.ler(File("src/main/assets/taco.json").readText()) }
+
+    private fun daTaco(nome: String) = taco.first { it.nome == nome }
+
+    @Test
+    fun buscaNaTacoPoeOCozidoEOComumPrimeiro() {
+        fun primeiro(termo: String) = Busca.buscar(taco, termo).first().nome
+        assertEquals("Arroz, tipo 1, cozido", primeiro("arroz"))
+        assertEquals(
+            listOf("Feijão, carioca, cozido", "Feijão, preto, cozido"),
+            Busca.buscar(taco, "feijao").take(2).map { it.nome },
+        )
+        assertEquals("Frango, peito, sem pele, grelhado", primeiro("frango"))
+        assertEquals("Ovo, de galinha, inteiro, cozido/10minutos", primeiro("ovos"))
+        assertEquals("Queijo, mozarela", primeiro("mussarela"))
+        assertEquals("Café, infusão 10%", primeiro("cafe"))
+        assertEquals("Banana, prata, crua", primeiro("banana"))
+        assertEquals("Pão, trigo, francês", primeiro("pão francês"))
+        assertEquals("Pão, trigo, forma, integral", primeiro("pao de forma"))
+        assertEquals("Mandioca, cozida", primeiro("aipim"))
+        assertTrue(primeiro("carne moída"), primeiro("carne moída").endsWith("cozido"))
+        // "maca" é o começo de "macarrao", mas a palavra inteira vem antes.
+        val maca = Busca.buscar(taco, "maçã").map { it.nome }
+        assertTrue(maca.toString(), maca.take(2).all { it.startsWith("Maçã") })
+        assertTrue(Busca.buscar(taco, "peixe").isNotEmpty())
+        assertTrue(Busca.buscar(taco, "peixe").none { it.categoria != "Pescados e frutos do mar" })
+        // A planilha oficial traz a feijoada com o nome "L"; o gerador pega o da outra aba.
+        assertEquals("Feijoada", primeiro("feijoada"))
+        assertTrue(taco.none { it.nome.length <= 2 })
+    }
+
+    @Test
+    fun cruJaUsadoNaoPassaNaFrenteDoCozido() {
+        // O recente volta do banco sem a categoria: a busca a acha na TACO pelo nome.
+        val cru = daTaco("Arroz, tipo 1, cru").copy(categoria = null, porcaoG = 150.0)
+        val nomes = Busca.buscar(listOf(cru) + taco, "arroz", usados = listOf(cru)).map { it.nome }
+        assertEquals("Arroz, tipo 1, cozido", nomes.first())
+        assertEquals("Arroz, tipo 1, cru", nomes.first { it.endsWith("cru") })
+        val integral = daTaco("Arroz, integral, cozido")
+        assertEquals(
+            "Arroz, integral, cozido",
+            Busca.buscar(listOf(integral) + taco, "arroz", usados = listOf(integral)).first().nome,
+        )
+    }
+
+    @Test
+    fun avisoDoPesoCruEDoPo() {
+        fun aviso(nome: String) = Preparo.aviso(daTaco(nome))
+        assertEquals(Preparo.AVISO_CRU, aviso("Arroz, tipo 1, cru"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Carne, bovina, patinho, sem gordura, cru"))
+        assertEquals(Preparo.AVISO_PO, aviso("Leite, de vaca, integral, pó"))
+        assertEquals(Preparo.AVISO_PO, aviso("Café, pó, torrado"))
+        assertEquals(Preparo.AVISO_PO, aviso("Farinha, láctea, de cereais"))
+        assertEquals(Preparo.AVISO_PO, aviso("Cereais, mingau, milho, infantil"))
+        assertEquals(Preparo.AVISO_MISTURA, aviso("Bolo, mistura para"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Macarrão, instantâneo"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Batata, doce, crua"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Mandioca, crua"))
+        assertEquals(Preparo.AVISO_CRU, aviso("Pão, de queijo, cru"))
+        assertNull(aviso("Farinha, de mandioca, crua"))
+        assertNull(aviso("Cenoura, crua"))
+        assertNull(aviso("Arroz, tipo 1, cozido"))
+        assertNull(aviso("Banana, prata, crua"))
+        assertNull(aviso("Aveia, flocos, crua"))
+        assertNull(aviso("Tomate, com semente, cru"))
+        // Nos alimentos da pessoa, o nome é o que ela escreveu.
+        assertNull(Preparo.aviso(Alimento("Arroz cru", 358.0, 7.0, 79.0, 0.3, origem = ORIGEM_MEU)))
+    }
+
+    @Test
+    fun dicaQuandoATabelaNaoTemOQueSeCome() {
+        assertTrue(Busca.dica("leite integral")!!.contains("leite de caixinha"))
+        assertTrue(Busca.dica("macarrão")!!.contains("macarrão cru"))
+        assertNull(Busca.dica("leite condensado"))
+        assertNull(Busca.dica("leite de soja"))
+        assertNull(Busca.dica("leite de amêndoas"))
+        assertNull(Busca.dica("arroz"))
+        // As dicas valem enquanto a tabela não tiver o leite líquido e o macarrão cozido.
+        assertTrue(taco.none { it.nome.startsWith("Leite, de vaca") && !it.nome.endsWith("pó") && "achocolatado" !in it.nome })
+        assertTrue(taco.none { it.nome.startsWith("Macarrão") && "cozido" in it.nome })
     }
 
     // --- Respostas da IA ---

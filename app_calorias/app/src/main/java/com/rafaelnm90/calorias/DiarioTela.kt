@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -108,6 +109,10 @@ fun DiarioTela(
     val meta = Calculos.metaMacros(metaKcal)
     val total = registros.somar()
     val micros = registros.somarMicros()
+    // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
+    val categorias by produceState(emptyMap<String, String>()) {
+        value = withContext(Dispatchers.IO) { categoriaPorNome(TacoNoApp.de(contexto)) }
+    }
     val gastas = exercicios.sumOf { it.kcal }
     val aguaExtra = registros.aguaExtraMl()
     val metaAgua = Calculos.metaAguaMl(perfil) + aguaExtra
@@ -234,6 +239,7 @@ fun DiarioTela(
                 registros = registros.filter { it.refeicao == r },
                 aoAdicionar = { aoAdicionar(r) },
                 aoTocar = { editando = it },
+                aviso = { Preparo.aviso(it, it.categoria ?: categorias[it.nome]) },
             )
         }
         item {
@@ -688,6 +694,7 @@ private fun RefeicaoCartao(
     registros: List<Registro>,
     aoAdicionar: () -> Unit,
     aoTocar: (Registro) -> Unit,
+    aviso: (Alimento) -> String?,
 ) {
     val soma = registros.somar()
     Cartao {
@@ -720,7 +727,9 @@ private fun RefeicaoCartao(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
+                        aviso(r.alimento)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
+                        }
                     Text("${inteiro(r.kcal)} kcal", style = MaterialTheme.typography.bodyMedium)
                 }
             }

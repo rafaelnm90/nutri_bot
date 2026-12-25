@@ -91,13 +91,16 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
     val versao by banco.versao.collectAsStateWithLifecycle()
     val escopo = rememberCoroutineScope()
     val taco = remember { TacoNoApp.de(contexto) }
+    val categorias = remember { categoriaPorNome(taco) }
 
     var termo by rememberSaveable { mutableStateOf("") }
     val recentes = remember(versao) { banco.recentes() }
     val meus = remember(versao) { banco.meusAlimentos() }
     val resultados = remember(termo, versao) {
-        if (termo.isBlank()) emptyList() else Busca.buscar(recentes + meus + taco, termo)
+        if (termo.isBlank()) emptyList() else Busca.buscar(recentes + meus + taco, termo, usados = recentes + meus)
     }
+    val dica = remember(termo) { Busca.dica(termo) }
+    fun avisoDe(a: Alimento) = Preparo.aviso(a, a.categoria ?: categorias[a.nome])
 
     var escolhido by remember { mutableStateOf<Alimento?>(null) }
     val revisados = remember { mutableStateListOf<ItemRevisado>() }
@@ -290,11 +293,11 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
                 if (termo.isBlank()) {
                     if (recentes.isNotEmpty()) {
                         item { Secao("Recentes") }
-                        items(recentes) { a -> LinhaAlimento(a) { escolhido = a } }
+                        items(recentes) { a -> LinhaAlimento(a, avisoDe(a)) { escolhido = a } }
                     }
                     if (meus.isNotEmpty()) {
                         item { Secao("Meus alimentos") }
-                        items(meus) { a -> LinhaAlimento(a) { escolhido = a } }
+                        items(meus) { a -> LinhaAlimento(a, avisoDe(a)) { escolhido = a } }
                     }
                     if (recentes.isEmpty() && meus.isEmpty()) {
                         item {
@@ -307,7 +310,17 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
                         }
                     }
                 } else {
-                    items(resultados) { a -> LinhaAlimento(a) { escolhido = a } }
+                    dica?.let {
+                        item {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = COR_AVISO,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                    items(resultados) { a -> LinhaAlimento(a, avisoDe(a)) { escolhido = a } }
                     if (resultados.isEmpty()) {
                         item {
                             Text(
@@ -351,6 +364,7 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
     escolhido?.let { a ->
         Quantidade(
             alimento = a,
+            aviso = avisoDe(a),
             aoAdicionar = { gramas -> adicionar(a, gramas) },
             aoFechar = { escolhido = null },
         )
@@ -457,7 +471,7 @@ private fun descricaoOrigem(a: Alimento): String = when (a.origem) {
 }
 
 @Composable
-private fun LinhaAlimento(a: Alimento, aoTocar: () -> Unit) {
+private fun LinhaAlimento(a: Alimento, aviso: String?, aoTocar: () -> Unit) {
     Column {
         Row(
             Modifier
@@ -478,6 +492,7 @@ private fun LinhaAlimento(a: Alimento, aoTocar: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (aviso != null) Text(aviso, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
             }
             Icon(Icons.Filled.Add, contentDescription = "Adicionar", tint = MaterialTheme.colorScheme.primary)
         }
@@ -495,7 +510,7 @@ private fun LinhaValores(a: Alimento, gramas: Double) {
 }
 
 @Composable
-private fun Quantidade(alimento: Alimento, aoAdicionar: (Double) -> Unit, aoFechar: () -> Unit) {
+private fun Quantidade(alimento: Alimento, aviso: String?, aoAdicionar: (Double) -> Unit, aoFechar: () -> Unit) {
     var texto by remember { mutableStateOf(paraCampo(alimento.porcaoG ?: 100.0)) }
     val gramas = lerNumero(texto)
     val valido = gramas != null && gramas > 0
@@ -512,6 +527,7 @@ private fun Quantidade(alimento: Alimento, aoAdicionar: (Double) -> Unit, aoFech
                     ajuda = alimento.porcaoNome?.let { "Porção do rótulo: $it" },
                 )
                 if (gramas != null && valido) LinhaValores(alimento, gramas)
+                if (aviso != null) Text(aviso, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
             }
         },
         confirmButton = {
