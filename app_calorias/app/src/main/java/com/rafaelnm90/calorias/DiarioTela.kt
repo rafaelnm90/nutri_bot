@@ -726,7 +726,7 @@ private fun BarraMacro(
     modifier: Modifier,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("$nome $icone", style = MaterialTheme.typography.bodySmall)
+        Text(nome, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
             progress = { fracao(valor, cheia) },
@@ -736,7 +736,7 @@ private fun BarraMacro(
             strokeCap = StrokeCap.Round,
         )
         Spacer(Modifier.height(4.dp))
-        Text("${inteiro(valor)} g", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        Text("${inteiro(valor)} g $icone".trim(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
         Text(alvo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
