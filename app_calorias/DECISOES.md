@@ -14,6 +14,7 @@ riscar o antigo com "substituída em DD/MM/AAAA" e registrar o novo abaixo.
 - 11/10/2026: até o código ir para o nutri_bot, uma cópia de segurança fica no Google Drive dele (pasta "App Calorias (cópia de segurança)"), um arquivo por arquivo do projeto.
 - 25/10/2026: o app e os robôs da Shopee são projetos separados e independentes. Nada do app vai para o Telegram dos robôs (ele é só da Shopee). Avisos e conferências do app ficam na conversa do app, e uma rotina confere sozinha o que ficou pela metade (pedido do Rafael: "sempre avisa aqui, e sempre tenta resolver automaticamente").
 - 11/10/2026: o app adapta o que o nutri_bot já fazia (pedido do Rafael: "pegar alguns detalhes do original e adaptar"). Tudo o que ele marcou entrou; as seções abaixo dizem como.
+- 25/12/2026: opção de escolha única em quadro separado, a marcada destacada (pedido do Rafael, com print das fases da dieta: "não ficou bem separado"). O nome em negrito e a explicação embaixo, menor.
 
 ## Funções essenciais (11/10/2026)
 

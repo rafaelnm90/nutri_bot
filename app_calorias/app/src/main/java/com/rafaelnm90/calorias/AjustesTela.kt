@@ -1,7 +1,6 @@
 package com.rafaelnm90.calorias
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,6 +121,7 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
         Cartao {
             Text("Perfil", fontWeight = FontWeight.Bold)
             Sexo.entries.forEach { s -> Opcao(s.titulo, sexo == s) { sexo = s } }
+            Spacer(Modifier.height(4.dp))
             CampoNumero(ano, { ano = it }, "Ano de nascimento")
             CampoNumero(altura, { altura = it }, "Altura", sufixo = "cm")
             CampoNumero(peso, { peso = it }, "Peso atual", sufixo = "kg")
@@ -148,8 +147,10 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
                 Fase.entries.forEach { f ->
                     val sinal = if (objetivo == Objetivo.PERDER) "−" else "+"
                     Opcao(
-                        "Fase ${f.numero}, ${f.nome} ($sinal${f.ajusteKcal} kcal): ${f.explicacao}",
+                        // O espaço que não quebra deixa o número e o "kcal" na mesma linha.
+                        "Fase ${f.numero}, ${f.nome} ($sinal${f.ajusteKcal}\u00A0kcal)",
                         fase == f,
+                        detalhe = f.explicacao,
                     ) { fase = f }
                 }
             }
@@ -266,20 +267,6 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun Opcao(texto: String, marcada: Boolean, aoEscolher: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = aoEscolher),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = marcada, onClick = aoEscolher)
-        Spacer(Modifier.width(4.dp))
-        Text(texto)
     }
 }
 

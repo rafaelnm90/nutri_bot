@@ -47,7 +47,8 @@ kotlinc -cp "$CP_APP" -d "$SAIDA/main" \
   "$APP/main/java/com/rafaelnm90/calorias/Internet.kt" \
   "$SAIDA/fonte/ComponentesPuros.kt"
 echo "== compilando os testes"
-kotlinc -cp "$CP_APP:$SAIDA/main:$JUNIT" -d "$SAIDA/test" \
+# Como no Gradle, o teste enxerga o que é interno das regras.
+kotlinc -cp "$CP_APP:$SAIDA/main:$JUNIT" -Xfriend-paths="$SAIDA/main" -d "$SAIDA/test" \
   "$APP/test/java/com/rafaelnm90/calorias/NutricaoTeste.kt"
 echo "== rodando os testes"
 java -cp "$CP_APP:$SAIDA/main:$SAIDA/test:$JUNIT" org.junit.runner.JUnitCore com.rafaelnm90.calorias.NutricaoTeste

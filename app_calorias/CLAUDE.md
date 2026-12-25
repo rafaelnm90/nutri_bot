@@ -16,7 +16,7 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 | `Ajustes.kt` | Perfil (com fase e início dela) e chave do Gemini nas preferências do celular; a jornada de hábitos (`JornadaAjustes`) no arquivo de preferências à parte `jornada` |
 | `Internet.kt` | `Gemini` (foto, descrição, correção, sugestão, rótulo, relatório e exercício, com cascata de modelos) e `OpenFoodFacts` (código de barras) |
 | `Lembrete.kt` | Os lembretes: WorkManager a cada 30 min e as notificações |
-| `Componentes.kt` | Formato pt-BR, `Cartao`, diálogos de espera e aviso, `CampoNumero`, foto reduzida, `TacoNoApp` |
+| `Componentes.kt` | Formato pt-BR, `Cartao`, `Opcao` (escolha única em quadro, para todas as listas de opção), diálogos de espera e aviso, `CampoNumero`, foto reduzida, `TacoNoApp` |
 | `MainActivity.kt` | Tema e troca de abas (Diário, Peso, Ajustes) e das telas de adicionar e de montar a jornada |
 | `DiarioTela.kt`, `AdicionarTela.kt`, `PesoTela.kt`, `AjustesTela.kt` | As telas |
 | `JornadaTela.kt`, `JornadaCartao.kt` | A tela Montar a jornada e o cartão da jornada no Diário |
@@ -27,9 +27,10 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 ## Testes e checagens
 
 - A sessão na nuvem não baixa o Android SDK (a rede bloqueia `dl.google.com`). Quem compila é o GitHub Actions: o workflow **App Calorias: APK** roda os testes (`testReleaseUnitTest`) e monta o APK em todo PR que mexe em `app_calorias/`. Disparado à mão num branch que não é a main, ele só confere e fica verde mesmo sem os segredos: o passo "Montar o APK" pulado quer dizer que eles ainda faltam.
-- Os workflows do app ficam na raiz do repositório (`.github/workflows/app_calorias_apk.yml` e `app_calorias_taco.yml`; o GitHub só lê os de lá) e só rodam quando `app_calorias/` muda. O `deploy.yml` do bot ignora a pasta do app.
+- Os workflows do app ficam na raiz do repositório (`.github/workflows/app_calorias_apk.yml` e `app_calorias_taco.yml`; o GitHub só lê os de lá) e só rodam quando `app_calorias/` muda. O `app_calorias_telas.yml` roda à mão e nos PRs que mexem nele ou no `telas.py`. O `deploy.yml` do bot ignora a pasta do app.
 - O gerador da TACO tem o teste `ferramentas/teste_gerar_taco.py` (pandas e openpyxl), que o workflow TACO roda antes de gerar. Na sessão, a planilha só baixa com `www.nepa.unicamp.br` e `nepa.unicamp.br` liberados.
 - Na sessão, `ferramentas/regras_local/testar.sh` compila as regras (`Nutricao.kt`, `Internet.kt`) com o compilador Kotlin que vem no Gradle e roda o `NutricaoTeste`. As telas ficam de fora. O org.json e o `android.util.Base64` de lá são imitações só para esses testes.
+- Visual das telas: o workflow **App Calorias: Telas** liga um emulador, instala o app, guarda fotos de Ajustes e da montagem da jornada e confere que um pedido ao Gemini chega lá (`ferramentas/telas.py`). A sessão na nuvem não baixa o artefato: as fotos vão pequenas no registro do job, em base64 depois de cada linha `===FOTO nome`. Em mudança de tela, rodar no branch (Run workflow) e olhar as fotos antes do merge.
 - Regra de negócio nova fica em `Nutricao.kt` (sem Android) e ganha teste em `app/src/test`.
 - Toda correção de bug ganha um teste que falha sem a correção.
 

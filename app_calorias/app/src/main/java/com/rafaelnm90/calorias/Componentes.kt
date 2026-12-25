@@ -5,14 +5,20 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -21,12 +27,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -94,6 +104,36 @@ fun Cartao(modifier: Modifier = Modifier, conteudo: @Composable ColumnScope.() -
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(16.dp), content = conteudo)
+    }
+}
+
+/**
+ * Uma opção de escolha única, cada uma no seu quadro: com várias em sequência e textos de várias
+ * linhas, é o quadro que diz qual bolinha é de qual texto. O quadro todo escolhe.
+ */
+@Composable
+fun Opcao(titulo: String, marcada: Boolean, detalhe: String = "", aoEscolher: () -> Unit) {
+    val cores = MaterialTheme.colorScheme
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(forma)
+            .background(if (marcada) cores.primaryContainer.copy(alpha = 0.4f) else cores.surfaceContainerHigh)
+            .border(if (marcada) 2.dp else 1.dp, if (marcada) cores.primary else cores.surfaceVariant, forma)
+            .selectable(selected = marcada, role = Role.RadioButton, onClick = aoEscolher)
+            .padding(12.dp),
+    ) {
+        // Sem clique próprio: quem responde ao toque (e ao leitor de tela) é o quadro.
+        RadioButton(selected = marcada, onClick = null, modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titulo, fontWeight = if (detalhe.isEmpty()) null else FontWeight.Bold)
+            if (detalhe.isNotEmpty()) {
+                Text(detalhe, style = MaterialTheme.typography.bodySmall, color = cores.onSurfaceVariant)
+            }
+        }
     }
 }
 

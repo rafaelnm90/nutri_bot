@@ -6,8 +6,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 
 /*
  * As consultas do app pela internet: o Gemini (alimentos de uma foto ou
@@ -18,6 +22,21 @@ import java.net.URL
 
 /** Falha que a tela mostra como está: o texto já vem pronto para a pessoa. */
 class ErroParaMostrar(mensagem: String) : Exception(mensagem)
+
+/**
+ * O texto de uma falha de conexão, sempre com o motivo técnico no fim: é por ele que um print
+ * da tela mostra a causa. O endereço pode não ser alcançado mesmo com o Wi-Fi funcionando.
+ */
+internal fun falhaDeRede(paraQue: String, erro: IOException): String {
+    val oQue = when (erro) {
+        is UnknownHostException, is ConnectException, is NoRouteToHostException ->
+            "Não consegui conectar $paraQue. Se a internet funciona, veja se há VPN, bloqueador de " +
+                "anúncios, DNS privado ou bloqueio de dados para o app."
+        is SocketTimeoutException -> "Demorou demais $paraQue. Tente de novo."
+        else -> "A conexão falhou $paraQue. Tente de novo."
+    }
+    return "$oQue (${erro.javaClass.simpleName}: ${erro.message.orEmpty().take(150)})"
+}
 
 object Gemini {
     /** Ordem de tentativa: o primeiro que responder vence. Os "flash" têm cota grátis maior. */
@@ -30,6 +49,12 @@ object Gemini {
         "gemini-3.5-flash-lite",
         "gemini-2.5-flash-lite",
     )
+
+    /** Quantas esperas estouradas (cada uma de até 90 s) antes de desistir. */
+    private const val MAX_DEMORAS = 2
+
+    /** Envio do pedido; o teste troca por um que imita as falhas de rede. */
+    internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
     private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
 {"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0.1, "sodio_mg": 2, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
@@ -237,12 +262,18 @@ Responda só com JSON:
 
             var ultimoErro = "nenhum modelo respondeu"
             var esperaCota: String? = null
+            var demoras = 0
             for (modelo in MODELOS) {
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent"
                 val resposta = try {
-                    postar(url, corpo, mapOf("x-goog-api-key" to chave.trim()))
+                    enviar(url, corpo, mapOf("x-goog-api-key" to chave.trim()))
+                } catch (e: SocketTimeoutException) {
+                    // Só a resposta demorada chega aqui (ver conectar): o próximo modelo pode responder.
+                    ultimoErro = "demora no $modelo"
+                    if (++demoras == MAX_DEMORAS) break
+                    continue
                 } catch (e: IOException) {
-                    throw ErroParaMostrar("Sem internet para falar com o Gemini. Tente de novo.")
+                    throw ErroParaMostrar(falhaDeRede("para falar com o Gemini", e))
                 }
                 when {
                     resposta.codigo == 200 -> {
@@ -298,7 +329,7 @@ object OpenFoodFacts {
         val resposta = try {
             obter(url)
         } catch (e: IOException) {
-            throw ErroParaMostrar("Sem internet para buscar o código de barras. Tente de novo.")
+            throw ErroParaMostrar(falhaDeRede("para buscar o código de barras", e))
         }
         if (resposta.codigo == 404) return@withContext null
         if (resposta.codigo != 200) {
@@ -358,7 +389,7 @@ object OpenFoodFacts {
     }
 }
 
-private class Resposta(val codigo: Int, val corpo: String)
+internal class Resposta(val codigo: Int, val corpo: String)
 
 private fun abrir(url: String): HttpURLConnection =
     (URL(url).openConnection() as HttpURLConnection).apply {
@@ -375,7 +406,19 @@ private fun ler(conexao: HttpURLConnection): Resposta {
     return Resposta(codigo, corpo)
 }
 
-private fun obter(url: String): Resposta = ler(abrir(url))
+/**
+ * Abre a ligação antes do pedido. Tempo estourado aqui é a rede que não respondeu, e não um
+ * modelo lento: vira ConnectException, que não passa para outro modelo nem dobra a espera.
+ */
+internal fun conectar(conexao: HttpURLConnection) {
+    try {
+        conexao.connect()
+    } catch (e: SocketTimeoutException) {
+        throw ConnectException("sem resposta ao conectar: ${e.message}")
+    }
+}
+
+private fun obter(url: String): Resposta = ler(abrir(url).also { conectar(it) })
 
 private fun postar(url: String, corpo: String, cabecalhos: Map<String, String>): Resposta {
     val conexao = abrir(url)
@@ -383,6 +426,7 @@ private fun postar(url: String, corpo: String, cabecalhos: Map<String, String>):
     conexao.doOutput = true
     conexao.setRequestProperty("Content-Type", "application/json; charset=utf-8")
     cabecalhos.forEach { (k, v) -> conexao.setRequestProperty(k, v) }
+    conectar(conexao)
     conexao.outputStream.use { it.write(corpo.toByteArray(Charsets.UTF_8)) }
     return ler(conexao)
 }
