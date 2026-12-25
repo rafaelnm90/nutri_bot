@@ -184,8 +184,15 @@ fun DiarioTela(
             "vitamina C ${inteiro(micros.vitaminaC)} mg, zinco ${umaCasa(micros.zinco)} mg"
         // O que a pessoa eliminou na jornada fica fora das sugestões; desligada, a lista vem vazia.
         val evitar = Jornada.evitarNaSugestao(jornada)
+        val situacao = situacaoDaSugestao(
+            total.prot,
+            Calculos.faixaProt(Calculos.metaMacros(metaKcal)),
+            proteinaComTeto,
+            micros.fibra,
+            MetasNutrientes.FIBRA_MINIMA,
+        )
         pedirTexto("💡 Sugestões para o ${alvo.periodo}", "Pensando em sugestões…") {
-            Gemini.sugerirRefeicao(perfil.chaveGemini, alvo, perfil.objetivo, consumido, evitar)
+            Gemini.sugerirRefeicao(perfil.chaveGemini, alvo, perfil.objetivo, consumido, evitar, situacao)
         }
     }
 
@@ -252,7 +259,9 @@ fun DiarioTela(
                 if (ehHoje) AguaNoResumo(agua, metaAgua, perfil.copoMl) { banco.somarAgua(dia, it) }
             }
         }
-        item(key = "nutrientes") { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar, ehHoje) }
+        item(key = "nutrientes") {
+            NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar, Sodio.semSalNoDia(registros), ehHoje)
+        }
         if (ehHoje) {
             item(key = "ferramentas") {
                 Ferramentas(
@@ -262,6 +271,7 @@ fun DiarioTela(
                         pedirTexto("📈 Relatório do dia", "Revendo as anotações do seu dia…") {
                             Gemini.relatorioDoDia(
                                 perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas, proteinaComTeto,
+                                hora = LocalTime.now().hour,
                             )
                         }
                     },
@@ -684,10 +694,19 @@ private fun fracao(valor: Double, meta: Double): Float =
     if (meta <= 0) 0f else (valor / meta).toFloat().coerceIn(0f, 1f)
 
 @Composable
-private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar: AcucarDoDia, ehHoje: Boolean) {
+private fun NutrientesCartao(
+    micros: Micros,
+    metas: List<MetaNutriente>,
+    acucar: AcucarDoDia,
+    semSal: List<String>,
+    ehHoje: Boolean,
+) {
     var aberto by rememberSaveable { mutableStateOf(false) }
     fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
     val semAcucar = acucar.semDado.isNotEmpty()
+    val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { semSal.isNotEmpty() })
+    fun nomes(lista: List<String>) =
+        lista.take(3).joinToString("; ") + if (lista.size > 3) " e mais ${lista.size - 3}" else ""
     Cartao {
         Row(
             Modifier
@@ -698,8 +717,11 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             Column(Modifier.weight(1f)) {
                 Text("🔬 Nutrientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    resumoDosNutrientes(metas.map { it to valorDe(it) }, ehHoje) +
-                        if (semAcucar) " (açúcar incompleto)" else "",
+                    resumoDosNutrientes(metas.map { it to valorDe(it) }, ehHoje) + when (incompletos.size) {
+                        0 -> ""
+                        1 -> " (${incompletos[0]} incompleto)"
+                        else -> " (${incompletos.joinToString(" e ")} incompletos)"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -710,8 +732,10 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             metas.forEach { m ->
                 val valor = valorDe(m)
                 val ok = m.ok(valor)
-                // Sem o açúcar de algum item, abaixo do máximo não dá para dizer que está dentro.
-                val duvida = m.nome == MetasNutrientes.ACUCAR && semAcucar && ok
+                // Sem o açúcar ou o sal de algum item, abaixo do máximo não dá para dizer que está dentro.
+                val faltaDado = (m.nome == MetasNutrientes.ACUCAR && semAcucar) ||
+                    (m.nome == MetasNutrientes.SODIO && semSal.isNotEmpty())
+                val duvida = faltaDado && ok
                 val falta = aAlcancar(m, valor, ehHoje)
                 val alvo = when (m.tipo) {
                     TipoMeta.MINIMO -> "mín. ${inteiro(m.valor)} ${m.unidade}"
@@ -743,11 +767,14 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     strokeCap = StrokeCap.Round,
                 )
-                if (m.nome == MetasNutrientes.ACUCAR && semAcucar) {
-                    val nomes = acucar.semDado.take(3).joinToString("; ") +
-                        if (acucar.semDado.size > 3) " e mais ${acucar.semDado.size - 3}" else ""
+                if (faltaDado) {
                     Text(
-                        "Pelo menos isso: não dá para saber o açúcar de $nomes.",
+                        if (m.nome == MetasNutrientes.ACUCAR) {
+                            "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
+                        } else {
+                            "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal no " +
+                                "atalho do preparo."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = COR_AVISO,
                     )
@@ -756,7 +783,7 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             Spacer(Modifier.height(8.dp))
             Text(
                 "Valores estimados. A tabela TACO não traz o açúcar: no açúcar, mel, suco e refrigerante dela, o app " +
-                    "conta o carboidrato; nos doces, não dá para saber (❔).",
+                    "conta o carboidrato; nos doces, não dá para saber (❔). E mede a comida preparada sem o sal.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -288,14 +288,22 @@ object Calculos {
     fun metaKcal(p: Perfil, anoAtual: Int): Int {
         p.metaManualKcal?.let { return it }
         if (!p.preenchido) return META_SEM_PERFIL
+        return max(metaDaFase(p, anoAtual), minimoSeguro(p.sexo).toDouble()).roundToInt()
+    }
+
+    /** A conta da fase, antes do mínimo seguro. */
+    private fun metaDaFase(p: Perfil, anoAtual: Int): Double {
         val gasto = gastoDiario(p, anoAtual)
-        val meta = when (p.objetivo) {
+        return when (p.objetivo) {
             Objetivo.PERDER -> gasto - p.fase.ajusteKcal + p.ajusteKcal
             Objetivo.MANTER -> gasto
             Objetivo.GANHAR -> gasto + p.fase.ajusteKcal + p.ajusteKcal
         }
-        return max(meta, minimoSeguro(p.sexo).toDouble()).roundToInt()
     }
+
+    /** A conta deu menos que o mínimo seguro, e a meta parou nele. */
+    fun metaNoMinimoSeguro(p: Perfil, anoAtual: Int): Boolean =
+        p.metaManualKcal == null && p.preenchido && metaDaFase(p, anoAtual) < minimoSeguro(p.sexo)
 
     /**
      * O que vale é ficar na faixa, não acertar o número: 100 kcal para baixo ou
@@ -365,15 +373,17 @@ fun resumoDosNutrientes(valores: List<Pair<MetaNutriente, Double>>, diaEmCurso: 
 object MetasNutrientes {
     /** O açúcar não vem na TACO: o resumo conta ele à parte (objeto Acucar). */
     const val ACUCAR = "Açúcar"
+    const val SODIO = "Sódio"
+    const val FIBRA_MINIMA = 25.0
 
     /** As metas do nutri_bot, por idade e sexo (DRIs), na ordem em que aparecem no resumo. */
     fun de(p: Perfil, anoAtual: Int): List<MetaNutriente> {
         val idade = p.idade(anoAtual)
         val mulher = p.sexo == Sexo.FEMININO
         return listOf(
-            MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra },
+            MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, FIBRA_MINIMA) { it.fibra },
             MetaNutriente(ACUCAR, "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
-            MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
+            MetaNutriente(SODIO, "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
             MetaNutriente(
                 "Cálcio", "🥛", "mg", TipoMeta.MINIMO,
                 if (mulher) (if (idade >= 51) 1200.0 else 1000.0) else (if (idade >= 71) 1200.0 else 1000.0),
@@ -519,6 +529,18 @@ object Balanca {
     /** A média das pesagens nos [DIAS_DA_MEDIA] dias que terminam em [ate]; null sem nenhuma neles. */
     fun media(pesos: List<Pair<String, Double>>, ate: LocalDate): Double? =
         entre(pesos, ate.minusDays(DIAS_DA_MEDIA - 1), ate).takeIf { it.isNotEmpty() }?.average()
+
+    /**
+     * O quanto mudou desde o começo: a média dos 7 dias da primeira pesagem contra a dos 7 dias
+     * da última, com pelo menos 14 dias entre elas (um dia sozinho sobe e desce com água e sal).
+     */
+    fun desdeOComeco(pesos: List<Pair<String, Double>>): Double? {
+        val primeiro = pesos.firstOrNull()?.first?.let { LocalDate.parse(it) } ?: return null
+        val ultimo = LocalDate.parse(pesos.last().first)
+        if (ChronoUnit.DAYS.between(primeiro, ultimo) < 2 * DIAS_DA_MEDIA) return null
+        val inicio = entre(pesos, primeiro, primeiro.plusDays(DIAS_DA_MEDIA - 1)).average()
+        return media(pesos, ultimo)?.let { it - inicio }
+    }
 
     /** A média de 7 dias no dia de cada pesagem: a linha do gráfico. */
     fun tendencia(pesos: List<Pair<String, Double>>): List<Double> =
@@ -939,6 +961,23 @@ object Sugestao {
     }
 }
 
+/** O que já entrou de proteína e fibra, para a sugestão da IA mirar no que falta. */
+fun situacaoDaSugestao(proteina: Double, faixa: Faixa, comTeto: Boolean, fibra: Double, minimoFibra: Double): String {
+    val falaProteina = if (proteina < faixa.min) {
+        "Proteína: ${proteina.roundToInt()} g de um mínimo de ${faixa.min.roundToInt()} g " +
+            "(faltam ${(faixa.min - proteina).roundToInt()} g)."
+    } else {
+        "Proteína: o mínimo do dia já foi atingido."
+    }
+    val teto = if (comTeto) " Não passe de ${faixa.max.roundToInt()} g no dia, por causa da saúde." else ""
+    val falaFibra = if (fibra < minimoFibra) {
+        "Fibras: ${fibra.roundToInt()} g de ${minimoFibra.roundToInt()} g."
+    } else {
+        "Fibras: o mínimo do dia já foi atingido."
+    }
+    return "$falaProteina$teto $falaFibra"
+}
+
 object Lembretes {
     const val HORA_INICIO = 8
     const val HORA_FIM = 22
@@ -1348,12 +1387,47 @@ object Acucar {
         else -> palavra.dropLast(1)
     }
 
+    /** Sozinhos, o açúcar deles é o próprio (lactose, frutose da fruta inteira), que não conta. */
+    private val SEM_ACUCAR_LIVRE = setOf(
+        "leite", "queijo", "requeijao", "banana", "maca", "pera", "mamao", "melancia", "melao", "manga", "uva",
+        "laranja", "tangerina", "mexerica", "abacaxi", "morango", "kiwi", "goiaba", "pessego", "ameixa",
+        "caqui", "figo", "acerola", "abacate", "caju", "jabuticaba",
+    )
+
+    /**
+     * Junto de leite, iogurte ou fruta, dizem que levou açúcar ou virou outra coisa (além dos
+     * [DOCES_PELO_NOME]).
+     */
+    private val MUDA_O_LEITE_OU_A_FRUTA = setOf(
+        "condensado", "doce", "cristalizado", "cristalizada", "adocado", "adocada", "sabor", "fermentado",
+        "lactea", "suco", "nectar", "refresco", "bebida", "soja", "amendoa", "aveia", "arroz", "baunilha",
+        "morango", "fruta", "ameixa",
+    )
+
+    /**
+     * O rótulo (e o Open Food Facts) dá o açúcar total: no leite, no queijo, no iogurte natural e
+     * na fruta, ele não é açúcar livre.
+     */
+    private fun soAcucarNatural(palavras: List<String>): Boolean {
+        val primeira = palavras.firstOrNull() ?: return false
+        val singular = noSingular(primeira)
+        val eDessas = singular in SEM_ACUCAR_LIVRE ||
+            (singular == "creme" && palavras.getOrNull(1) == "de" && palavras.getOrNull(2) == "leite") ||
+            (singular == "iogurte" && "natural" in palavras)
+        if (!eDessas) return false
+        val semAcucar = palavras.windowed(2).any { it == listOf("sem", "acucar") }
+        return palavras.drop(1).flatMap { listOf(it, noSingular(it)) }.none {
+            (it in MUDA_O_LEITE_OU_A_FRUTA || it in DOCES_PELO_NOME) && !(it == "acucar" && semAcucar)
+        }
+    }
+
     /** Gramas de açúcar em 100 g, ou null quando tem açúcar mas não se sabe quanto. */
     fun por100(a: Alimento): Double? {
         // Na receita incompleta, o que se sabe é só uma parte (somada à parte em doDia).
         if (a.origem == ORIGEM_RECEITA_INCOMPLETA) return null
-        if (a.micros100.acucar > 0) return a.micros100.acucar
         val palavras = Busca.palavras(a.nome)
+        if ((a.origem == ORIGEM_OFF || a.origem == ORIGEM_MEU) && soAcucarNatural(palavras)) return 0.0
+        if (a.micros100.acucar > 0) return a.micros100.acucar
         return when (a.origem) {
             ORIGEM_TACO -> tacoPor100(a, Busca.normalizar(a.nome.substringBefore(",").trim()), palavras)
             // A IA já estimou o açúcar, e a receita somou o dos ingredientes: zero é zero.
@@ -1401,6 +1475,29 @@ object Acucar {
         }
         return AcucarDoDia(gramas, semDado.distinct())
     }
+}
+
+/**
+ * A TACO mede a comida cozida, grelhada, assada, refogada ou frita sem o sal do preparo, e o
+ * sódio dela sai baixo demais. A receita com pouco sódio entra junto: em casa quase sempre vai sal.
+ */
+object Sodio {
+    private val PREPARADOS = setOf(
+        "cozido", "cozida", "grelhado", "grelhada", "assado", "assada", "refogado", "refogada", "frito", "frita",
+    )
+
+    /** Acima disto em 100 g o alimento já vem salgado (linguiça, charque, pão de queijo). */
+    private const val JA_SALGADO_MG = 200.0
+
+    fun semSal(a: Alimento): Boolean = a.micros100.sodio < JA_SALGADO_MG && when (a.origem) {
+        ORIGEM_TACO -> Busca.palavras(a.nome).any { it in PREPARADOS }
+        ORIGEM_RECEITA, ORIGEM_RECEITA_INCOMPLETA -> true
+        else -> false
+    }
+
+    /** Os nomes do dia com o sódio menor do que o de verdade. */
+    fun semSalNoDia(registros: List<Registro>): List<String> =
+        registros.filter { semSal(it.alimento) }.map { it.alimento.nome }.distinct()
 }
 
 object Bebidas {
@@ -1487,13 +1584,15 @@ fun alimentoFeitoAMao(
     porcaoG: Double?,
     codigoBarras: String?,
     acucar100: Double? = null,
+    fibra100: Double? = null,
+    sodio100: Double? = null,
 ) = Alimento(
     nome = nome.trim(),
     kcal100 = kcal100,
     prot100 = prot100,
     carb100 = carb100,
     gord100 = gord100,
-    micros100 = Micros(acucar = acucarDigitado(acucar100) ?: 0.0),
+    micros100 = Micros(acucar = acucarDigitado(acucar100) ?: 0.0, fibra = fibra100 ?: 0.0, sodio = sodio100 ?: 0.0),
     pedeAgua = Bebidas.pedeAgua(nome),
     porcaoG = porcaoG,
     origem = ORIGEM_MEU,
@@ -1503,8 +1602,8 @@ fun alimentoFeitoAMao(
 private fun acucarDigitado(g: Double?): Double? = g?.let { if (it <= 0) ACUCAR_ZERO_INFORMADO else it }
 
 /**
- * Um alimento salvo com os valores corrigidos: fibra, sódio e o resto ficam como estavam;
- * o açúcar só muda se foi preenchido; o código de barras e a origem continuam.
+ * Um alimento salvo com os valores corrigidos: açúcar, fibra e sódio só mudam se foram
+ * preenchidos; o resto, o código de barras e a origem continuam como estavam.
  */
 fun corrigirAlimento(
     antes: Alimento,
@@ -1515,15 +1614,22 @@ fun corrigirAlimento(
     gord100: Double,
     porcaoG: Double?,
     acucar100: Double?,
+    fibra100: Double? = null,
+    sodio100: Double? = null,
 ): Alimento {
     val acucar = acucarDigitado(acucar100)
+    val micros = antes.micros100.copy(
+        acucar = acucar ?: antes.micros100.acucar,
+        fibra = fibra100 ?: antes.micros100.fibra,
+        sodio = sodio100 ?: antes.micros100.sodio,
+    )
     return antes.copy(
         nome = nome.trim(),
         kcal100 = kcal100,
         prot100 = prot100,
         carb100 = carb100,
         gord100 = gord100,
-        micros100 = if (acucar == null) antes.micros100 else antes.micros100.copy(acucar = acucar),
+        micros100 = micros,
         pedeAgua = if (nome.trim() == antes.nome) antes.pedeAgua else Bebidas.pedeAgua(nome),
         porcaoG = porcaoG,
         porcaoNome = if (porcaoG == antes.porcaoG) antes.porcaoNome else null,

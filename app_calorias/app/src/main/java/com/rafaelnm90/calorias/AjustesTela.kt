@@ -185,9 +185,13 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                             Objetivo.GANHAR -> "mais ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}"
                             Objetivo.MANTER -> "para manter o peso"
                         } + when {
-                            novo.objetivo == Objetivo.MANTER || novo.ajusteKcal == 0 -> "."
-                            novo.ajusteKcal > 0 -> ", e mais ${novo.ajusteKcal} kcal pela balança."
-                            else -> ", e menos ${-novo.ajusteKcal} kcal pela balança."
+                            novo.objetivo == Objetivo.MANTER || novo.ajusteKcal == 0 -> ""
+                            novo.ajusteKcal > 0 -> ", e mais ${novo.ajusteKcal} kcal pela balança"
+                            else -> ", e menos ${-novo.ajusteKcal} kcal pela balança"
+                        } + if (Calculos.metaNoMinimoSeguro(novo, anoAtual)) {
+                            ", limitada ao mínimo seguro de ${inteiro(minimoSeguro(novo.sexo).toDouble())} kcal."
+                        } else {
+                            "."
                         }
                     else -> "Preencha altura e peso para calcular."
                 },

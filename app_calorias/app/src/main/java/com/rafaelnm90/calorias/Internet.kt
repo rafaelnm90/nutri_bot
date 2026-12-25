@@ -58,10 +58,12 @@ object Gemini {
     internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
     private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
-{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0.1, "sodio_mg": 2, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
+{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
 Os valores são da quantidade do item (não de 100 g). Use nomes curtos em português.
 Use como referência a Tabela Brasileira de Composição de Alimentos (TACO) e, para produtos
 industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alimento cozido.
+"acucar" é só o açúcar livre: o adicionado, o mel, o xarope e o de suco; fruta inteira, verdura,
+leite e iogurte natural são 0. No "sodio_mg" da comida preparada, conte o sal do preparo (a TACO não conta).
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
 
@@ -144,10 +146,17 @@ $FORMATO_ITENS""",
         objetivo: Objetivo,
         consumido: String,
         evitar: List<String> = emptyList(),
-    ): String = pedir(chave, textoSugestao(alvo, objetivo, consumido, evitar), null, json = false)
+        situacao: String = "",
+    ): String = pedir(chave, textoSugestao(alvo, objetivo, consumido, evitar, situacao), null, json = false)
 
     /** O pedido da sugestão de refeição, à parte para o teste conferir o texto. */
-    fun textoSugestao(alvo: AlvoRefeicao, objetivo: Objetivo, consumido: String, evitar: List<String> = emptyList()): String {
+    fun textoSugestao(
+        alvo: AlvoRefeicao,
+        objetivo: Objetivo,
+        consumido: String,
+        evitar: List<String> = emptyList(),
+        situacao: String = "",
+    ): String {
         val meta = when (objetivo) {
             Objetivo.PERDER -> "garantir o déficit calórico para emagrecer"
             Objetivo.GANHAR -> "atingir o superávit calórico para ganhar massa muscular"
@@ -162,7 +171,7 @@ $FORMATO_ITENS""",
         return """Você é um nutricionista experiente.
 A pessoa tem cerca de ${alvo.kcal} kcal para o ${alvo.periodo}, com o objetivo de $meta.
 Até agora, hoje, ela consumiu: $consumido.
-Atue de forma compensatória: se notar excesso de gordura, sugira opções magras; se faltar proteína,
+${if (situacao.isEmpty()) "" else "$situacao\n"}Atue de forma compensatória: se notar excesso de gordura, sugira opções magras; se faltar proteína,
 fibras ou vitamina C, priorize alimentos ricos nelas.
 ${eliminados}
 Sugira 3 opções de refeição saudáveis, práticas e do dia a dia no Brasil, cuja soma fique perto de ${alvo.kcal} kcal.
@@ -206,9 +215,10 @@ $TEXTO_SIMPLES""",
         metaAguaMl: Int,
         exercicioKcal: Int,
         proteinaComTeto: Boolean,
+        hora: Int?,
     ): String = pedir(
         chave,
-        textoRelatorio(objetivo, metaKcal, total, aguaMl, metaAguaMl, exercicioKcal, proteinaComTeto),
+        textoRelatorio(objetivo, metaKcal, total, aguaMl, metaAguaMl, exercicioKcal, proteinaComTeto, hora),
         null,
         json = false,
     )
@@ -222,6 +232,8 @@ $TEXTO_SIMPLES""",
         metaAguaMl: Int,
         exercicioKcal: Int,
         proteinaComTeto: Boolean = false,
+        /** A hora de agora, só no relatório do dia de hoje: antes das 20h o dia ainda não fechou. */
+        hora: Int? = null,
     ): String {
         val faixa = Calculos.faixaKcal(metaKcal)
         val proteina = Calculos.faixaProt(Calculos.metaMacros(metaKcal))
@@ -231,9 +243,17 @@ $TEXTO_SIMPLES""",
         } else {
             "pelo menos ${proteina.min.toInt()} g"
         }
-        return """Aja como um nutricionista clínico analítico e encorajador. Avalie o dia de hoje do seu paciente.
+        val pelaMetade = hora != null && hora < 20
+        val pedidoDoDia = if (pelaMetade) {
+            "Agora são ${hora}h e o dia ainda não acabou: faça um balanço parcial, sem cobrar o que ainda dá " +
+                "tempo de comer e beber, e diga o que falta."
+        } else {
+            "Avalie o dia do seu paciente."
+        }
+        val abertura = if (pelaMetade) "Comece com um cumprimento curto." else "Comece com um cumprimento de fim de dia."
+        return """Aja como um nutricionista clínico analítico e encorajador. $pedidoDoDia
 
-DADOS DE HOJE:
+DADOS DO DIA:
 - Objetivo: ${objetivo.titulo}
 - Meta de calorias: $metaKcal kcal (faixa de ${faixa.min.toInt()} a ${faixa.max.toInt()} kcal)
 - Consumo: ${total.kcal.toInt()} kcal
@@ -242,7 +262,7 @@ DADOS DE HOJE:
 - Exercícios: $exercicioKcal kcal gastas. A meta de calorias já conta a atividade física da pessoa:
   não desconte o exercício do consumo de novo.
 
-Comece com um cumprimento de fim de dia. Avalie o saldo de calorias (se cumpriu o déficit ou superávit
+$abertura Avalie o saldo de calorias (se cumpriu o déficit ou superávit
 planejado), se a proteína foi suficiente para manter a massa magra, o equilíbrio dos outros macros e a
 hidratação. Termine com um conselho prático ou uma palavra de motivação para amanhã. Evite jargões.
 $TEXTO_SIMPLES"""

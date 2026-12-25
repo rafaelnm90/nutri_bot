@@ -170,3 +170,9 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - A chave do Gemini fica fora do backup do Google, como em "fica só neste celular"; na troca de celular por cabo ela vai junto. Num celular novo restaurado pela nuvem, é colar a chave de novo.
 - Tocar num lembrete traz o app como estava, sem fechar a tela aberta.
 - O fim de Ajustes mostra a versão do app.
+- Açúcar: no código de barras e no alimento criado à mão, o açúcar do leite, do queijo, do iogurte natural e da fruta não conta (não é açúcar livre), mesmo com o rótulo trazendo. Na IA, o pedido agora é só o açúcar livre.
+- Sódio: a TACO mede a comida cozida, grelhada, assada, refogada ou frita sem o sal. Com item assim no dia, o sódio aparece como "pelo menos isso" (❔). O atalho do preparo ganhou "Sal" (1 g), e a IA conta o sal do preparo.
+- "Criar alimento" e "Corrigir alimento" aceitam fibra e sódio (opcionais).
+- A sugestão de refeição recebe quanto falta de proteína e de fibra (no modo seguro, o teto de proteína). O relatório antes das 20h é um balanço parcial.
+- "Desde DD/MM" no peso compara médias de 7 dias e só aparece com 14 dias entre a primeira e a última pesagem.
+- Meta que parou no mínimo seguro diz isso em Ajustes.

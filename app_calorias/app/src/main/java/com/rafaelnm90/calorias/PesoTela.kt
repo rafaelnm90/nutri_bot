@@ -107,11 +107,9 @@ fun PesoTela(hojeTexto: String = hoje()) {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                val inicio = pesos.firstOrNull()?.second
-                if (inicio != null && pesos.size > 1) {
-                    val mudou = atual - inicio
+                Balanca.desdeOComeco(pesos)?.let { mudou ->
                     Text(
-                        "Desde ${LocalDate.parse(pesos.first().first).format(DATA_CURTA)}: " +
+                        "Desde ${LocalDate.parse(pesos.first().first).format(DATA_CURTA)} (média de 7 dias): " +
                             "${if (mudou > 0) "+" else ""}${umaCasa(mudou)} kg",
                         style = MaterialTheme.typography.bodyMedium,
                     )

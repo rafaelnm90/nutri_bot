@@ -356,9 +356,9 @@ fun AdicionarTela(
                 if (termo.isBlank()) {
                     if (taco.isNotEmpty()) {
                         item {
-                            // Os cozidos da tabela vêm sem óleo: é o que mais fica de fora.
+                            // Os cozidos da tabela vêm sem óleo e sem sal: é o que mais fica de fora.
                             TextButton(onClick = { escolhendoGordura = true }) {
-                                Text("🫒 Óleo, azeite ou manteiga do preparo")
+                                Text("🫒 Óleo, manteiga ou sal do preparo")
                             }
                         }
                     }
@@ -540,14 +540,14 @@ fun AdicionarTela(
     if (escolhendoGordura) {
         AlertDialog(
             onDismissRequest = { escolhendoGordura = false },
-            title = { Text("Gordura do preparo") },
+            title = { Text("Do preparo") },
             text = {
                 Column {
-                    GORDURAS_DO_PREPARO.forEach { (rotulo, nome) ->
+                    DO_PREPARO.forEach { (rotulo, nome, gramas) ->
                         val alimento = taco.firstOrNull { it.nome == nome } ?: return@forEach
                         Opcao(rotulo, marcada = false) {
                             escolhendoGordura = false
-                            escolhido = alimento.copy(porcaoG = 10.0)
+                            escolhido = alimento.copy(porcaoG = gramas)
                         }
                     }
                 }
@@ -627,11 +627,13 @@ private fun Secao(titulo: String) {
     )
 }
 
-/** Os três do atalho: o nome na tela e o da tabela TACO. */
-private val GORDURAS_DO_PREPARO = listOf(
-    "Óleo de soja" to "Óleo, de soja",
-    "Azeite" to "Azeite, de oliva, extra virgem",
-    "Manteiga" to "Manteiga, com sal",
+/** O atalho do que vai no preparo: o nome na tela, o da tabela TACO e a quantidade comum. */
+private val DO_PREPARO = listOf(
+    Triple("Óleo de soja", "Óleo, de soja", 10.0),
+    Triple("Azeite", "Azeite, de oliva, extra virgem", 10.0),
+    Triple("Manteiga", "Manteiga, com sal", 10.0),
+    // 1 g de sal tem uns 400 mg de sódio.
+    Triple("Sal", "Sal, grosso", 1.0),
 )
 
 private fun descricaoOrigem(a: Alimento): String = when (a.origem) {
@@ -894,6 +896,12 @@ private fun NovoAlimento(
         mutableStateOf(inicial?.micros100?.acucar?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
     }
     var porcao by remember { mutableStateOf(inicial?.porcaoG?.let { paraCampo(it) }.orEmpty()) }
+    var fibra by remember {
+        mutableStateOf(inicial?.micros100?.fibra?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
+    }
+    var sodio by remember {
+        mutableStateOf(inicial?.micros100?.sodio?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
+    }
     val kcalLida = lerNumero(kcal)
     val valido = nome.isNotBlank() && kcalLida != null
     val alimento = kcalLida?.let {
@@ -902,9 +910,13 @@ private fun NovoAlimento(
         val carbLido = lerNumero(carb) ?: 0.0
         val gordLida = lerNumero(gord) ?: 0.0
         if (inicial == null) {
-            alimentoFeitoAMao(nome, it, protLida, carbLido, gordLida, g, codigo, lerNumero(acucar))
+            alimentoFeitoAMao(
+                nome, it, protLida, carbLido, gordLida, g, codigo, lerNumero(acucar), lerNumero(fibra), lerNumero(sodio),
+            )
         } else {
-            corrigirAlimento(inicial, nome, it, protLida, carbLido, gordLida, g, lerNumero(acucar))
+            corrigirAlimento(
+                inicial, nome, it, protLida, carbLido, gordLida, g, lerNumero(acucar), lerNumero(fibra), lerNumero(sodio),
+            )
         }
     }
     AlertDialog(
@@ -947,6 +959,8 @@ private fun NovoAlimento(
                 CampoNumero(acucar, { acucar = it }, "Açúcar em 100 g (opcional)", sufixo = "g")
                 CampoNumero(prot, { prot = it }, "Proteínas em 100 g", sufixo = "g")
                 CampoNumero(gord, { gord = it }, "Gorduras em 100 g", sufixo = "g")
+                CampoNumero(fibra, { fibra = it }, "Fibra em 100 g (opcional)", sufixo = "g")
+                CampoNumero(sodio, { sodio = it }, "Sódio em 100 g (opcional)", sufixo = "mg")
                 CampoNumero(porcao, { porcao = it }, "Porção (opcional)", sufixo = "g")
                 alimento?.let { a ->
                     avisoDasCalorias(a)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO) }

@@ -124,7 +124,7 @@ def fotografar_contagem(pasta):
     buscar_alimento("bolo")
     adicionar_da_busca(pasta, "Bolo, pronto, chocolate")
     tocar("Limpar")
-    tocar("🫒 Óleo, azeite ou manteiga do preparo")
+    tocar("🫒 Óleo, manteiga ou sal do preparo")
     foto(pasta, "08-gordura")
     tocar("Azeite")
     tocar("Adicionar", so_texto=True)
