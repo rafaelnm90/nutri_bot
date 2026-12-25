@@ -762,6 +762,13 @@ object Acucar {
     )
     private val SEM_ACUCAR = setOf("zero", "diet")
 
+    /** "bombons" -> "bombom", "cookies" -> "cookie". */
+    private fun noSingular(palavra: String) = when {
+        palavra.length < 4 || !palavra.endsWith("s") -> palavra
+        palavra.endsWith("ns") -> palavra.dropLast(2) + "m"
+        else -> palavra.dropLast(1)
+    }
+
     /** Gramas de açúcar em 100 g, ou null quando tem açúcar mas não se sabe quanto. */
     fun por100(a: Alimento): Double? {
         if (a.micros100.acucar > 0) return a.micros100.acucar
@@ -785,11 +792,17 @@ object Acucar {
     }
 
     private fun podeTerAcucar(a: Alimento, palavras: List<String>): Boolean {
-        if (palavras.any { it in SEM_ACUCAR } || palavras.windowed(2).any { it == listOf("sem", "acucar") }) {
-            return false
+        // "Doce de leite zero lactose" continua doce: esse "zero" não é o do açúcar.
+        val zero = palavras.indices.any {
+            palavras[it] in SEM_ACUCAR &&
+                !(palavras[it] == "zero" && palavras.getOrNull(it + 1) in Jornada.ZERO_QUE_NAO_E_ACUCAR)
         }
-        val doce = temDoce(palavras) || palavras.any { it in DOCES_PELO_NOME } ||
-            DOCES_EM_PAR.any { (x, y) -> x in palavras && y in palavras }
+        if (zero || palavras.windowed(2).any { it == listOf("sem", "acucar") }) return false
+        val singulares = palavras.map { noSingular(it) }
+        val todas = palavras + singulares
+        val doce = temDoce(palavras) || temDoce(singulares) || todas.any { it in DOCES_PELO_NOME } ||
+            DOCES_EM_PAR.any { (x, y) -> x in todas && y in todas } ||
+            ("iogurte" in todas && "sabor" in palavras)
         return (doce && a.carb100 >= 5) || Jornada.bebidaComAcucar(a)
     }
 
@@ -1470,7 +1483,7 @@ object Jornada {
     private val SEM_ACUCAR = setOf("zero", "diet", "light", "sugarfree")
 
     // "Zero lactose" e "zero gordura" não falam do açúcar; "zero álcool" também não.
-    private val ZERO_QUE_NAO_E_ACUCAR = setOf(
+    internal val ZERO_QUE_NAO_E_ACUCAR = setOf(
         "lactose", "gordura", "gorduras", "gluten", "colesterol", "sodio", "conservantes", "alcool",
     )
     private val CAFE = setOf(

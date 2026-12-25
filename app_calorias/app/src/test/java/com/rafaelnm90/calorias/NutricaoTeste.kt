@@ -1750,4 +1750,12 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         assertNull(primeiro("coca zero"))
     }
 
+    @Test
+    fun doceNoPluralOuZeroLactoseNaoViraZeroDeAcucar() {
+        fun meu(nome: String, carb: Double) = Alimento(nome, 300.0, 5.0, carb, 10.0, origem = ORIGEM_MEU)
+        listOf("Doce de leite zero lactose", "Cookies de baunilha", "Bombons sortidos", "Iogurte sabor morango")
+            .forEach { assertNull(it, Acucar.por100(meu(it, 50.0))) }
+        assertEquals(0.0, Acucar.por100(meu("Refrigerante zero", 0.0))!!, 0.001)
+        assertEquals(0.0, Acucar.por100(meu("Bolo diet", 30.0))!!, 0.001)
+    }
 }
