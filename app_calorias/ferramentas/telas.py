@@ -35,9 +35,10 @@ def limites(no):
     return tuple(map(int, re.findall(r"\d+", no.get("bounds"))))
 
 
-def achar(arvore, texto):
+def achar(arvore, texto, so_texto=False):
     for no in arvore.iter("node"):
-        if texto in (no.get("text"), no.get("content-desc")):
+        campos = (no.get("text"),) if so_texto else (no.get("text"), no.get("content-desc"))
+        if texto in campos:
             return no
     return None
 
@@ -48,9 +49,10 @@ def tocar_no(no):
     time.sleep(2)
 
 
-def tocar(texto, rolagens=8):
+def tocar(texto, rolagens=8, so_texto=False):
+    """so_texto: não casa a descrição de um ícone (o "Adicionar" do botão, não o das linhas)."""
     for _ in range(rolagens + 1):
-        no = achar(tela(), texto)
+        no = achar(tela(), texto, so_texto)
         if no is not None:
             tocar_no(no)
             return
@@ -85,15 +87,63 @@ def teclado_aberto():
     return b"mInputShown=true" in adb("shell", "dumpsys", "input_method")
 
 
+def fechar_teclado():
+    if teclado_aberto():
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+
+
+def buscar_alimento(termo):
+    """Na tela de adicionar: limpa o campo, digita o termo e esconde o teclado."""
+    if achar(tela(), "Limpar") is not None:
+        tocar("Limpar")
+    campos = [n for n in tela().iter("node") if n.get("class") == "android.widget.EditText"]
+    if not campos:
+        raise SystemExit("não achei o campo de busca")
+    tocar_no(campos[0])
+    adb("shell", "input", "text", termo)
+    time.sleep(2)
+    fechar_teclado()
+
+
+def adicionar_da_busca(pasta, nome, foto_da_quantidade=None):
+    tocar(nome)
+    if foto_da_quantidade:
+        foto(pasta, foto_da_quantidade)
+    tocar("Adicionar", so_texto=True)
+
+
+def fotografar_contagem(pasta):
+    """A busca com o cozido na frente, o aviso do peso cru, o óleo e o resumo com o que foi lançado."""
+    tocar("Diário")
+    tocar("Adicionar ao Almoço")
+    foto(pasta, "05-adicionar")
+    buscar_alimento("arroz")
+    foto(pasta, "06-busca-arroz")
+    adicionar_da_busca(pasta, "Arroz, tipo 1, cru", "07-quantidade-cru")
+    buscar_alimento("bolo")
+    adicionar_da_busca(pasta, "Bolo, pronto, chocolate")
+    tocar("Limpar")
+    tocar("🫒 Óleo, azeite ou manteiga do preparo")
+    foto(pasta, "08-gordura")
+    tocar("Azeite")
+    tocar("Adicionar", so_texto=True)
+    tocar("Pronto")
+    foto(pasta, "09-diario-resumo")
+    tocar("Ver ▾")
+    foto(pasta, "10-diario-nutrientes")
+    for i in range(11, 13):
+        rolar()
+        foto(pasta, f"{i}-diario-refeicoes")
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
     tocar("Chave")
     adb("shell", "input", "text", "chave-de-teste-sem-valor")
     time.sleep(1)
-    if teclado_aberto():
-        adb("shell", "input", "keyevent", "4")
-        time.sleep(1)
+    fechar_teclado()
     tocar("Salvar")
     tocar("Diário")
     tocar("Sugerir refeição")
@@ -119,7 +169,7 @@ def conferir_que_nao_fechou():
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
     os.makedirs(pasta, exist_ok=True)
-    # O celular do Rafael usa letra grande: é nela que as telas têm de caber.
+    # Letra grande para achar o que não cabe (o celular do Rafael usa a normal).
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     adb("install", "-r", apk)
     adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")
@@ -156,6 +206,11 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
     pedir_ao_gemini_com_chave_falsa(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
+    fotografar_contagem(pasta)
 
     conferir_que_nao_fechou()
 
