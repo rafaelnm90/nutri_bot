@@ -174,7 +174,9 @@ def conferir_que_nao_fechou():
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
     os.makedirs(pasta, exist_ok=True)
-    # Letra grande para achar o que não cabe (o celular do Rafael usa a normal).
+    # A largura do celular do Rafael (uns 379 dp) com letra grande (ele usa a normal): o que
+    # couber aqui cabe no dele.
+    adb("shell", "wm", "density", "456")
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     adb("install", "-r", apk)
     adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")
