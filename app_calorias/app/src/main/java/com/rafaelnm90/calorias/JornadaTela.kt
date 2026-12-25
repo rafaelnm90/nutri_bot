@@ -51,7 +51,7 @@ import java.time.LocalDate
 /*
  * A tela Montar a jornada, em tela cheia como a de adicionar comida: onde quer chegar
  * (peso, peso meta e objetivo do perfil), a pergunta de saúde, o que sai da rotina (com
- * cadeado), o cigarro, o que reduzir e outro hábito. As regras ficam em Nutricao.kt
+ * cadeado), o cigarro, o que construir (água e proteína), o que reduzir e outro hábito. As regras ficam em Nutricao.kt
  * (Jornada) e o que é gravado, em Ajustes.kt (JornadaAjustes). Nada é gravado até o
  * botão do fim.
  */
@@ -94,7 +94,8 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
     val escolhas = remember(escolhasTexto) { Jornada.escolhasDeTexto(escolhasTexto) }
     val outros = remember(outrosTexto) { Jornada.outrosDeTexto(outrosTexto) }
     val seguro = saude == true
-    val etapa = Jornada.primeiraEtapa(Jornada.escolhasValidas(escolhas, seguro))
+    // A montagem como ficaria: o texto do fim diz qual etapa começa e a ordem delas.
+    val previsao = Jornada.montar(salva.copy(ligada = true), seguro, escolhas, outros, LocalDate.now().toString())
     val falta = Jornada.faltaResponder(saude, escolhas)
     val pesoKg = lerNumero(peso) ?: 0.0
     val metaKg = lerNumero(pesoMeta) ?: 0.0
@@ -263,11 +264,26 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                 }
             }
 
+            // No modo seguro não há etapa de água nem de proteína.
+            if (!seguro) {
+                Cartao {
+                    TituloDoCartao("💪 O que você vai construir")
+                    Text(
+                        "Água e proteína na meta do app. Cada uma vira uma etapa, depois das de cima.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Habito.entries.filter { it.grupo == GrupoHabito.CONSTRUIR }.forEachIndexed { i, h ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        BlocoHabito(h, seguro, escolhas[h]) { escolher(h, it) }
+                    }
+                }
+            }
+
             Cartao {
                 TituloDoCartao("📉 O que você quer reduzir")
                 Text(
                     "Escolha o que quer mudar; nada aqui é obrigatório. O teto é uma sugestão. Cada hábito vira " +
-                        "uma etapa, uma por vez, nas próximas versões do app.",
+                        "uma etapa, uma por vez, depois das de cima.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Habito.entries.filter { it.grupo == GrupoHabito.REDUZIR }.forEachIndexed { i, h ->
@@ -279,7 +295,8 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
             Cartao {
                 TituloDoCartao("✍️ Outro hábito")
                 Text(
-                    "Algo seu que não está na lista, como pão de queijo ou pipoca. Até ${Jornada.MAX_OUTROS}.",
+                    "Algo seu que não está na lista, como pão de queijo ou pipoca. Até ${Jornada.MAX_OUTROS}. " +
+                        "Ele fica anotado, mas ainda não vira etapa.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -327,12 +344,7 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
             Cartao {
                 TituloDoCartao("🚀 Começar")
                 Text(
-                    Jornada.textoDaEtapaNaMontagem(
-                        etapa,
-                        seguro,
-                        continua = Jornada.continuaAEtapa(salva, etapa, seguro),
-                        vencida = Jornada.jaVencida(salva, etapa),
-                    ),
+                    Jornada.textoDaEtapaNaMontagem(salva, previsao),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 falta?.let {
@@ -392,12 +404,16 @@ private fun BlocoHabito(
             Text(Jornada.TEXTO_SUS, style = MaterialTheme.typography.bodyMedium)
             Text(Jornada.TEXTO_PESO_CIGARRO, style = MaterialTheme.typography.bodyMedium)
         }
-        // O teto aparece nos de reduzir e, no modo seguro, no obrigatório marcado em Reduzir.
-        // "Sugestão" serve a todos: no beliscar e no depois do jantar, o texto não é um número.
-        if (h.teto.isNotEmpty() && (h.grupo == GrupoHabito.REDUZIR || marcada == Escolha.REDUZIR)) {
-            Text("Sugestão: ${h.teto}", style = MaterialTheme.typography.bodyMedium)
+        // Na água e na proteína o texto é a meta. O teto aparece nos de reduzir e, no modo seguro,
+        // no obrigatório marcado em Reduzir. "Sugestão" serve a todos: no beliscar e no depois do
+        // jantar, o texto não é um número.
+        val construir = h.grupo == GrupoHabito.CONSTRUIR
+        if (h.teto.isNotEmpty() && (construir || h.grupo == GrupoHabito.REDUZIR || marcada == Escolha.REDUZIR)) {
+            Text("${if (construir) "Meta" else "Sugestão"}: ${Jornada.tetoDe(h, seguro)}", style = MaterialTheme.typography.bodyMedium)
         }
-        if (h.troca.isNotEmpty()) Text("Troca: ${h.troca}", style = MaterialTheme.typography.bodySmall)
+        if (h.troca.isNotEmpty()) {
+            Text("${if (construir) "Dica" else "Troca"}: ${h.troca}", style = MaterialTheme.typography.bodySmall)
+        }
         Text(
             "Fontes: ${h.fonte}",
             style = MaterialTheme.typography.bodySmall,

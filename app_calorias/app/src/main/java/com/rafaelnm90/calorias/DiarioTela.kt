@@ -140,10 +140,18 @@ fun DiarioTela(
     val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
     val aguaExtra = registros.aguaExtraMl()
-    val metaAgua = Calculos.metaAguaMl(perfil) + aguaExtra
+    // A meta de um dia passado é a que valeu nele; a de hoje, a de agora.
+    val metaAguaBase = remember(versao, dia, perfil) {
+        if (dia == hoje()) {
+            Calculos.metaAguaMl(perfil)
+        } else {
+            Calculos.metasDeAgua(perfil, banco.pesos(), banco.metasAguaEntre(dia, dia), dia, dia, hoje()).getValue(dia)
+        }
+    }
+    val metaAgua = metaAguaBase + aguaExtra
     val ehHoje = dia == hoje()
-    // A meta de cada dia fica anotada: o resumo da semana compara cada dia com a dele.
-    LaunchedEffect(dia, metaKcal) { if (dia == hoje()) banco.anotarMeta(dia, metaKcal) }
+    // A meta de cada dia fica anotada: o resumo da semana e a jornada comparam cada dia com a dele.
+    LaunchedEffect(dia, metaKcal, metaAguaBase) { if (dia == hoje()) banco.anotarMeta(dia, metaKcal, metaAguaBase) }
     val sobreOPeso = remember(versao, perfil, dia) {
         if (dia != hoje()) {
             null
