@@ -106,7 +106,8 @@ def numero(valor):
 
 
 # Coluna da planilha -> campo do taco.json. Cada padrão é procurado no título da
-# coluna sem acento; a vitamina A usa o RAE e, sem ele, o RE ou o retinol.
+# coluna sem acento; a vitamina A usa, alimento por alimento, o RAE e, quando ele vem
+# vazio, o RE ou o retinol (muitos de origem animal só trazem o retinol).
 COLUNAS = {
     "kcal": [r"energia.*kcal"],
     "proteina": [r"\bprote"],
@@ -122,6 +123,8 @@ COLUNAS = {
     "vitamina_a": [r"\brae\b", r"\bre\b", r"\bretinol\b"],
 }
 CASAS = {"kcal": 1, "sodio": 1, "calcio": 1, "potassio": 1, "vitamina_a": 1}
+# Célula sem a análise: passa para a próxima coluna do mesmo campo.
+SEM_ANALISE = {"", "na", "*"}
 
 
 def titulo(celulas):
@@ -151,12 +154,18 @@ def ler_aba(tabela):
         titulos = [titulo(l[c] for l in cabecalho if c < len(l)) for c in range(largura)]
         print(f"    cabeçalho na linha {i}: {titulos}")
 
-        def coluna(padroes):
+        def colunas(padroes):
+            """Uma coluna por padrão, na ordem de preferência."""
+            achadas = []
             for padrao in padroes:
                 for c, t in enumerate(titulos):
                     if re.search(padrao, t):
-                        return c
-            return None
+                        achadas.append(c)
+                        break
+            return achadas
+
+        def coluna(padroes):
+            return next(iter(colunas(padroes)), None)
 
         col_numero = coluna([r"\bnumero\b"])
         col_nome = coluna([r"descri"])
@@ -164,13 +173,13 @@ def ler_aba(tabela):
             return {}
         if col_numero is None:
             col_numero = 0
-        campos = {campo: coluna(padroes) for campo, padroes in COLUNAS.items()}
-        campos = {k: v for k, v in campos.items() if v is not None}
+        campos = {campo: colunas(padroes) for campo, padroes in COLUNAS.items()}
+        campos = {k: v for k, v in campos.items() if v}
         print(f"    colunas: numero={col_numero}, nome={col_nome}, {campos}")
 
         alimentos, categoria = {}, None
         for l in linhas[i + 1:]:
-            if len(l) <= max([col_numero, col_nome] + list(campos.values())):
+            if len(l) <= max([col_numero, col_nome] + [c for v in campos.values() for c in v]):
                 continue
             ident = numero(l[col_numero])
             if ident <= 0:
@@ -185,7 +194,8 @@ def ler_aba(tabela):
             if not nome:
                 continue
             item = {"nome": nome, "categoria": categoria}
-            for campo, c in campos.items():
+            for campo, candidatas in campos.items():
+                c = next((c for c in candidatas if str(l[c]).strip().lower() not in SEM_ANALISE), candidatas[0])
                 # "*" é valor em reavaliação na TACO. Sem a energia, o alimento fica
                 # de fora: com 0 kcal, o app contaria errado.
                 if campo == "kcal" and str(l[c]).strip() == "*":

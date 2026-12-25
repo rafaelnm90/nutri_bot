@@ -124,6 +124,7 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 ### Tabela TACO
 
 - A planilha oficial traz a feijoada com o nome "L" na aba principal, e ela não aparecia na busca. O gerador passou a usar o nome de outra aba quando o principal vem quebrado.
+- Vitamina A: a planilha traz o valor em equivalente de retinol (RAE) só em parte dos alimentos; o gerador agora usa o RE ou o retinol quando o RAE vem vazio. 56 alimentos (ovo, manteiga, queijos, leite, iogurte...) saíam com zero.
 
 ### Balança, semana e exercícios (pontos 4 a 7 e 9)
 

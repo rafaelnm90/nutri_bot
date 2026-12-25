@@ -62,6 +62,18 @@ def testar_alimento_sem_energia_fica_de_fora():
     assert alimentos and not any(a["nome"].startswith("Leite") for a in alimentos)
 
 
+def testar_vitamina_a_cai_no_re_e_no_retinol():
+    # Na planilha oficial há três colunas: RAE, retinol e RE. Acrescenta as duas depois da RAE.
+    extras = [["", ""], ["Retinol", "RE"], ["(mcg)", "(mcg)"]]
+    linhas = [list(l) + (extras[i] if i < 3 else ["", ""]) for i, l in enumerate(linhas_de_teste())]
+    # Alimentos 1 a 3 (depois do cabeçalho e da categoria): RAE, retinol e RE.
+    linhas[4][-3:] = ["", 56.9, ""]
+    linhas[5][-3:] = ["NA", "", 10.0]
+    linhas[6][-3:] = [90.0, 100.0, 120.0]
+    alimentos = gerar_taco.ler_planilha(planilha(linhas))
+    assert [a["vitamina_a"] for a in alimentos[:3]] == [56.9, 10.0, 90.0], alimentos[:3]
+
+
 def testar_coluna_que_falta_nao_passa():
     sem_sodio = [linha[:7] + linha[8:] for linha in linhas_de_teste()]
     assert gerar_taco.ler_planilha(planilha(sem_sodio)) == []
