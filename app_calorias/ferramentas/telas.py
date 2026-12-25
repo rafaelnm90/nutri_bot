@@ -136,11 +136,70 @@ def adicionar_da_busca(pasta, nome, foto_da_quantidade=None):
     tocar("Adicionar", so_texto=True)
 
 
+def quadro():
+    """Os textos da tela e os números escritos nos campos."""
+    nos = list(tela().iter("node"))
+    textos = [n.get("text") or "" for n in nos]
+    campos = [re.sub(r"\D", "", n.get("text") or "") for n in nos if n.get("class") == "android.widget.EditText"]
+    return textos, campos
+
+
+def conferir_o_botao_de_mais(medida):
+    """O + fica à direita do nome da medida. Espremido, ele cai em cima do nome: o Android dá ao
+    botão uma área de toque mínima mesmo quando nada dele aparece."""
+    arvore = tela()
+    nome, mais = achar(arvore, medida, so_texto=True), achar(arvore, "Mais meia medida")
+    if nome is None or mais is None or limites(mais)[0] < limites(nome)[2] - 5:
+        raise SystemExit(f"o + da medida sumiu ao lado de {medida!r}")
+
+
+def conferir_a_medida_caseira(pasta):
+    """
+    O pão francês abre em 1 unidade (50 g), o + leva a 2, e o número digitado depois substitui o
+    da medida. No açúcar, o + não some ao lado do nome comprido. Sai sem lançar nada.
+    """
+    buscar_alimento("frances")
+    foto(pasta, "05b-busca-pao")
+    tocar("Pão, trigo, francês")
+    fechar_teclado()
+    textos, campos = quadro()
+    if "1 unidade" not in textos or "50" not in campos:
+        raise SystemExit(f"o pão francês não abriu em 1 unidade de 50 g: {campos} {textos}")
+    tocar("Mais meia medida")
+    tocar("Mais meia medida")
+    textos, campos = quadro()
+    if "2 unidades" not in textos or "100" not in campos:
+        raise SystemExit(f"o + da medida não chegou a 2 unidades: {campos} {textos}")
+    foto(pasta, "05c-medida-caseira")
+    adb("shell", "input", "text", "80")
+    time.sleep(2)
+    textos, campos = quadro()
+    if "80" not in campos or "2 unidades" in textos:
+        raise SystemExit(f"o número digitado não substituiu o da medida: {campos} {textos}")
+    fechar_teclado()
+    tocar("Cancelar")
+
+    buscar_alimento("acucar")
+    tocar("Açúcar, refinado")
+    fechar_teclado()
+    tocar("colher de sobremesa · 16 g")
+    conferir_o_botao_de_mais("1 colher de sobremesa")
+    tocar("Mais meia medida")
+    tocar("Mais meia medida")
+    conferir_o_botao_de_mais("2 colheres de sobremesa")
+    textos, campos = quadro()
+    if "2 colheres de sobremesa" not in textos or "32" not in campos:
+        raise SystemExit(f"o + não chegou a 2 colheres de sobremesa: {campos} {textos}")
+    foto(pasta, "05d-medida-nome-longo")
+    tocar("Cancelar")
+
+
 def fotografar_contagem(pasta):
     """A busca com o cozido na frente, o aviso do peso cru, o óleo e o resumo com o que foi lançado."""
     tocar("Diário")
     tocar("Adicionar ao Almoço")
     foto(pasta, "05-adicionar")
+    conferir_a_medida_caseira(pasta)
     buscar_alimento("arroz")
     foto(pasta, "06-busca-arroz")
     adicionar_da_busca(pasta, "Arroz, tipo 1, cru", "07-quantidade-cru")

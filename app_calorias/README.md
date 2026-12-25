@@ -7,7 +7,8 @@ App Android pessoal de contagem de calorias, escrito do zero.
   (35 ml/kg, mais o volume de álcool e refrigerante) e jejum; check-in semanal
   das fases; sugerir refeição, ler rótulo e relatório do dia pela IA; com a
   jornada de hábitos ligada, um cartão com a etapa da semana.
-- **Adicionar alimento**: busca na tabela TACO e nos alimentos já usados, foto
+- **Adicionar alimento**: busca na tabela TACO (com medidas caseiras: unidade,
+  colher, concha) e nos alimentos já usados, foto
   do prato (o Gemini reconhece e estima, e dá para corrigir conversando),
   código de barras (Open Food Facts) e descrição em texto.
 - **Peso**: registro do peso, gráfico e meta.
@@ -48,6 +49,9 @@ instalam por cima, sem perder o diário.
   publica a versão no merge.
 - O workflow **App Calorias: TACO** baixa a tabela oficial e grava o
   `taco.json` no branch `app-calorias-taco`.
+- `python ferramentas/gerar_medidas.py` (precisa do `xlrd`) gera o
+  `medidas.json` com a planilha do IBGE e o `ferramentas/medidas_mapa.tsv`.
 
 Fontes dos dados: Tabela Brasileira de Composição de Alimentos (TACO, 4ª
-edição, NEPA/UNICAMP) e Open Food Facts (licença ODbL).
+edição, NEPA/UNICAMP), Tabela de Medidas Referidas para os Alimentos
+Consumidos no Brasil (IBGE, POF 2008-2009) e Open Food Facts (licença ODbL).
