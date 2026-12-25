@@ -147,7 +147,8 @@ def fotografar_contagem(pasta):
     tocar("Adicionar", so_texto=True)
     tocar("Pronto")
     foto(pasta, "09-diario-resumo")
-    tocar("Ver ▾")
+    # O diário guarda a rolagem, e o cartão da jornada o deixa mais comprido.
+    tocar_subindo("Ver ▾")
     foto(pasta, "10-diario-nutrientes")
     for i in range(11, 13):
         rolar()
