@@ -279,7 +279,7 @@ fun DiarioTela(
         item(key = "nutrientes") {
             NutrientesCartao(
                 micros, MetasNutrientes.de(perfil, ano), acucar,
-                Sodio.semSalNoDia(registros), Sodio.salLancado(registros), ehHoje,
+                Sodio.semSalNoDia(registros), Sodio.semDadoNoDia(registros), Sodio.salLancado(registros), ehHoje,
             )
         }
         if (ehHoje) {
@@ -723,13 +723,15 @@ private fun NutrientesCartao(
     metas: List<MetaNutriente>,
     acucar: AcucarDoDia,
     semSal: List<String>,
+    semSodio: List<String>,
     salLancado: Boolean,
     ehHoje: Boolean,
 ) {
     var aberto by rememberSaveable { mutableStateOf(false) }
     fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
     val semAcucar = acucar.semDado.isNotEmpty()
-    val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { semSal.isNotEmpty() })
+    val faltaSodio = semSal.isNotEmpty() || semSodio.isNotEmpty()
+    val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { faltaSodio })
     fun nomes(lista: List<String>) =
         lista.take(3).joinToString("; ") + if (lista.size > 3) " e mais ${lista.size - 3}" else ""
     Cartao {
@@ -759,7 +761,7 @@ private fun NutrientesCartao(
                 val ok = m.ok(valor)
                 // Sem o açúcar ou o sal de algum item, abaixo do máximo não dá para dizer que está dentro.
                 val faltaDado = (m.nome == MetasNutrientes.ACUCAR && semAcucar) ||
-                    (m.nome == MetasNutrientes.SODIO && semSal.isNotEmpty())
+                    (m.nome == MetasNutrientes.SODIO && faltaSodio)
                 val duvida = faltaDado && ok
                 val falta = aAlcancar(m, valor, ehHoje)
                 val alvo = when (m.tipo) {
@@ -795,17 +797,27 @@ private fun NutrientesCartao(
                     strokeCap = StrokeCap.Round,
                 )
                 if (faltaDado) {
-                    Text(
-                        when {
-                            m.nome == MetasNutrientes.ACUCAR ->
-                                "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
-                            salLancado -> "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
-                            else -> "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal no " +
-                                "atalho do preparo."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = COR_AVISO,
-                    )
+                    val avisos = buildList {
+                        if (m.nome == MetasNutrientes.ACUCAR) {
+                            add("Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}.")
+                        } else {
+                            if (semSal.isNotEmpty()) {
+                                add(
+                                    if (salLancado) {
+                                        "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
+                                    } else {
+                                        "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal " +
+                                            "no atalho do preparo."
+                                    }
+                                )
+                            }
+                            if (semSodio.isNotEmpty()) {
+                                val comeco = if (semSal.isEmpty()) "Pelo menos isso: falta" else "Falta também"
+                                add("$comeco o sódio de ${nomes(semSodio)}.")
+                            }
+                        }
+                    }
+                    Text(avisos.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
                 }
             }
             Spacer(Modifier.height(8.dp))

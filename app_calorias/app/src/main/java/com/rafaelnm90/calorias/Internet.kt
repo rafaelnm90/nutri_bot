@@ -505,6 +505,8 @@ object OpenFoodFacts {
         val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
             .ifBlank { "Produto $codigo" }
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
+        // Sódio 0 na base é informado; sem o campo, ele é desconhecido.
+        val sodioG = n.optDouble("sodium_100g", Double.NaN)
         val categorias = produto.optJSONArray("categories_tags")
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
@@ -518,7 +520,7 @@ object OpenFoodFacts {
             micros100 = Micros(
                 fibra = n.zeroSeFaltar("fiber_100g"),
                 acucar = n.zeroSeFaltar("sugars_100g"),
-                sodio = n.zeroSeFaltar("sodium_100g") * 1000,
+                sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
                 calcio = n.zeroSeFaltar("calcium_100g") * 1000,
                 ferro = n.zeroSeFaltar("iron_100g") * 1000,
                 zinco = n.zeroSeFaltar("zinc_100g") * 1000,

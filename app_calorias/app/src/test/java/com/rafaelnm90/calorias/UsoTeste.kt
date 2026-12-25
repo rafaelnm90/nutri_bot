@@ -380,6 +380,22 @@ class UsoTeste {
     }
 
     @Test
+    fun sodioQueFaltaNaoContaComoZero() {
+        val bolo = alimentoFeitoAMao("Bolo da casa", 300.0, 5.0, 40.0, 12.0, null, null)
+        val azeite = alimentoFeitoAMao("Azeite da casa", 884.0, 0.0, 0.0, 100.0, null, null, sodio100 = 0.0)
+        val registros = listOf(bolo, azeite).map { Registro(1, "2026-12-25", Refeicao.ALMOCO, it, 100.0) }
+        assertEquals(listOf("Bolo da casa"), Sodio.semDadoNoDia(registros))
+        fun produto(nutrientes: String) = OpenFoodFacts.lerProduto(
+            "789", """{"status":1,"product":{"product_name":"Produto","nutriments":{$nutrientes}}}""",
+        )!!
+        assertFalse(Sodio.semDado(produto(""" "energy-kcal_100g":884,"sodium_100g":0 """)))
+        assertTrue(Sodio.semDado(produto(""" "energy-kcal_100g":300 """)))
+        // Corrigir o alimento digitando 0 também informa.
+        val corrigido = corrigirAlimento(bolo, "Bolo da casa", 300.0, 5.0, 40.0, 12.0, null, null, sodio100 = 0.0)
+        assertFalse(Sodio.semDado(corrigido))
+    }
+
+    @Test
     fun alimentoAMaoGuardaFibraESodio() {
         val pao = alimentoFeitoAMao("Pão caseiro", 250.0, 8.0, 50.0, 2.0, null, null, fibra100 = 3.0, sodio100 = 400.0)
         assertEquals(400.0, pao.micros100.sodio, 0.0)

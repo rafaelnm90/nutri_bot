@@ -183,10 +183,13 @@ fun comValoresDeAgora(
         .zip(itens) { a, (_, gramas) -> a to gramas }
 
 /**
- * "0 g" de açúcar digitado não é o mesmo que campo vazio (desconhecido): fica guardado como
- * um valor que arredonda para zero, para as contas saberem que a pessoa informou.
+ * "0" de açúcar ou de sódio informado não é o mesmo que campo vazio (desconhecido): fica
+ * guardado como um valor que arredonda para zero, para as contas saberem que foi informado.
  */
-const val ACUCAR_ZERO_INFORMADO = 0.001
+const val ZERO_INFORMADO = 0.001
+
+/** O valor digitado ou lido do rótulo, com o zero marcado como informado. */
+internal fun zeroInformado(v: Double): Double = if (v <= 0) ZERO_INFORMADO else v
 
 /** Uma refeição guardada com um nome, para lançar de novo com um toque. */
 data class RefeicaoSalva(val nome: String, val itens: List<Pair<Alimento, Double>>) {
@@ -1638,6 +1641,13 @@ object Sodio {
     fun semSalNoDia(registros: List<Registro>): List<String> =
         registros.filter { semSal(it.alimento) }.map { it.alimento.nome }.distinct()
 
+    /** Feito à mão ou lido pelo código de barras sem o sódio: ele falta na conta, não é zero. */
+    fun semDado(a: Alimento): Boolean =
+        (a.origem == ORIGEM_MEU || a.origem == ORIGEM_OFF) && a.micros100.sodio == 0.0
+
+    fun semDadoNoDia(registros: List<Registro>): List<String> =
+        registros.filter { semDado(it.alimento) }.map { it.alimento.nome }.distinct()
+
     /** O sal já foi lançado no dia: o aviso deixa de pedir para lançar de novo. */
     fun salLancado(registros: List<Registro>): Boolean = registros.any { ehSal(it.alimento) }
 }
@@ -1767,14 +1777,16 @@ fun alimentoFeitoAMao(
     prot100 = prot100,
     carb100 = carb100,
     gord100 = gord100,
-    micros100 = Micros(acucar = acucarDigitado(acucar100) ?: 0.0, fibra = fibra100 ?: 0.0, sodio = sodio100 ?: 0.0),
+    micros100 = Micros(
+        acucar = acucar100?.let(::zeroInformado) ?: 0.0,
+        fibra = fibra100 ?: 0.0,
+        sodio = sodio100?.let(::zeroInformado) ?: 0.0,
+    ),
     pedeAgua = Bebidas.pedeAgua(nome),
     porcaoG = porcaoG,
     origem = ORIGEM_MEU,
     codigoBarras = codigoBarras,
 )
-
-private fun acucarDigitado(g: Double?): Double? = g?.let { if (it <= 0) ACUCAR_ZERO_INFORMADO else it }
 
 /**
  * O açúcar que já vem no campo ao corrigir: o da receita incompleta é só uma parte, e salvar sem
@@ -1799,13 +1811,13 @@ fun corrigirAlimento(
     fibra100: Double? = null,
     sodio100: Double? = null,
 ): Alimento {
-    val acucar = acucarDigitado(acucar100)
+    val acucar = acucar100?.let(::zeroInformado)
     // O campo mostra uma casa decimal: 266,666... volta como 266,7 e continua a mesma porção.
     val mesmaPorcao = porcaoG != null && antes.porcaoG != null && abs(porcaoG - antes.porcaoG) < 0.05
     val micros = antes.micros100.copy(
         acucar = acucar ?: antes.micros100.acucar,
         fibra = fibra100 ?: antes.micros100.fibra,
-        sodio = sodio100 ?: antes.micros100.sodio,
+        sodio = sodio100?.let(::zeroInformado) ?: antes.micros100.sodio,
     )
     return antes.copy(
         nome = nome.trim(),
