@@ -1,7 +1,12 @@
 package com.rafaelnm90.calorias
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.net.SocketTimeoutException
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -338,6 +343,22 @@ class UsoTeste {
         assertFalse(avisarJejumCumprido(inicio, 16, inicio + 17 * hora, inicio))
         // Bem depois da meta é jejum esquecido: o cartão pergunta quando voltou a comer.
         assertFalse(avisarJejumCumprido(inicio, 16, inicio + 21 * hora, 0L))
+    }
+
+    @Test
+    fun pedidoCanceladoNaoMostraOErroQueVemDepois() = runBlocking {
+        var rede: Continuation<Unit>? = null
+        var aviso: String? = "nenhum"
+        // Como um pedido preso na rede: cancelar não o interrompe, e o erro chega depois.
+        val pedido = launch(start = CoroutineStart.UNDISPATCHED) {
+            aviso = falhaDoPedido { suspendCoroutine { rede = it } }
+        }
+        pedido.cancel()
+        rede!!.resumeWithException(ErroParaMostrar("Sem internet"))
+        pedido.join()
+        assertEquals("nenhum", aviso)
+        assertEquals("Sem internet", falhaDoPedido { throw ErroParaMostrar("Sem internet") })
+        assertNull(falhaDoPedido { })
     }
 
     @Test

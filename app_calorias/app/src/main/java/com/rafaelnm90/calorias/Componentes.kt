@@ -63,7 +63,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -242,13 +241,8 @@ class Pedidos(private val escopo: CoroutineScope) {
         esperando = mensagem
         atual = escopo.launch {
             try {
-                bloco()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ErroParaMostrar) {
-                falha = PedidoQueFalhou(e.message.orEmpty()) { fazer(mensagem, bloco) }
-            } catch (e: Exception) {
-                falha = PedidoQueFalhou("Algo deu errado: ${e.message}") { fazer(mensagem, bloco) }
+                val motivo = falhaDoPedido(bloco)
+                if (motivo != null) falha = PedidoQueFalhou(motivo) { fazer(mensagem, bloco) }
             } finally {
                 // Cancelado ou trocado por outro pedido, a espera na tela já não é deste.
                 if (atual === coroutineContext[Job]) esperando = null

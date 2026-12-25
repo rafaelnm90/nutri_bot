@@ -1,7 +1,9 @@
 package com.rafaelnm90.calorias
 
 import android.util.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -23,6 +25,21 @@ import java.net.UnknownHostException
 
 /** Falha que a tela mostra como está: o texto já vem pronto para a pessoa. */
 class ErroParaMostrar(mensagem: String) : Exception(mensagem)
+
+/**
+ * Roda um pedido e devolve a mensagem da falha, ou null se deu certo. Cancelado (o botão
+ * Cancelar), o erro que a rede solta depois não vira aviso: o pedido termina como cancelado.
+ */
+suspend fun falhaDoPedido(bloco: suspend () -> Unit): String? =
+    try {
+        bloco()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        if (e is ErroParaMostrar) e.message.orEmpty() else "Algo deu errado: ${e.message}"
+    }
 
 /**
  * O texto de uma falha de conexão, sempre com o motivo técnico no fim: é por ele que um print
