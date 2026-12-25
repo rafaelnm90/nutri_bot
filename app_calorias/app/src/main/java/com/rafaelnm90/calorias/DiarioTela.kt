@@ -145,11 +145,12 @@ fun DiarioTela(
     val gastas = exercicios.sumOf { it.kcal }
     // O basal entra no "Gastas" do resumo (o relatório da IA segue só com o exercício). Hoje ele
     // cresce com a hora, e o resumo se atualiza sozinho com o app aberto.
-    var minutos by remember { mutableIntStateOf(minutosDoDia()) }
-    LaunchedEffect(Unit) {
+    var minutos by remember(dia) { mutableIntStateOf(minutosDoDia()) }
+    LaunchedEffect(dia) {
         while (true) {
             delay(30_000)
-            minutos = minutosDoDia()
+            // Na virada da meia-noite, a troca do dia é do App: aqui só o relógio de hoje.
+            if (dia == hoje()) minutos = minutosDoDia()
         }
     }
     val basalDoDia = remember(versao, dia, perfil) {

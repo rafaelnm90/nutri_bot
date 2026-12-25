@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 
 /*
@@ -117,11 +118,22 @@ fun App() {
     // Voltou ao app num dia novo: quem estava vendo "hoje" passa para o dia novo,
     // senão a comida seria gravada no dia de ontem.
     var ultimoHoje by rememberSaveable { mutableStateOf(hoje()) }
-    LifecycleResumeEffect(Unit) {
+    fun conferirODia() {
         val agora = hoje()
         dia = diaAoVoltar(dia, ultimoHoje, agora)
         ultimoHoje = agora
+    }
+    LifecycleResumeEffect(Unit) {
+        conferirODia()
         onPauseOrDispose { }
+    }
+    // Com o app aberto na virada da meia-noite também: o basal do resumo muda com a hora, e a
+    // tela ficaria com o título "Hoje" e o conteúdo de um dia passado.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            conferirODia()
+        }
     }
 
     // Android 13 em diante: os lembretes só aparecem com a permissão de notificação.
