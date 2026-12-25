@@ -3,6 +3,7 @@ package com.rafaelnm90.calorias
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -1716,4 +1717,37 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         val erro = assertThrows(ConnectException::class.java) { conectar(conexao) }
         assertTrue(erro.message.orEmpty().contains("failed to connect after 15000ms"))
     }
+
+    @Test
+    fun buscasDoDiaADiaAchamOAlimentoCerto() {
+        fun primeiro(termo: String) = Busca.buscar(taco, termo).firstOrNull()?.nome
+        listOf(
+            "arroz branco" to "Arroz, tipo 1, cozido",
+            "açúcar branco" to "Açúcar, refinado",
+            "queijo branco" to "Queijo, minas, frescal",
+            "café preto" to "Café, infusão 10%",
+            "cafezinho" to "Café, infusão 10%",
+            "café sem açúcar" to "Café, infusão 10%",
+            "coca" to "Refrigerante, tipo cola",
+            "coca cola" to "Refrigerante, tipo cola",
+            "goiaba" to "Goiaba, vermelha, com casca, crua",
+            "castanha do pará" to "Castanha-do-Brasil, crua",
+            "bife" to "Carne, bovina, patinho, sem gordura, grelhado",
+            "bife de fígado" to "Carne, bovina, fígado, grelhado",
+            "bife de frango" to "Frango, peito, sem pele, grelhado",
+            "filé de frango" to "Frango, peito, sem pele, grelhado",
+            "filé mignon" to "Carne, bovina, filé mingnon, sem gordura, grelhado",
+            "leite de soja" to "Soja, extrato solúvel, natural, fluido",
+            "mandioquinha" to "Batata, baroa, cozida",
+            "nozes" to "Noz, crua",
+            "suco de laranja" to "Laranja, pêra, suco",
+        ).forEach { (termo, nome) -> assertEquals(termo, nome, primeiro(termo)) }
+        listOf("strogonoff", "kibe", "contrafilé", "carne de porco", "bolacha recheada", "vagens", "amendoins",
+            "hambúrgueres", "quindins", "papaya", "maizena", "molho de soja", "ervilha em lata", "isotônico")
+            .forEach { assertNotNull(it, primeiro(it)) }
+        assertTrue(primeiro("bolacha recheada")!!.contains("recheado"))
+        // A TACO não tem refrigerante zero: melhor não achar do que mostrar o com açúcar.
+        assertNull(primeiro("coca zero"))
+    }
+
 }

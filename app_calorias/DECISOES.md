@@ -107,7 +107,7 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 
 ### Contagem e sinais (pontos 1, 2, 8 e 10)
 
-- Busca: primeiro quem começa pela palavra digitada, com a palavra inteira antes do começo dela ("maçã" antes de "macarrão"); o pronto antes do cru que se come cozido e do pó; depois o que já foi usado, os mais comuns do prato, os preparados e o nome mais curto. Palavras de ligação não contam ("pão de forma"), e há sinônimos (mussarela, macaxeira, aipim, bolacha, peixe).
+- Busca: primeiro quem começa pela palavra digitada, com a palavra inteira antes do começo dela ("maçã" antes de "macarrão"); o pronto antes do cru que se come cozido e do pó; depois o que já foi usado, os mais comuns do prato, os preparados e o nome mais curto. Palavras de ligação não contam ("pão de forma"), e há sinônimos e apelidos do dia a dia que a TACO não escreve (mussarela, macaxeira, aipim, bolacha, peixe, arroz branco, café preto, bife, filé de frango, coca, castanha do pará, strogonoff, kibe...). "Café sem açúcar" acha o café.
 - Na TACO, o cru de cereal, leguminosa, carne e peixe aparece com "Peso cru, antes de cozinhar", e o pó com "Peso do pó, antes de misturar": na busca, na quantidade e no diário (vale para o que já foi lançado).
 - A busca avisa que o leite de vaca da TACO é em pó e que o macarrão é só cru.
 - Atalho "Óleo, azeite ou manteiga do preparo" na tela de adicionar, começando em 10 g (número escolhido pelo app, sem fonte oficial). A IA passa a listar o óleo, o molho e o açúcar do preparo como itens à parte, na foto e na descrição (na correção de um item, não, para não contar duas vezes).
