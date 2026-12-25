@@ -16,7 +16,7 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 | `Ajustes.kt` | Perfil (com fase e início dela) e chave do Gemini nas preferências do celular; a jornada de hábitos (`JornadaAjustes`) no arquivo de preferências à parte `jornada` |
 | `Internet.kt` | `Gemini` (foto, descrição, correção, sugestão, rótulo, relatório e exercício, com cascata de modelos) e `OpenFoodFacts` (código de barras) |
 | `Lembrete.kt` | Os lembretes: WorkManager a cada 30 min e as notificações |
-| `Componentes.kt` | Formato pt-BR, `Cartao`, diálogos de espera e aviso, `CampoNumero`, foto reduzida, `TacoNoApp` |
+| `Componentes.kt` | Formato pt-BR, `Cartao`, `Opcao` (escolha única em quadro, para todas as listas de opção), diálogos de espera e aviso, `CampoNumero`, foto reduzida, `TacoNoApp` |
 | `MainActivity.kt` | Tema e troca de abas (Diário, Peso, Ajustes) e das telas de adicionar e de montar a jornada |
 | `DiarioTela.kt`, `AdicionarTela.kt`, `PesoTela.kt`, `AjustesTela.kt` | As telas |
 | `JornadaTela.kt`, `JornadaCartao.kt` | A tela Montar a jornada e o cartão da jornada no Diário |

@@ -1,6 +1,5 @@
 package com.rafaelnm90.calorias
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -180,7 +177,7 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                 CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg")
                 Spacer(Modifier.height(8.dp))
                 Text("Objetivo", fontWeight = FontWeight.Bold)
-                Objetivo.entries.forEach { o -> OpcaoDaMontagem(o.titulo, objetivo == o) { objetivo = o } }
+                Objetivo.entries.forEach { o -> Opcao(o.titulo, objetivo == o) { objetivo = o } }
                 if (pesoKg > 0 && metaKg > 0) {
                     val diferenca = kotlin.math.abs(pesoKg - metaKg)
                     Spacer(Modifier.height(8.dp))
@@ -214,8 +211,8 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
             Cartao {
                 TituloDoCartao("🩺 Sua saúde")
                 Text(Jornada.PERGUNTA_SAUDE, style = MaterialTheme.typography.bodyMedium)
-                OpcaoDaMontagem("Não, nenhum desses", saude == false) { mudarSaude(false) }
-                OpcaoDaMontagem("Sim, um ou mais desses", saude == true) { mudarSaude(true) }
+                Opcao("Não, nenhum desses", saude == false) { mudarSaude(false) }
+                Opcao("Sim, um ou mais desses", saude == true) { mudarSaude(true) }
                 if (saude == true) {
                     Text(
                         Jornada.TEXTO_MODO_SEGURO,
@@ -352,21 +349,6 @@ private fun TituloDoCartao(texto: String) {
 @Composable
 private fun TextoApagado(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** Botão de rádio com o texto, como o de Ajustes. */
-@Composable
-private fun OpcaoDaMontagem(texto: String, marcada: Boolean, aoEscolher: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = aoEscolher),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = marcada, onClick = aoEscolher)
-        Spacer(Modifier.width(4.dp))
-        Text(texto)
-    }
 }
 
 /**
