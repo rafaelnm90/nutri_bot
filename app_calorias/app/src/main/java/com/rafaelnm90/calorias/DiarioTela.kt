@@ -53,7 +53,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +72,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
@@ -111,7 +109,6 @@ fun DiarioTela(
     val perfil by ajustes.perfil.collectAsStateWithLifecycle()
     val jornadaAjustes = remember { JornadaAjustes.de(contexto) }
     val jornada by jornadaAjustes.salva.collectAsStateWithLifecycle()
-    val escopo = rememberCoroutineScope()
 
     val registros = remember(versao, dia) { banco.registrosDoDia(dia) }
     // Para o "Repetir de ontem": o mesmo que se comeu em cada refeição no dia anterior.
@@ -160,7 +157,7 @@ fun DiarioTela(
     }
 
     var editando by remember { mutableStateOf<Registro?>(null) }
-    var esperando by remember { mutableStateOf<String?>(null) }
+    val pedidos = rememberPedidos()
     var aviso by remember { mutableStateOf<String?>(null) }
     var textoIa by remember { mutableStateOf<Pair<String, String>?>(null) }
     var escolhendoFotoRotulo by remember { mutableStateOf(false) }
@@ -173,18 +170,7 @@ fun DiarioTela(
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes."
             return
         }
-        escopo.launch {
-            esperando = mensagem
-            try {
-                textoIa = titulo to pedido()
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
-            }
-        }
+        pedidos.fazer(mensagem) { textoIa = titulo to pedido() }
     }
 
     fun sugerirRefeicao() {
@@ -224,22 +210,13 @@ fun DiarioTela(
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes."
             return
         }
-        escopo.launch {
-            esperando = "Avaliando o seu treino…"
-            try {
-                val (treino, resposta) = Gemini.estimarExercicio(perfil.chaveGemini, descricao, perfil.pesoKg)
-                if (treino != null) {
-                    banco.adicionarExercicio(dia, treino)
-                    aviso = "✅ Treino registrado: ${treino.descricao}, ${treino.minutos} min, ~${treino.kcal} kcal."
-                } else {
-                    aviso = resposta.ifBlank { "Não entendi o exercício. Descreva de outro jeito (ex.: 40 min de esteira)." }
-                }
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
+        pedidos.fazer("Avaliando o seu treino…") {
+            val (treino, resposta) = Gemini.estimarExercicio(perfil.chaveGemini, descricao, perfil.pesoKg)
+            if (treino != null) {
+                banco.adicionarExercicio(dia, treino)
+                aviso = "✅ Treino registrado: ${treino.descricao}, ${treino.minutos} min, ~${treino.kcal} kcal."
+            } else {
+                aviso = resposta.ifBlank { "Não entendi o exercício. Descreva de outro jeito (ex.: 40 min de esteira)." }
             }
         }
     }
@@ -382,7 +359,7 @@ fun DiarioTela(
         )
     }
     textoIa?.let { (titulo, texto) -> TextoDaIa(titulo, texto) { textoIa = null } }
-    esperando?.let { Esperando(it) }
+    JanelasDosPedidos(pedidos)
     aviso?.let { Aviso(it) { aviso = null } }
 }
 

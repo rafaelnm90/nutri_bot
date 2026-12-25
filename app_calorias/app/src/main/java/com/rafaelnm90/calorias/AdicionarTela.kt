@@ -53,7 +53,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,7 +69,6 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -103,7 +101,6 @@ fun AdicionarTela(
     val ajustes = remember { Ajustes.de(contexto) }
     val perfil by ajustes.perfil.collectAsStateWithLifecycle()
     val versao by banco.versao.collectAsStateWithLifecycle()
-    val escopo = rememberCoroutineScope()
     val taco = remember { TacoNoApp.de(contexto) }
     val categorias = remember { categoriaPorNome(taco) }
 
@@ -123,8 +120,10 @@ fun AdicionarTela(
     var revisando by remember { mutableStateOf(false) }
     var corrigindo by remember { mutableStateOf<Int?>(null) }
     var acrescentando by remember { mutableStateOf(false) }
-    var esperando by remember { mutableStateOf<String?>(null) }
+    val pedidos = rememberPedidos()
     var aviso by remember { mutableStateOf<String?>(null) }
+    // A descrição fica guardada até virar itens: a IA que falha ou não entende não a apaga.
+    var descricao by rememberSaveable { mutableStateOf("") }
     var criandoComCodigo by remember { mutableStateOf<String?>(null) }
     var criando by remember { mutableStateOf(false) }
     var descrevendo by remember { mutableStateOf(false) }
@@ -148,23 +147,14 @@ fun AdicionarTela(
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes (aba Ajustes, no fim da página)."
             return
         }
-        escopo.launch {
-            esperando = mensagem
-            try {
-                val resposta = pedido()
-                if (resposta.itens.isEmpty()) {
-                    aviso = resposta.resposta.ifBlank {
-                        "A IA não reconheceu nenhum alimento. Tente de novo ou busque pelo nome."
-                    }
-                } else {
-                    aoReceber(resposta.itens)
+        pedidos.fazer(mensagem) {
+            val resposta = pedido()
+            if (resposta.itens.isEmpty()) {
+                aviso = resposta.resposta.ifBlank {
+                    "A IA não reconheceu nenhum alimento. Tente de novo ou busque pelo nome."
                 }
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
+            } else {
+                aoReceber(resposta.itens)
             }
         }
     }
@@ -221,23 +211,14 @@ fun AdicionarTela(
             escolhido = salvo
             return
         }
-        escopo.launch {
-            esperando = "Buscando o produto…"
-            try {
-                val produto = OpenFoodFacts.buscar(codigo)
-                if (produto != null) {
-                    // Guardado para a próxima leitura não depender da internet.
-                    banco.salvarMeuAlimento(produto)
-                    escolhido = produto
-                } else {
-                    criandoComCodigo = codigo
-                }
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
+        pedidos.fazer("Buscando o produto…") {
+            val produto = OpenFoodFacts.buscar(codigo)
+            if (produto != null) {
+                // Guardado para a próxima leitura não depender da internet.
+                banco.salvarMeuAlimento(produto)
+                escolhido = produto
+            } else {
+                criandoComCodigo = codigo
             }
         }
     }
@@ -547,8 +528,13 @@ fun AdicionarTela(
     }
     if (descrevendo) {
         Descrever(
+            inicial = descricao,
             aoEnviar = { texto ->
-                pedirIa("Lendo a sua mensagem…", { Gemini.estimarTexto(perfil.chaveGemini, texto) }, ::revisar)
+                descricao = texto
+                pedirIa("Lendo a sua mensagem…", { Gemini.estimarTexto(perfil.chaveGemini, texto) }) { itens ->
+                    descricao = ""
+                    revisar(itens)
+                }
             },
             aoFechar = { descrevendo = false },
         )
@@ -566,7 +552,7 @@ fun AdicionarTela(
             },
         )
     }
-    esperando?.let { Esperando(it) }
+    JanelasDosPedidos(pedidos)
     aviso?.let { Aviso(it) { aviso = null } }
 }
 
@@ -810,8 +796,8 @@ private fun RevisaoIa(
 }
 
 @Composable
-private fun Descrever(aoEnviar: (String) -> Unit, aoFechar: () -> Unit) {
-    var texto by remember { mutableStateOf("") }
+private fun Descrever(inicial: String, aoEnviar: (String) -> Unit, aoFechar: () -> Unit) {
+    var texto by rememberSaveable { mutableStateOf(inicial) }
     AlertDialog(
         onDismissRequest = aoFechar,
         properties = DialogProperties(dismissOnClickOutside = false),

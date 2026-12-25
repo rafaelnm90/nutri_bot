@@ -1,5 +1,8 @@
 package com.rafaelnm90.calorias
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1680,6 +1683,29 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         assertTrue(semEndereco, semEndereco.endsWith("(UnknownHostException: generativelanguage.googleapis.com)"))
         val falha = sugerirCom { _, _, _ -> throw SSLException("certificado recusado") }
         assertTrue(falha, falha.contains("A conexão falhou") && falha.contains("SSLException: certificado recusado"))
+    }
+
+    @Test
+    fun cancelarNaoGastaOsModelosSeguintes() {
+        val original = Gemini.enviar
+        var pedidos = 0
+        try {
+            runBlocking {
+                lateinit var pedido: Job
+                Gemini.enviar = { _, _, _ ->
+                    pedidos++
+                    pedido.cancel()
+                    Resposta(429, "{}")
+                }
+                pedido = launch(start = CoroutineStart.LAZY) {
+                    Gemini.sugerirRefeicao("chave-do-teste", AlvoRefeicao("almoço", 700), Objetivo.PERDER, "nada")
+                }
+                pedido.join()
+            }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertEquals(1, pedidos)
     }
 
     @Test

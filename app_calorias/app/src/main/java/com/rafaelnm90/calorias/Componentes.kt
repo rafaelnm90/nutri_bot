@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -52,13 +54,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -161,29 +169,107 @@ fun Opcao(titulo: String, marcada: Boolean, detalhe: String = "", aoEscolher: ()
     }
 }
 
+/** [aoCancelar] nulo: o que se espera não pode ser interrompido (a cópia de segurança). */
 @Composable
-fun Esperando(mensagem: String) {
-    Dialog(onDismissRequest = {}) {
+fun Esperando(mensagem: String, aoCancelar: (() -> Unit)? = null) {
+    // O voltar do celular também cancela; um toque fora, não.
+    Dialog(
+        onDismissRequest = { aoCancelar?.invoke() },
+        properties = DialogProperties(dismissOnClickOutside = false),
+    ) {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Row(
-                Modifier.padding(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                CircularProgressIndicator(Modifier.size(32.dp))
-                Text(mensagem)
+            Column(Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(32.dp))
+                    Text(mensagem)
+                }
+                if (aoCancelar != null) {
+                    TextButton(onClick = aoCancelar, modifier = Modifier.align(Alignment.End)) { Text("Cancelar") }
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-fun Aviso(mensagem: String, aoFechar: () -> Unit) {
+fun Aviso(mensagem: String, aoTentarDeNovo: (() -> Unit)? = null, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
-        confirmButton = { TextButton(onClick = aoFechar) { Text("OK") } },
+        confirmButton = {
+            if (aoTentarDeNovo == null) {
+                TextButton(onClick = aoFechar) { Text("OK") }
+            } else {
+                TextButton(onClick = {
+                    aoFechar()
+                    aoTentarDeNovo()
+                }) { Text("Tentar de novo") }
+            }
+        },
+        dismissButton = if (aoTentarDeNovo == null) {
+            null
+        } else {
+            { TextButton(onClick = aoFechar) { Text("Fechar") } }
+        },
         text = { Text(mensagem) },
     )
+}
+
+/** Um pedido à internet que falhou, com o jeito de pedir de novo. */
+class PedidoQueFalhou(val mensagem: String, val repetir: () -> Unit)
+
+/**
+ * Os pedidos à internet de uma tela, um por vez: a espera com "Cancelar" e, na falha,
+ * o "Tentar de novo" do mesmo pedido (a foto ou o texto não se perdem).
+ */
+class Pedidos(private val escopo: CoroutineScope) {
+    var esperando by mutableStateOf<String?>(null)
+        private set
+    var falha by mutableStateOf<PedidoQueFalhou?>(null)
+    private var atual: Job? = null
+
+    fun fazer(mensagem: String, bloco: suspend () -> Unit) {
+        atual?.cancel()
+        falha = null
+        esperando = mensagem
+        atual = escopo.launch {
+            try {
+                bloco()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErroParaMostrar) {
+                falha = PedidoQueFalhou(e.message.orEmpty()) { fazer(mensagem, bloco) }
+            } catch (e: Exception) {
+                falha = PedidoQueFalhou("Algo deu errado: ${e.message}") { fazer(mensagem, bloco) }
+            } finally {
+                // Cancelado ou trocado por outro pedido, a espera na tela já não é deste.
+                if (atual === coroutineContext[Job]) esperando = null
+            }
+        }
+    }
+
+    fun cancelar() {
+        atual?.cancel()
+        atual = null
+        esperando = null
+    }
+}
+
+@Composable
+fun rememberPedidos(): Pedidos {
+    val escopo = rememberCoroutineScope()
+    return remember { Pedidos(escopo) }
+}
+
+/** A espera e o aviso de falha dos [pedidos] da tela. */
+@Composable
+fun JanelasDosPedidos(pedidos: Pedidos) {
+    pedidos.esperando?.let { Esperando(it) { pedidos.cancelar() } }
+    pedidos.falha?.let { f -> Aviso(f.mensagem, aoTentarDeNovo = f.repetir) { pedidos.falha = null } }
 }
 
 /** Texto da IA (sugestão, rótulo, relatório) num diálogo com rolagem. */

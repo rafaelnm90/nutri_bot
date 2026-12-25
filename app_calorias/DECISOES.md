@@ -160,3 +160,4 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Nomes compridos aparecem em duas linhas.
 - A água de hoje aparece também no resumo, com o botão do copo.
 - No quadro de nutrientes, o mínimo ainda não alcançado hoje aparece com ⏳, não como erro.
+- A espera da IA e da internet tem "Cancelar" (o voltar também cancela). Quando falha, o aviso oferece "Tentar de novo" com a mesma foto ou o mesmo texto; a descrição digitada fica guardada até virar itens.

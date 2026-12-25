@@ -2,6 +2,7 @@ package com.rafaelnm90.calorias
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -298,6 +299,8 @@ Responda só com JSON:
             var esperaCota: String? = null
             var demoras = 0
             for (modelo in MODELOS) {
+                // Cancelado na tela: não gasta a cota nos modelos seguintes.
+                ensureActive()
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent"
                 val resposta = try {
                     enviar(url, corpo, mapOf("x-goog-api-key" to chave.trim()))
