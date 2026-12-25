@@ -279,6 +279,16 @@ def botao_da_versao_baixada():
     return achar(tela(), "Atualizar para a 1.2", so_texto=True) is not None
 
 
+def descrever_a_tela():
+    for no in tela().iter("node"):
+        texto, ident = no.get("text"), no.get("resource-id") or ""
+        if texto or ident.startswith("android:id/"):
+            print("  na tela:", no.get("package"), ident, texto)
+    log = adb("logcat", "-d").decode(errors="replace").splitlines()
+    do_instalador = [l for l in log if re.search("packageinstaller|InstallSt|PackageInstaller|calorias", l, re.I)]
+    print("\n".join(do_instalador[-40:]))
+
+
 def versao_instalada():
     dados = adb("shell", "dumpsys", "package", PACOTE).decode(errors="replace")
     return re.search(r"versionCode=(\d+)", dados).group(1)
@@ -330,7 +340,10 @@ def conferir_a_atualizacao(pasta, apk_novo):
         foto(pasta, "19-permissao")
         tocar("Cancelar", rolagens=0)
         adb("shell", "appops", "set", PACOTE, "REQUEST_INSTALL_PACKAGES", "allow")
-        # Traz o app de volta, caso a mudança da permissão o tenha fechado.
+        # O Android fecha o app, um instante depois, quando essa permissão muda: reabre do zero
+        # para o toque não cair no meio do fechamento.
+        time.sleep(3)
+        adb("shell", "am", "force-stop", PACOTE)
         adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
         esperar(lambda: achar(tela(), "Atualizar", so_texto=True) is not None, "o quadro depois da permissão")
         tocar("Atualizar", rolagens=0, so_texto=True)
@@ -353,6 +366,11 @@ def conferir_a_atualizacao(pasta, apk_novo):
         tocar("Procurar atualização", rolagens=3, so_texto=True)
         esperar(lambda: achar(tela(), "Você já está na versão mais nova.") is not None, "o aviso de em dia")
         foto(pasta, "21-versao-nova")
+    except SystemExit:
+        # Para saber o que aconteceu: a tela e o que o Android registrou do instalador.
+        foto(pasta, "99-falha")
+        descrever_a_tela()
+        raise
     finally:
         servidor.terminate()
 
