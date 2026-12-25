@@ -450,6 +450,77 @@ class NutricaoTeste {
         assertTrue(taco.none { it.nome.startsWith("Macarrão") && "cozido" in it.nome })
     }
 
+    // --- Proteína, açúcar e jejum ---
+
+    @Test
+    fun proteinaEMinimoETetoSoNoModoSeguro() {
+        val faixa = Faixa(135.0, 165.0)
+        assertEquals("⏳", sinalDaProteina(80.0, faixa, comTeto = false, diaEmCurso = true))
+        assertEquals("❌", sinalDaProteina(80.0, faixa, comTeto = false, diaEmCurso = false))
+        assertEquals("✅", sinalDaProteina(200.0, faixa, comTeto = false, diaEmCurso = false))
+        assertEquals("❌", sinalDaProteina(200.0, faixa, comTeto = true, diaEmCurso = false))
+        assertEquals("✅", sinalDaProteina(150.0, faixa, comTeto = true, diaEmCurso = false))
+    }
+
+    @Test
+    fun acucarDaTacoPeloCarboidratoEDocesSemDado() {
+        fun por100(nome: String) = Acucar.por100(daTaco(nome))
+        assertEquals(8.66, por100("Refrigerante, tipo cola")!!, 0.01)
+        assertTrue(por100("Açúcar, refinado")!! > 99)
+        assertTrue(por100("Laranja, pêra, suco")!! > 5)
+        assertEquals(0.0, por100("Arroz, tipo 1, cozido")!!, 0.0)
+        assertEquals(0.0, por100("Batata, doce, cozida")!!, 0.0)
+        assertEquals(0.0, por100("Biscoito, polvilho doce")!!, 0.0)
+        assertEquals(0.0, por100("Chá, erva-doce, infusão 5%")!!, 0.0)
+        assertEquals(0.0, por100("Corvina de água doce, crua")!!, 0.0)
+        assertNull(por100("Bolo, pronto, chocolate"))
+        assertNull(por100("Biscoito, doce, maisena"))
+        assertNull(por100("Goiaba, doce em pasta"))
+        assertNull(por100("Leite, condensado"))
+        assertNull(por100("Chocolate, ao leite"))
+        for (adocado in listOf(
+            "Paçoca, amendoim", "Pé-de-moleque, amendoim", "Açaí, polpa, com xarope de guaraná e glucose",
+            "Farinha, láctea, de cereais", "Bebida láctea, pêssego", "Leite, fermentado",
+            "Queijo, petit suisse, morango", "Curau, milho verde", "Curau, milho verde, mistura para",
+            "Canjica, com leite integral", "Cereal matinal, milho", "Cereais, mingau, milho, infantil",
+            "Cereais, mistura para vitamina, trigo, cevada e aveia", "Chantilly, spray, com gordura vegetal",
+            "Pamonha, barra para cozimento, pré-cozida",
+        )) {
+            assertNull(adocado, por100(adocado))
+        }
+        // A IA estima o açúcar; no código de barras e nos alimentos da pessoa, zero pode ser falta de dado.
+        val bolo = Alimento("Bolo de banana", 300.0, 5.0, 50.0, 9.0, origem = ORIGEM_IA)
+        assertEquals(0.0, Acucar.por100(bolo)!!, 0.0)
+        assertNull(Acucar.por100(bolo.copy(origem = ORIGEM_MEU)))
+        assertNull(Acucar.por100(Alimento("Refrigerante de uva", 45.0, 0.0, 11.0, 0.0, pedeAgua = true, origem = ORIGEM_OFF)))
+        assertEquals(0.0, Acucar.por100(Alimento("Chocolate zero", 400.0, 8.0, 40.0, 30.0, origem = ORIGEM_OFF))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Peito de frango", 110.0, 23.0, 0.0, 2.0, origem = ORIGEM_MEU))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Purê de batata doce", 90.0, 1.0, 20.0, 0.5, origem = ORIGEM_MEU))!!, 0.0)
+        assertEquals(0.0, Acucar.por100(Alimento("Frango recheado", 180.0, 20.0, 8.0, 8.0, origem = ORIGEM_MEU))!!, 0.0)
+        assertNull(Acucar.por100(Alimento("Biscoito recheado", 470.0, 6.0, 70.0, 20.0, origem = ORIGEM_OFF)))
+        for (doce in listOf(
+            "Mel", "Açúcar mascavo", "Rapadura", "Paçoca", "Pé de moleque", "Bombom", "Wafer de morango",
+            "Creme de avelã", "Leite fermentado", "Bebida láctea", "Granola",
+        )) {
+            assertNull(doce, Acucar.por100(Alimento(doce, 300.0, 5.0, 70.0, 5.0, origem = ORIGEM_OFF)))
+        }
+        assertEquals(0.0, Acucar.por100(Alimento("Granola sem açúcar", 400.0, 10.0, 60.0, 12.0, origem = ORIGEM_OFF))!!, 0.0)
+    }
+
+    @Test
+    fun acucarDoDiaSomaOQueSeSabeEDizOQueFalta() {
+        fun comeu(nome: String, gramas: Double) = Registro(0, "2026-12-25", Refeicao.LANCHES, daTaco(nome), gramas)
+        val dia = Acucar.doDia(
+            listOf(
+                comeu("Refrigerante, tipo cola", 200.0),
+                comeu("Bolo, pronto, chocolate", 60.0),
+                comeu("Bolo, pronto, chocolate", 60.0),
+            )
+        )
+        assertEquals(17.32, dia.gramas, 0.01)
+        assertEquals(listOf("Bolo, pronto, chocolate"), dia.semDado)
+    }
+
     @Test
     fun pedidoDosItensPedeOOleoAParte() {
         var corpo = ""

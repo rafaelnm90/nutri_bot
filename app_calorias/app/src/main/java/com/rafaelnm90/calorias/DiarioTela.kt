@@ -109,10 +109,13 @@ fun DiarioTela(
     val meta = Calculos.metaMacros(metaKcal)
     val total = registros.somar()
     val micros = registros.somarMicros()
+    val acucar = remember(registros) { Acucar.doDia(registros) }
     // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
     val categorias by produceState(emptyMap<String, String>()) {
         value = withContext(Dispatchers.IO) { categoriaPorNome(TacoNoApp.de(contexto)) }
     }
+    // No modo seguro (que inclui doença nos rins), proteína demais continua fora.
+    val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
     val aguaExtra = registros.aguaExtraMl()
     val metaAgua = Calculos.metaAguaMl(perfil) + aguaExtra
@@ -217,8 +220,8 @@ fun DiarioTela(
         if (ehHoje && jornada.ligada) {
             item { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
         }
-        item { Resumo(total, metaKcal, meta, gastas, ehHoje) }
-        item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano)) }
+        item { Resumo(total, metaKcal, meta, gastas, ehHoje, proteinaComTeto) }
+        item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar) }
         if (ehHoje) {
             item {
                 Ferramentas(
@@ -386,7 +389,14 @@ private fun CheckInCartao(fase: Fase, aoEscolherFase: (Fase) -> Unit) {
 }
 
 @Composable
-private fun Resumo(total: Macros, metaKcal: Int, meta: Macros, gastas: Int, ehHoje: Boolean) {
+private fun Resumo(
+    total: Macros,
+    metaKcal: Int,
+    meta: Macros,
+    gastas: Int,
+    ehHoje: Boolean,
+    proteinaComTeto: Boolean,
+) {
     val restantes = metaKcal - total.kcal
     val faixa = Calculos.faixaKcal(metaKcal)
     Cartao {
@@ -434,13 +444,26 @@ private fun Resumo(total: Macros, metaKcal: Int, meta: Macros, gastas: Int, ehHo
         Text("$icone $frase", style = MaterialTheme.typography.bodyMedium, color = cor)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BarraMacro("Proteína", total.prot, Calculos.faixaProt(meta), Modifier.weight(1f))
-            BarraMacro("Carboidratos", total.carb, Calculos.faixaCarb(meta), Modifier.weight(1f))
-            BarraMacro("Gordura", total.gord, Calculos.faixaGord(meta), Modifier.weight(1f))
+            val proteina = Calculos.faixaProt(meta)
+            BarraMacro(
+                nome = "Proteína",
+                valor = total.prot,
+                icone = sinalDaProteina(total.prot, proteina, proteinaComTeto, diaEmCurso = ehHoje),
+                cheia = if (proteinaComTeto) proteina.max else proteina.min,
+                passou = proteinaComTeto && total.prot > proteina.max,
+                alvo = if (proteinaComTeto) {
+                    "${inteiro(proteina.min)} a ${inteiro(proteina.max)} g"
+                } else {
+                    "mín. ${inteiro(proteina.min)} g"
+                },
+                modifier = Modifier.weight(1f),
+            )
+            BarraDaFaixa("Carboidratos", total.carb, Calculos.faixaCarb(meta), Modifier.weight(1f))
+            BarraDaFaixa("Gordura", total.gord, Calculos.faixaGord(meta), Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "O que vale é ficar dentro da faixa: abaixo dela você perde massa magra, e acima acumula gordura.",
+            "A faixa é o alvo do dia. O que muda o peso é a média das semanas: um dia fora não estraga nada.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -456,30 +479,47 @@ private fun RowScope.Numero(valor: String, rotulo: String) {
     }
 }
 
+/** Carboidratos e gordura: a faixa de sempre, com ❌ acima dela. */
 @Composable
-private fun BarraMacro(nome: String, valor: Double, faixa: Faixa, modifier: Modifier) {
-    val icone = when {
-        valor in faixa -> "✅"
-        valor > faixa.max -> "❌"
-        else -> ""
-    }
+private fun BarraDaFaixa(nome: String, valor: Double, faixa: Faixa, modifier: Modifier) {
+    BarraMacro(
+        nome = nome,
+        valor = valor,
+        icone = when {
+            valor in faixa -> "✅"
+            valor > faixa.max -> "❌"
+            else -> ""
+        },
+        cheia = faixa.max,
+        passou = valor > faixa.max,
+        alvo = "${inteiro(faixa.min)} a ${inteiro(faixa.max)} g",
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun BarraMacro(
+    nome: String,
+    valor: Double,
+    icone: String,
+    cheia: Double,
+    passou: Boolean,
+    alvo: String,
+    modifier: Modifier,
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$nome $icone", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
-            progress = { fracao(valor, faixa.max) },
+            progress = { fracao(valor, cheia) },
             modifier = Modifier.fillMaxWidth(),
-            color = if (valor > faixa.max) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            color = if (passou) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             strokeCap = StrokeCap.Round,
         )
         Spacer(Modifier.height(4.dp))
         Text("${inteiro(valor)} g", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-        Text(
-            "${inteiro(faixa.min)} a ${inteiro(faixa.max)} g",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(alvo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -487,9 +527,11 @@ private fun fracao(valor: Double, meta: Double): Float =
     if (meta <= 0) 0f else (valor / meta).toFloat().coerceIn(0f, 1f)
 
 @Composable
-private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
+private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar: AcucarDoDia) {
     var aberto by remember { mutableStateOf(false) }
-    val fora = metas.count { !it.ok(it.ler(micros)) }
+    fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
+    val fora = metas.count { !it.ok(valorDe(it)) }
+    val semAcucar = acucar.semDado.isNotEmpty()
     Cartao {
         Row(
             Modifier
@@ -500,7 +542,8 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
             Column(Modifier.weight(1f)) {
                 Text("🔬 Nutrientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (fora == 0) "Todos dentro da meta" else "$fora fora da meta",
+                    (if (fora == 0) "Todos dentro da meta" else "$fora fora da meta") +
+                        if (semAcucar) " (açúcar incompleto)" else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -509,8 +552,10 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
         if (aberto) {
             Spacer(Modifier.height(8.dp))
             metas.forEach { m ->
-                val valor = m.ler(micros)
+                val valor = valorDe(m)
                 val ok = m.ok(valor)
+                // Sem o açúcar de algum item, abaixo do máximo não dá para dizer que está dentro.
+                val duvida = m.nome == MetasNutrientes.ACUCAR && semAcucar && ok
                 val alvo = when (m.tipo) {
                     TipoMeta.MINIMO -> "mín. ${inteiro(m.valor)} ${m.unidade}"
                     TipoMeta.MAXIMO -> "máx. ${inteiro(m.valor)} ${m.unidade}"
@@ -524,7 +569,7 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "$alvo ${if (ok) "✅" else "❌"}",
+                        "$alvo ${if (duvida) "❔" else if (ok) "✅" else "❌"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -532,14 +577,24 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
                 LinearProgressIndicator(
                     progress = { fracao(valor, m.teto ?: m.valor) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (ok) COR_OK else MaterialTheme.colorScheme.error,
+                    color = if (duvida) COR_AVISO else if (ok) COR_OK else MaterialTheme.colorScheme.error,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     strokeCap = StrokeCap.Round,
                 )
+                if (m.nome == MetasNutrientes.ACUCAR && semAcucar) {
+                    val nomes = acucar.semDado.take(3).joinToString("; ") +
+                        if (acucar.semDado.size > 3) " e mais ${acucar.semDado.size - 3}" else ""
+                    Text(
+                        "Pelo menos isso: não dá para saber o açúcar de $nomes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = COR_AVISO,
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Valores estimados. A tabela TACO não traz açúcar: ele só conta nos itens da IA e do código de barras.",
+                "Valores estimados. A tabela TACO não traz o açúcar: no açúcar, mel, suco e refrigerante dela, o app " +
+                    "conta o carboidrato; nos doces, não dá para saber (❔).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -730,6 +785,7 @@ private fun RefeicaoCartao(
                         aviso(r.alimento)?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
                         }
+                    }
                     Text("${inteiro(r.kcal)} kcal", style = MaterialTheme.typography.bodyMedium)
                 }
             }

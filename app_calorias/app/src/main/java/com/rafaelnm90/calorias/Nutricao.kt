@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 /*
  * Regras de nutrição do app, sem nada de tela nem de Android: metas de calorias,
- * macros, água e micronutrientes, fases da dieta e check-in
+ * macros, água e micronutrientes, o açúcar do dia, fases da dieta e check-in
  * semanal, busca de alimentos (e o aviso do peso cru ou em pó), leitura das
  * respostas da IA, a decisão dos lembretes e a jornada de hábitos (etapas,
  * semanas e a bebida com açúcar achada no diário). Usado pelas telas, pelos
@@ -196,6 +196,17 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
+/**
+ * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
+ * dia em curso e ❌ nos que passaram; acima, ✅. [comTeto]: no modo seguro da jornada,
+ * que inclui doença nos rins, o excesso continua ❌.
+ */
+fun sinalDaProteina(valor: Double, faixa: Faixa, comTeto: Boolean, diaEmCurso: Boolean): String = when {
+    valor < faixa.min -> if (diaEmCurso) "⏳" else "❌"
+    comTeto && valor > faixa.max -> "❌"
+    else -> "✅"
+}
+
 object Calculos {
     private const val META_SEM_PERFIL = 2000
     private const val AGUA_SEM_PERFIL = 2000
@@ -275,13 +286,16 @@ data class MetaNutriente(
 }
 
 object MetasNutrientes {
+    /** O açúcar não vem na TACO: o resumo conta ele à parte (objeto Acucar). */
+    const val ACUCAR = "Açúcar"
+
     /** As metas do nutri_bot, por idade e sexo (DRIs), na ordem em que aparecem no resumo. */
     fun de(p: Perfil, anoAtual: Int): List<MetaNutriente> {
         val idade = p.idade(anoAtual)
         val mulher = p.sexo == Sexo.FEMININO
         return listOf(
             MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra },
-            MetaNutriente("Açúcar", "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
+            MetaNutriente(ACUCAR, "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
             MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
             MetaNutriente(
                 "Cálcio", "🥛", "mg", TipoMeta.MINIMO,
@@ -615,6 +629,100 @@ object Preparo {
     fun vaiParaOFim(a: Alimento, categoria: String? = a.categoria): Boolean =
         aviso(a, categoria) != null ||
             (a.origem == ORIGEM_TACO && categoria == "Ovos e derivados" && cru(partes(a.nome)))
+}
+
+/** O açúcar de um dia: os gramas que se sabem e o que tem açúcar sem dizer quanto. */
+data class AcucarDoDia(val gramas: Double, val semDado: List<String>)
+
+/**
+ * A tabela TACO não traz o açúcar. O que conta é o açúcar livre, como na recomendação da
+ * OMS: o das frutas inteiras, verduras e leite não entra. No açúcar, mel, suco, caldo de
+ * cana e refrigerante da TACO, o carboidrato é o açúcar; nos doces e adoçados não dá para
+ * saber. No código de barras e nos alimentos criados à mão sem o açúcar, o doce e a
+ * bebida adoçada também ficam sem dado.
+ */
+object Acucar {
+    private val TACO_SO_ACUCAR = setOf(
+        "acucar", "mel", "melado", "rapadura", "glicose de milho", "refrigerante", "bebida isotonica",
+    )
+    private val TACO_DOCE = listOf(
+        "achocolatado", "chocolate", "cocada", "doce", "geleia", "maria mole", "marmelada", "quindim", "bolo",
+        "capuccino", "gelatina", "mingau",
+    )
+
+    /** Da TACO, adoçados que o nome não mostra como doce. */
+    private val TACO_ADOCADOS = listOf(
+        "Açaí, polpa, com xarope de guaraná e glucose", "Bebida láctea, pêssego", "Canjica, com leite integral",
+        "Cereais, mingau, milho, infantil", "Cereais, mistura para vitamina, trigo, cevada e aveia",
+        "Cereal matinal, milho", "Chantilly, spray, com gordura vegetal", "Curau, milho verde",
+        "Curau, milho verde, mistura para", "Farinha, láctea, de cereais", "Leite, fermentado", "Paçoca, amendoim",
+        "Pamonha, barra para cozimento, pré-cozida", "Pé-de-moleque, amendoim", "Queijo, petit suisse, morango",
+    ).mapTo(HashSet()) { Busca.normalizar(it) }
+
+    /** Depois destas, "doce" não é açúcar: batata-doce, polvilho doce, erva-doce, água doce. */
+    private val ANTES_DE_DOCE_SEM_ACUCAR = setOf("batata", "polvilho", "erva", "agua")
+
+    private fun temDoce(palavras: List<String>) = palavras.indices.any {
+        palavras[it] == "doce" && palavras.getOrNull(it - 1) !in ANTES_DE_DOCE_SEM_ACUCAR
+    }
+
+    /** Nos alimentos da pessoa e do código de barras, o nome que diz que é doce. */
+    private val DOCES_PELO_NOME = setOf(
+        "acucar", "mel", "melado", "rapadura", "xarope", "calda", "compota", "caramelo", "chocolate",
+        "achocolatado", "bombom", "trufa", "brigadeiro", "beijinho", "cocada", "quindim", "pacoca", "moleque",
+        "goiabada", "marmelada", "geleia", "condensado", "bolo", "biscoito", "bolacha", "wafer", "cookie",
+        "brownie", "rocambole", "panetone", "chocotone", "churros", "donut", "sorvete", "picole", "pudim",
+        "mousse", "musse", "pave", "gelatina", "bala", "jujuba", "pirulito", "marshmallow", "chantilly",
+        "granola", "nutella", "danone", "danoninho", "acai", "curau", "canjica", "pamonha",
+    )
+
+    /** Duas palavras juntas que dizem que é adoçado. */
+    private val DOCES_EM_PAR = listOf(
+        "creme" to "avela", "leite" to "fermentado", "bebida" to "lactea", "farinha" to "lactea",
+        "petit" to "suisse", "cereal" to "matinal",
+    )
+    private val SEM_ACUCAR = setOf("zero", "diet")
+
+    /** Gramas de açúcar em 100 g, ou null quando tem açúcar mas não se sabe quanto. */
+    fun por100(a: Alimento): Double? {
+        if (a.micros100.acucar > 0) return a.micros100.acucar
+        val palavras = Busca.palavras(a.nome)
+        return when (a.origem) {
+            ORIGEM_TACO -> tacoPor100(a, Busca.normalizar(a.nome.substringBefore(",").trim()), palavras)
+            // A IA já estimou o açúcar: zero é zero.
+            ORIGEM_IA -> 0.0
+            else -> if (podeTerAcucar(a, palavras)) null else 0.0
+        }
+    }
+
+    private fun tacoPor100(a: Alimento, primeira: String, palavras: List<String>): Double? = when {
+        primeira in TACO_SO_ACUCAR || "suco" in palavras || (primeira == "cana" && "caldo" in palavras) -> a.carb100
+        Busca.normalizar(a.nome) in TACO_ADOCADOS || TACO_DOCE.any { primeira.startsWith(it) } -> null
+        temDoce(palavras) -> null
+        "calda" in palavras || "condensado" in palavras || "achocolatado" in palavras -> null
+        primeira == "iogurte" && "sabor" in palavras -> null
+        "acucar" in palavras -> null
+        else -> 0.0
+    }
+
+    private fun podeTerAcucar(a: Alimento, palavras: List<String>): Boolean {
+        if (palavras.any { it in SEM_ACUCAR } || palavras.windowed(2).any { it == listOf("sem", "acucar") }) {
+            return false
+        }
+        val doce = temDoce(palavras) || palavras.any { it in DOCES_PELO_NOME } ||
+            DOCES_EM_PAR.any { (x, y) -> x in palavras && y in palavras }
+        return (doce && a.carb100 >= 5) || Jornada.bebidaComAcucar(a)
+    }
+
+    fun doDia(registros: List<Registro>): AcucarDoDia {
+        var gramas = 0.0
+        val semDado = mutableListOf<String>()
+        for (r in registros) {
+            val por100 = por100(r.alimento)
+            if (por100 == null) semDado += r.alimento.nome else gramas += por100 * r.gramas / 100
+        }
+        return AcucarDoDia(gramas, semDado.distinct())
+    }
 }
 
 object Bebidas {
