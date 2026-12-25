@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,14 +29,20 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 
 /*
  * O cartão da jornada de hábitos no Diário, entre o check-in e o Resumo, só no dia de hoje:
- * o convite para montar, a semana da etapa com um toque para corrigir cada dia, as semanas
- * boas seguidas (com a semana passada, que também aceita correção), as trocas e os mantidos
- * numa linha. Tudo é recontado do diário a cada leitura (Nutricao.kt, Jornada.progresso); só
- * a vitória fica gravada.
+ * o convite para montar; a etapa em curso, com a semana (um toque corrige cada dia), as semanas
+ * boas seguidas (com a semana passada, que também aceita correção), o teto da semana, os botões
+ * de hoje nos hábitos que o diário não vê e as trocas; "Começar a próxima" depois da vitória; e
+ * os mantidos, conferidos nos últimos 7 dias. Tudo é recontado do diário a cada leitura
+ * (Nutricao.kt, Jornada); só a vitória fica gravada.
  */
+
+/** O dia que está sendo corrigido, com o hábito dele (a etapa ou um mantido). */
+private data class Correcao(val habito: Habito, val reduzir: Boolean, val dia: DiaDaEtapa)
 
 /**
  * [hojeTexto]: o dia que o Diário mostra, que é sempre o de hoje (o cartão só aparece nele).
@@ -46,29 +54,52 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
     val contexto = LocalContext.current
     val banco = remember { Banco.de(contexto) }
     val jornada = remember { JornadaAjustes.de(contexto) }
+    val ajustes = remember { Ajustes.de(contexto) }
+    val perfil by ajustes.perfil.collectAsStateWithLifecycle()
     val etapa = salva.etapa
     val inicio = salva.inicioEtapa
-    // Em Reduzir (só no modo seguro), o dia na meta é o que fica dentro do teto.
+    // Em Reduzir, o dia na meta é o que fica dentro do teto.
     val reduzir = Jornada.emReduzir(salva)
-    var corrigindo by remember { mutableStateOf<DiaDaEtapa?>(null) }
+    var corrigindo by remember { mutableStateOf<Correcao?>(null) }
     // O primeiro dia da semana passada aberta, e não um sim ou não: se a semana passada muda com
     // o diálogo aberto (a virada para a segunda-feira), ele fecha e não reabre sozinho depois.
     var semanaAberta by remember { mutableStateOf<String?>(null) }
+    var mantidoAberto by remember { mutableStateOf<Habito?>(null) }
     var passando by remember { mutableStateOf(false) }
-    var aviso by remember { mutableStateOf<String?>(null) }
+
+    // A água e as metas do período, para as etapas de água e proteína.
+    fun medidas(de: String, ate: String): MedidasDoDia {
+        val padrao = Calculos.metaKcal(perfil, LocalDate.parse(hojeTexto).year)
+        return MedidasDoDia(
+            aguaMl = banco.aguaEntre(de, ate),
+            metaAguaMl = Calculos.metaAguaMl(perfil),
+            protMinima = banco.metasEntre(de, ate)
+                .mapValues { Calculos.faixaProt(Calculos.metaMacros(it.value)).min },
+            protMinimaPadrao = Calculos.faixaProt(Calculos.metaMacros(padrao)).min,
+        )
+    }
 
     val momento = Jornada.momento(salva)
-    // Relê o período a cada gravação no banco (versao), a cada toque (salva) e na virada do dia.
-    val progresso = remember(versao, salva, hojeTexto) {
+    // Relê o período a cada gravação no banco (versao), a cada toque (salva), na mudança do perfil
+    // (as metas) e na virada do dia.
+    val progresso = remember(versao, salva, hojeTexto, perfil) {
         if (momento == MomentoDaJornada.EM_CURSO && etapa != null && inicio != null) {
+            // Com a data do celular antes do início, a etapa fica no primeiro dia, com os registros dele.
+            val ate = maxOf(inicio, hojeTexto)
             Jornada.progresso(
-                etapa, inicio, hojeTexto,
-                // Com a data do celular antes do início, a etapa fica no primeiro dia, com os registros dele.
-                banco.registrosEntre(inicio, maxOf(inicio, hojeTexto)),
-                Jornada.toquesDo(salva, etapa), salva.seguro, reduzir,
+                etapa, inicio, hojeTexto, banco.registrosEntre(inicio, ate),
+                Jornada.toquesDo(salva, etapa), salva.seguro, reduzir, medidas(inicio, ate),
             )
         } else {
             null
+        }
+    }
+    val mantidos = remember(versao, salva, hojeTexto, perfil) {
+        if (momento == MomentoDaJornada.MONTAR || Jornada.mantidos(salva).isEmpty()) {
+            emptyList()
+        } else {
+            val de = LocalDate.parse(hojeTexto).minusDays(6).toString()
+            Jornada.conferirMantidos(salva, hojeTexto, banco.registrosEntre(de, hojeTexto), medidas(de, hojeTexto))
         }
     }
     val vencidaEm = progresso?.vencidaEm
@@ -90,11 +121,8 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
             }
             momento == MomentoDaJornada.SEM_ETAPA || etapa == null -> {
                 Text("🧭 Jornada de hábitos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Nenhuma etapa em curso por enquanto: as etapas seguintes chegam numa nova versão do app.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                LinhaDosMantidos(salva)
+                Text("Nenhuma etapa em curso.", style = MaterialTheme.typography.bodyMedium)
+                ProximaEtapa(salva) { jornada.proxima() }
             }
             // A vitória aparece já na leitura que a achou, antes de ser gravada.
             momento == MomentoDaJornada.VENCIDA || vencidaEm != null -> {
@@ -113,20 +141,19 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(Jornada.TEXTO_LALLY, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                // Ainda não há próxima etapa: o toque só avisa, sem mudar nada gravado.
-                Button(onClick = { aviso = Jornada.TEXTO_PROXIMA_VERSAO }) { Text("Começar a próxima") }
-                LinhaDosMantidos(salva)
+                ProximaEtapa(salva) { jornada.proxima() }
             }
             progresso != null -> EtapaEmCurso(
                 salva = salva,
                 etapa = etapa,
                 p = progresso,
-                aoTocarDia = { corrigindo = it },
+                aoTocarDia = { corrigindo = Correcao(etapa, reduzir, it) },
                 aoVerSemanaPassada = { semanaAberta = it.dias.first().dia },
                 aoPassar = { passando = true },
+                aoMarcarHoje = { jornada.tocar(hojeTexto, etapa, it) },
             )
         }
+        Mantidos(mantidos) { mantidoAberto = it }
     }
 
     if (etapa != null) {
@@ -137,30 +164,40 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
                 s = s,
                 etapa = etapa,
                 reduzir = reduzir,
-                aoTocarDia = { corrigindo = it },
+                aoTocarDia = { corrigindo = Correcao(etapa, reduzir, it) },
                 aoFechar = { semanaAberta = null },
             )
         }
-        // Vem depois da semana passada para abrir por cima dela.
-        corrigindo?.let { d ->
-            CorrigirDia(
-                d = d,
-                etapa = etapa,
-                reduzir = reduzir,
-                aoEscolher = { estado ->
-                    jornada.tocar(d.dia, etapa, estado)
-                    corrigindo = null
-                },
-                aoFechar = { corrigindo = null },
-            )
-        }
+    }
+    mantidos.firstOrNull { it.habito == mantidoAberto }?.let { c ->
+        SeteDias(c, aoTocarDia = { corrigindo = Correcao(c.habito, c.reduzir, it) }) { mantidoAberto = null }
+    }
+    // Vem depois das semanas para abrir por cima delas.
+    corrigindo?.let { c ->
+        CorrigirDia(
+            d = c.dia,
+            habito = c.habito,
+            reduzir = c.reduzir,
+            aoEscolher = { estado ->
+                jornada.tocar(c.dia.dia, c.habito, estado)
+                corrigindo = null
+            },
+            aoFechar = { corrigindo = null },
+        )
     }
     // Modo seguro: sem contagem de semanas, a pessoa passa de etapa quando quiser.
     if (passando && etapa != null) {
+        val proxima = Jornada.proximaEtapa(salva)
         AlertDialog(
             onDismissRequest = { passando = false },
             title = { Text("Passar de etapa?") },
-            text = { Text("${etapa.titulo} vai para os mantidos. A próxima etapa chega numa nova versão do app.") },
+            text = {
+                Text(
+                    "${etapa.titulo} vai para os mantidos." +
+                        if (proxima != null) " A próxima, ${proxima.titulo}, começa quando você tocar em Começar a próxima."
+                        else ""
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     jornada.vencer(etapa, hojeTexto)
@@ -170,13 +207,29 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
             dismissButton = { TextButton(onClick = { passando = false }) { Text("Cancelar") } },
         )
     }
-    aviso?.let { Aviso(it) { aviso = null } }
+}
+
+/** A próxima etapa, com o toque para começá-la; sem nenhuma, o aviso de que acabaram. */
+@Composable
+private fun ProximaEtapa(salva: JornadaSalva, aoComecar: () -> Unit) {
+    val proxima = Jornada.proximaEtapa(salva)
+    Spacer(Modifier.height(8.dp))
+    if (proxima == null) {
+        Text(
+            if (salva.vencidas.isEmpty()) "Nada a trabalhar: o que você escolheu já está nos mantidos."
+            else Jornada.TEXTO_TUDO_VENCIDO,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    } else {
+        Text("Próxima etapa: ${proxima.titulo}", style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = aoComecar) { Text("Começar a próxima") }
+    }
 }
 
 /**
  * A etapa em curso: a meta, a semana com um toque em cada dia, as semanas boas seguidas (ou,
- * no modo seguro, o botão de passar de etapa), hoje, as trocas e os mantidos. Nada de
- * vermelho: o deslize é laranja e não apaga o que já foi conquistado.
+ * no modo seguro, o botão de passar de etapa), o teto da semana, hoje, os botões de hoje e as
+ * trocas. Nada de vermelho: o deslize é laranja e não apaga o que já foi conquistado.
  */
 @Composable
 private fun EtapaEmCurso(
@@ -186,6 +239,7 @@ private fun EtapaEmCurso(
     aoTocarDia: (DiaDaEtapa) -> Unit,
     aoVerSemanaPassada: (SemanaDaEtapa) -> Unit,
     aoPassar: () -> Unit,
+    aoMarcarHoje: (EstadoDia) -> Unit,
 ) {
     Text(
         "Jornada de hábitos",
@@ -193,7 +247,7 @@ private fun EtapaEmCurso(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-        "🧭 Etapa ${Jornada.numeroDaEtapa(salva)}: ${etapa.titulo}",
+        "🧭 Etapa ${Jornada.numeroDaEtapa(salva)} de ${Jornada.totalDeEtapas(salva)}: ${etapa.titulo}",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
     )
@@ -222,7 +276,7 @@ private fun EtapaEmCurso(
             val corDoToque = MaterialTheme.colorScheme.primary
             Text(
                 buildAnnotatedString {
-                    append(Jornada.textoSemanaPassada(s, etapa))
+                    append(Jornada.textoSemanaPassada(s, etapa, p.reduzir))
                     append(" ")
                     withStyle(SpanStyle(color = corDoToque)) {
                         append(Jornada.TEXTO_VER_SEMANA_PASSADA)
@@ -236,16 +290,35 @@ private fun EtapaEmCurso(
             )
         }
     }
+    Jornada.textoDaSemana(p)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     Text(Jornada.textoHoje(p, salva.seguro), style = MaterialTheme.typography.bodyMedium)
-    if (etapa.troca.isNotEmpty()) {
-        Text("🔄 Trocas: ${etapa.troca}", style = MaterialTheme.typography.bodySmall)
+    // O diário não vê o cigarro, o beliscar nem o comer depois do jantar: o dia é marcado aqui.
+    Jornada.botoesDeHoje(etapa)?.let { (sem, com) ->
+        val marcado = p.hoje.estado.takeIf { p.hoje.tocado }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotaoDoDia("✅ $sem", marcado == EstadoDia.NA_META, Modifier.weight(1f)) { aoMarcarHoje(EstadoDia.NA_META) }
+            BotaoDoDia("🔸 $com", marcado == EstadoDia.DESLIZE, Modifier.weight(1f)) { aoMarcarHoje(EstadoDia.DESLIZE) }
+        }
     }
-    LinhaDosMantidos(salva)
+    if (etapa.troca.isNotEmpty()) {
+        // Na água e na proteína não há o que trocar: é a dica de como bater a meta.
+        val rotulo = if (etapa.grupo == GrupoHabito.CONSTRUIR) "💡 Dica" else "🔄 Trocas"
+        Text("$rotulo: ${etapa.troca}", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun BotaoDoDia(texto: String, marcado: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
+    if (marcado) {
+        Button(aoTocar, modifier) { Text(texto, style = MaterialTheme.typography.labelMedium) }
+    } else {
+        OutlinedButton(aoTocar, modifier) { Text(texto, style = MaterialTheme.typography.labelMedium) }
+    }
 }
 
 /**
- * Os 7 dias de uma semana da etapa, com a letra, o número e o símbolo de cada um. O toque abre
- * a correção do dia; o dia futuro aparece, mas ainda não aceita toque. [hoje] fica em negrito.
+ * Os 7 dias de uma semana, com a letra, o número e o símbolo de cada um. O toque abre a
+ * correção do dia; o dia futuro aparece, mas ainda não aceita toque. [hoje] fica em negrito.
  */
 @Composable
 private fun DiasDaSemana(dias: List<DiaDaEtapa>, hoje: String?, aoTocarDia: (DiaDaEtapa) -> Unit) {
@@ -293,7 +366,7 @@ private fun SemanaPassada(
             Column {
                 DiasDaSemana(s.dias, hoje = null, aoTocarDia = aoTocarDia)
                 Spacer(Modifier.height(8.dp))
-                Text(Jornada.textoSemanaPassada(s, etapa), style = MaterialTheme.typography.bodyMedium)
+                Text(Jornada.textoSemanaPassada(s, etapa, reduzir), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     Jornada.legendaDaSemana(etapa, reduzir),
                     style = MaterialTheme.typography.bodySmall,
@@ -305,21 +378,57 @@ private fun SemanaPassada(
     )
 }
 
-/** Os mantidos ("Já não faço" e as etapas vencidas) numa linha; nada quando não há nenhum. */
+/** Os mantidos ("Já não faço" e as etapas vencidas), uma linha cada; o toque abre os 7 dias. */
 @Composable
-private fun LinhaDosMantidos(salva: JornadaSalva) {
-    Jornada.textoMantidos(salva)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+private fun Mantidos(mantidos: List<Conferencia>, aoAbrir: (Habito) -> Unit) {
+    if (mantidos.isEmpty()) return
+    Spacer(Modifier.height(8.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+    Text(
+        "Mantidos, últimos 7 dias (toque para corrigir)",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    mantidos.forEach { c ->
+        Text(
+            Jornada.textoConferencia(c),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.fillMaxWidth().clickable { aoAbrir(c.habito) }.padding(vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SeteDias(c: Conferencia, aoTocarDia: (DiaDaEtapa) -> Unit, aoFechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("${c.habito.titulo}: últimos 7 dias") },
+        text = {
+            Column {
+                DiasDaSemana(c.dias, hoje = c.dias.lastOrNull()?.dia, aoTocarDia = aoTocarDia)
+                Spacer(Modifier.height(8.dp))
+                Text(Jornada.textoConferencia(c), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    Jornada.legendaDaSemana(c.habito, c.reduzir),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = aoFechar) { Text("Fechar") } },
+    )
 }
 
 /**
- * Correção de um dia da semana da etapa: o toque vale mais que o que o diário achou.
- * [aoEscolher] com null apaga a correção e o dia volta ao que o diário diz. [reduzir]: a
- * etapa está em Reduzir, e os textos falam do teto.
+ * Correção de um dia: o toque vale mais que o que o diário achou. [aoEscolher] com null apaga a
+ * correção e o dia volta ao que o diário diz. [reduzir]: o hábito está em Reduzir, e os textos
+ * falam do teto.
  */
 @Composable
 private fun CorrigirDia(
     d: DiaDaEtapa,
-    etapa: Habito,
+    habito: Habito,
     reduzir: Boolean,
     aoEscolher: (EstadoDia?) -> Unit,
     aoFechar: () -> Unit,
@@ -329,10 +438,14 @@ private fun CorrigirDia(
         title = { Text(tituloDoDia(d.dia)) },
         text = {
             Column {
-                val naMeta = Jornada.rotuloDoDia(etapa, EstadoDia.NA_META, reduzir)
-                val deslize = Jornada.rotuloDoDia(etapa, EstadoDia.DESLIZE, reduzir)
-                Text("Pelo diário: ${Jornada.rotuloDoDia(etapa, d.peloDiario, reduzir)}.")
-                if (d.tocado) Text("Você corrigiu para: ${Jornada.rotuloDoDia(etapa, d.estado, reduzir)}.")
+                val naMeta = Jornada.rotuloDoDia(habito, EstadoDia.NA_META, reduzir)
+                val deslize = Jornada.rotuloDoDia(habito, EstadoDia.DESLIZE, reduzir)
+                if (!Jornada.soPorToque(habito)) {
+                    Text("Pelo diário: ${Jornada.rotuloDoDia(habito, d.peloDiario, reduzir)}.")
+                    if (d.tocado) Text("Você corrigiu para: ${Jornada.rotuloDoDia(habito, d.estado, reduzir)}.")
+                } else if (d.tocado) {
+                    Text("Marcado: ${Jornada.rotuloDoDia(habito, d.estado, reduzir)}.")
+                }
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { aoEscolher(EstadoDia.NA_META) }) {
                     Text("✅ ${naMeta.replaceFirstChar { it.uppercase() }}")
@@ -341,7 +454,9 @@ private fun CorrigirDia(
                     Text("🔸 ${deslize.replaceFirstChar { it.uppercase() }}")
                 }
                 if (d.tocado) {
-                    TextButton(onClick = { aoEscolher(null) }) { Text("Voltar ao que o diário diz") }
+                    TextButton(onClick = { aoEscolher(null) }) {
+                        Text(if (Jornada.soPorToque(habito)) "Apagar a marcação" else "Voltar ao que o diário diz")
+                    }
                 }
             }
         },

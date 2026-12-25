@@ -1864,7 +1864,8 @@ object Taco {
 // --- Jornada de hábitos (DECISOES.md, "Jornada de hábitos") ---
 
 /** Onde o hábito aparece na montagem, e com que botões. */
-enum class GrupoHabito { OBRIGATORIO, CIGARRO, REDUZIR }
+/** CONSTRUIR: água e proteína, que se ganham batendo a meta do dia, e não saindo de algo. */
+enum class GrupoHabito { OBRIGATORIO, CIGARRO, CONSTRUIR, REDUZIR }
 
 /**
  * Os hábitos da jornada, com os textos da tela. O id fica gravado nas
@@ -1942,6 +1943,23 @@ enum class Habito(
         "Surgeon General dos EUA (2010): não há nível sem risco na fumaça do tabaco; Aubin e outros, BMJ (2012); " +
             "Hu e outros, NEJM (2018).",
     ),
+    AGUA(
+        "agua", GrupoHabito.CONSTRUIR, "Água",
+        "A água marcada no app, contra a meta do dia: 35 ml por kg (ou a sua, em Ajustes), mais o volume das " +
+            "bebidas alcoólicas e dos refrigerantes do dia.",
+        "",
+        "Bater a meta de água do dia em pelo menos 5 dias da semana.",
+        "Meta de água do app.",
+        troca = "uma garrafa à vista e um copo antes de cada refeição.",
+    ),
+    PROTEINA(
+        "proteina", GrupoHabito.CONSTRUIR, "Proteína",
+        "A proteína das refeições lançadas, contra o mínimo do dia, o mesmo do Resumo.",
+        "A proteína ajuda a segurar a massa magra na dieta.",
+        "Bater o mínimo de proteína do dia em pelo menos 5 dias da semana.",
+        "Meta de proteína do app.",
+        troca = "ovo, frango, peixe, carne magra, iogurte, queijo branco ou feijão em cada refeição.",
+    ),
     CAFE_CHA_ADOCADO(
         "cafe_cha_adocado", GrupoHabito.REDUZIR, "Café e chá adoçados em casa",
         "Açúcar, mel ou melado no café e no chá.",
@@ -2008,14 +2026,16 @@ enum class Habito(
         "beliscar", GrupoHabito.REDUZIR, "Beliscar entre as refeições",
         "Comer fora das refeições e dos lanches planejados.",
         "",
-        "Comer nos horários das refeições e dos lanches planejados.",
+        "Comer nos horários das refeições e dos lanches planejados. Aqui, até 2 dias por semana fora disso " +
+            "(número sugerido pelo app, sem fonte oficial).",
         "Guia Alimentar (Ministério da Saúde, 2014), passo 5: evitar beliscar nos intervalos. Evidência fraca a moderada.",
     ),
     DEPOIS_JANTAR(
         "depois_jantar", GrupoHabito.REDUZIR, "Comer depois do jantar",
         "O que você come entre o jantar e a hora de dormir.",
         "",
-        "Jantar no horário, com proteína e fibra. Não há teto oficial.",
+        "Jantar no horário, com proteína e fibra. Aqui, até 2 dias por semana comendo depois do jantar (número " +
+            "sugerido pelo app, sem fonte oficial).",
         "Ruddick-Collins e outros, Cell Metabolism (2022): com as mesmas calorias, comer mais cedo deu menos fome; " +
             "Vujović e outros, Cell Metabolism (2022): comer tarde aumentou a fome. Evidência fraca.",
     ),
@@ -2052,6 +2072,8 @@ enum class Escolha(val id: String) {
     REDUZIR("reduzir"),
     /** Só nos obrigatórios: o hábito começa como mantido, sem etapa. */
     JA_NAO_FACO("ja_nao_faco"),
+    /** Só na água e na proteína: entra como etapa. */
+    INCLUIR("incluir"),
     NAO_E_MEU_CASO("nao_e_meu_caso"),
     ;
 
@@ -2084,6 +2106,33 @@ data class DiaDaEtapa(
     val tocado: Boolean,
     /** Depois de hoje: aparece na semana, mas não conta e não aceita toque. */
     val futuro: Boolean,
+    /** Gramas de carne vermelha ou doses de álcool, para os tetos por semana; 0 nos outros. */
+    val quantidade: Double = 0.0,
+)
+
+/** Como uma semana é contada. */
+enum class TipoRegra {
+    /** Nenhum dia com o hábito; 1 deslize por semana é perdoado. */
+    NENHUM_DIA,
+    /** Dentro do teto, ou batendo a meta, em 5 dias ou mais. */
+    CINCO_DIAS_NA_META,
+    /** No máximo [Regra.maximo] dias com o hábito na semana. */
+    DIAS_NA_SEMANA,
+    /** No máximo [Regra.maximo] (gramas ou doses) na semana. */
+    TOTAL_NA_SEMANA,
+}
+
+data class Regra(val tipo: TipoRegra, val maximo: Double = 0.0)
+
+/**
+ * O que a jornada lê além das refeições, para a água e a proteína: a água marcada de cada dia,
+ * a meta de água sem as bebidas e o mínimo de proteína de cada dia (o da meta anotada no dia).
+ */
+data class MedidasDoDia(
+    val aguaMl: Map<String, Int> = emptyMap(),
+    val metaAguaMl: Int = 0,
+    val protMinima: Map<String, Double> = emptyMap(),
+    val protMinimaPadrao: Double = 0.0,
 )
 
 /** Uma semana da etapa: 7 dias seguidos a partir do dia em que a etapa começou. */
@@ -2110,7 +2159,31 @@ data class ProgressoEtapa(
     val hoje: DiaDaEtapa,
     /** A etapa está em Reduzir: o dia na meta é o que fica dentro do teto (os textos dizem isso). */
     val reduzir: Boolean = false,
+    val regra: Regra = Regra(TipoRegra.NENHUM_DIA),
 )
+
+/** Um hábito mantido nos últimos 7 dias: ele continua sendo conferido depois de vencido. */
+data class Conferencia(
+    val habito: Habito,
+    val regra: Regra,
+    val reduzir: Boolean,
+    /** De 6 dias atrás até hoje. */
+    val dias: List<DiaDaEtapa>,
+) {
+    val comOHabito get() = dias.count { it.estado == EstadoDia.DESLIZE }
+    val naMeta get() = dias.count { it.estado == EstadoDia.NA_META }
+    val comDado get() = dias.count { it.estado != EstadoDia.SEM_DADO }
+    val total get() = dias.sumOf { it.quantidade }
+
+    /** Passou do que a regra aceita: a linha pede atenção, sem tirar o que foi conquistado. */
+    val atencao: Boolean
+        get() = when (regra.tipo) {
+            TipoRegra.NENHUM_DIA -> comOHabito > Jornada.DESLIZES_PERDOADOS
+            TipoRegra.CINCO_DIAS_NA_META -> comOHabito > 2
+            TipoRegra.DIAS_NA_SEMANA -> comOHabito > regra.maximo
+            TipoRegra.TOTAL_NA_SEMANA -> total > regra.maximo + 0.05
+        }
+}
 
 /** Hábito escrito pela pessoa em "Outro hábito": Eliminar ou Reduzir. */
 data class OutroHabito(val nome: String, val escolha: Escolha)
@@ -2197,8 +2270,8 @@ object Jornada {
         "esses quilos fazem mal (Hu e outros, NEJM, 2018)."
     const val TEXTO_LALLY = "Vencer a etapa não quer dizer que o hábito já ficou automático: no estudo de Lally e " +
         "outros (2010), isso levou em média 66 dias, de 18 a 254. Por isso ele fica nos mantidos."
-    const val TEXTO_PROXIMA_VERSAO = "A próxima etapa chega numa nova versão do app. Até lá, a etapa vencida " +
-        "fica nos mantidos."
+    const val TEXTO_TUDO_VENCIDO = "Você venceu todas as etapas que escolheu. Os hábitos seguem conferidos nos " +
+        "mantidos."
     /** No modo seguro, no lugar da primeira parada (na gravidez, por exemplo, não é hora de emagrecer). */
     const val TEXTO_PRIMEIRA_PARADA_SEGURO = "Com a sua resposta de saúde, combine a meta de peso com o seu médico."
     /** No fim do cartão do que sai da rotina, depois do álcool: sem botões e sem etapa. */
@@ -2221,6 +2294,11 @@ object Jornada {
      * Habito.BEBIDA_ACUCAR.teto: até 1 copo de 200 ml por dia. Acima dele, o dia é deslize.
      */
     const val TETO_BEBIDA_REDUZIR_ML = 200.0
+
+    /** Os tetos por dia dos outros hábitos a reduzir, os mesmos do texto de cada um. */
+    const val TETO_SUCO_ML = 150.0
+    const val TETO_ACUCAR_XICARA_G = 5.0
+    const val TETO_CAFEINA_MG = 400.0
 
     /** Nomes de bebida que o Bebidas.ehBebida não reconhece (ele só olha a primeira palavra). */
     private val NOMES_DE_BEBIDA = setOf(
@@ -2286,22 +2364,13 @@ object Jornada {
      */
     fun bebidaComAcucar(a: Alimento): Boolean {
         val w = Busca.palavras(a.nome)
-        if (w.isEmpty()) return false
-        if (w.any { it in COMIDA_COM_NOME_DE_BEBIDA || it.startsWith("cocad") }) return false
-        val daJornada = w.any { it in NOMES_DE_BEBIDA } || PARES_DE_BEBIDA.any { (x, y) -> x in w && y in w }
-        if (!(daJornada || a.pedeAgua || Bebidas.ehBebida(a.nome) || Bebidas.pedeAgua(a.nome))) return false
+        if (!ehBebida(a, w)) return false
 
         // "Espumante sem álcool" e "drink sem álcool" são bebida com açúcar; a cerveja sem álcool
         // fica de fora, porque é a troca sugerida para o álcool.
-        val semAlcool = w.indices.any { i ->
-            (w[i] == "sem" || w[i] == "zero") && w.getOrNull(i + 1)?.startsWith("alcool") == true
-        }
         val cerveja = w.any { it.startsWith("cerveja") || it == "chope" || it == "chopp" }
-        if ((Bebidas.temAlcool(a.nome) && (!semAlcool || cerveja)) || pareceAlcool(a)) return false
-        val zero = w.indices.any { i ->
-            w[i] in SEM_ACUCAR && !(w[i] == "zero" && w.getOrNull(i + 1) in ZERO_QUE_NAO_E_ACUCAR)
-        }
-        if (zero || semAcucar(w)) return false
+        if ((Bebidas.temAlcool(a.nome) && (!semAlcool(w) || cerveja)) || pareceAlcool(a)) return false
+        if (temZero(w) || semAcucar(w)) return false
         if (w.first() == "agua" && w.none { it in AGUA_QUE_E_OUTRA_BEBIDA }) return false
         if ("agua" in w && "coco" in w) return false
         if (w.any { it in CAFE }) return false
@@ -2326,6 +2395,20 @@ object Jornada {
         // Na receita incompleta o açúcar é só uma parte: o carboidrato ainda diz se conta.
         val semTotal = acucar <= 0 || a.origem == ORIGEM_RECEITA_INCOMPLETA
         return acucar >= ACUCAR_MINIMO_100 || (semTotal && a.carb100 >= CARBOIDRATO_MINIMO_100)
+    }
+
+    private fun ehBebida(a: Alimento, w: List<String> = Busca.palavras(a.nome)): Boolean {
+        if (w.isEmpty() || w.any { it in COMIDA_COM_NOME_DE_BEBIDA || it.startsWith("cocad") }) return false
+        return w.any { it in NOMES_DE_BEBIDA } || PARES_DE_BEBIDA.any { (x, y) -> x in w && y in w } ||
+            a.pedeAgua || Bebidas.ehBebida(a.nome) || Bebidas.pedeAgua(a.nome)
+    }
+
+    private fun semAlcool(w: List<String>): Boolean = w.indices.any { i ->
+        (w[i] == "sem" || w[i] == "zero") && w.getOrNull(i + 1)?.startsWith("alcool") == true
+    }
+
+    private fun temZero(w: List<String>): Boolean = w.indices.any { i ->
+        w[i] in SEM_ACUCAR && !(w[i] == "zero" && w.getOrNull(i + 1) in ZERO_QUE_NAO_E_ACUCAR)
     }
 
     /** Ingredientes que adoçam uma receita. */
@@ -2363,40 +2446,401 @@ object Jornada {
         return a.kcal100 - explicadas >= KCAL_DE_ALCOOL_MINIMA_100
     }
 
+    // --- O que o diário mostra de cada hábito ---
+
+    /** Hábitos que o diário não vê: a conferência é só por toque. */
+    fun soPorToque(h: Habito) = h == Habito.CIGARRO || h == Habito.BELISCAR || h == Habito.DEPOIS_JANTAR
+
+    private val VEGETAL = setOf("vegetal", "vegetariano", "vegetariana", "vegano", "vegana", "soja")
+
+    private val EMBUTIDOS = setOf(
+        "salsicha", "salsichas", "salsichao", "linguica", "linguicas", "calabresa", "presunto", "apresuntado",
+        "mortadela", "salame", "salaminho", "bacon", "paio", "chourico", "pepperoni", "peperoni", "blanquet",
+    )
+
+    // Antes destas, o embutido é só o tempero ou nem está lá ("sem bacon", "pimenta calabresa").
+    private val SEM_O_EMBUTIDO = setOf("sem", "pimenta", "tempero", "aroma", "caldo")
+
+    // "Sabor bacon" no salgadinho e no miojo é só o gosto; na pizza, é o que vai em cima.
+    private val SO_O_SABOR_DE = setOf(
+        "salgadinho", "salgadinhos", "biscoito", "bolacha", "chips", "miojo", "macarrao", "molho",
+    )
+
+    fun ehEmbutido(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if (w.any { it in VEGETAL }) return false
+        val soOSabor = w.any { it in SO_O_SABOR_DE }
+        val noNome = w.indices.any { i ->
+            val antes = w.getOrNull(i - 1)
+            w[i] in EMBUTIDOS && antes !in SEM_O_EMBUTIDO && !(antes == "sabor" && soOSabor)
+        }
+        // Os pratos que levam linguiça ou bacon de costume.
+        val prato = "feijoada" in w || ("feijao" in w && "tropeiro" in w) || ("virado" in w && "paulista" in w)
+        return noNome || prato || ("peito" in w && "peru" in w && "frango" !in w) ||
+            ("lombo" in w && ("canadense" in w || "defumado" in w)) ||
+            ("toucinho" in w && "defumado" in w)
+    }
+
+    // "Batida" é o drink, menos a de açaí ou com whey, aveia ou leite (sem ser o condensado).
+    private fun vitaminaChamadaDeBatida(w: List<String>): Boolean =
+        w.firstOrNull() == "batida" &&
+            (w.any { it == "acai" || it == "whey" || it == "aveia" || it == "proteina" } ||
+                ("leite" in w && "condensado" !in w))
+
+    fun ehBebidaAlcoolica(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if (semAlcool(w) || vitaminaChamadaDeBatida(w) || !ehBebida(a, w)) return false
+        return Bebidas.temAlcool(a.nome) || pareceAlcool(a)
+    }
+
+    private val BEBIDA_DE_TACA = setOf("vinho", "espumante", "champanhe", "sangria", "quentao", "aperol", "spritz")
+    private val DESTILADOS = setOf(
+        "cachaca", "vodka", "whisky", "uisque", "gin", "rum", "tequila", "conhaque", "aguardente", "licor", "sake",
+    )
+    private val MISTURAS = setOf("tonica", "refrigerante", "coca", "suco", "energetico", "guarana", "agua", "leite")
+
+    /** Doses como as do VIGITEL: 1 lata de cerveja, 1 taça de vinho ou 1 dose de destilado; drink, 1 copo. */
+    fun doses(a: Alimento, ml: Double): Double {
+        val w = Busca.palavras(a.nome)
+        val porDose = when {
+            w.any { it.startsWith("cerveja") || it == "chope" || it == "chopp" } -> 350.0
+            w.any { it in BEBIDA_DE_TACA } -> 150.0
+            w.any { it in DESTILADOS } && w.none { it in MISTURAS } -> 50.0
+            else -> 200.0
+        }
+        return ml / porDose
+    }
+
+    private val DOCES = setOf(
+        "chocolate", "chocolates", "bolo", "bolos", "sorvete", "sorvetes", "picole", "pudim", "brigadeiro",
+        "beijinho", "cajuzinho", "bala", "balas", "bombom", "bombons", "trufa", "brownie", "cookie", "cookies",
+        "pacoca", "goiabada", "marmelada", "mousse", "musse", "pave", "pirulito", "quindim", "churros", "donut",
+        "donuts", "panetone", "chocotone", "moleque", "sobremesa", "wafer",
+    )
+
+    private val SEM_O_DOCE = setOf("sem", "sabor", "aroma")
+
+    // "Bolo de carne" e "torta de frango" são salgados; caqui chocolate é fruta; whey é proteína.
+    private val NAO_E_DOCE = setOf("caqui", "carne", "frango", "salgado", "salgada", "whey")
+
+    /** Sobremesa e doce; a bebida ("chocolate quente", "achocolatado") é da etapa da bebida. */
+    fun ehDoce(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if (w.any { it in NAO_E_DOCE } || ehBebida(a, w)) return false
+        // "Sem chocolate" e "sabor chocolate" (iogurte, whey) não são o doce.
+        if (w.indices.any { i -> (w[i] in DOCES || w[i].startsWith("cocad")) && w.getOrNull(i - 1) !in SEM_O_DOCE }) {
+            return true
+        }
+        val biscoitoRecheado = w.any { it == "biscoito" || it == "bolacha" } && w.any { it.startsWith("rechead") }
+        // "Doce de leite" e "goiaba, doce cascão"; "batata doce" e "peixe de água doce" não.
+        val doce = w.indices.any { i -> w[i] == "doce" && (i == 0 || w.getOrNull(i + 1) in setOf("de", "em", "cascao")) }
+        val torta = "torta" in w && w.any { it in setOf("limao", "maca", "morango", "holandesa", "banana", "doce") }
+        return biscoitoRecheado || doce || torta
+    }
+
+    private val ULTRA = setOf(
+        "salgadinho", "salgadinhos", "doritos", "cheetos", "ruffles", "fandangos", "pringles", "chips", "miojo",
+        "lamen", "nugget", "nuggets", "steak",
+    )
+    private val MARCAS_DE_CONGELADO = setOf("sadia", "seara", "perdigao", "aurora")
+
+    /** Salgadinho de pacote, macarrão instantâneo e congelados prontos (os outros têm hábito próprio). */
+    fun ehUltraprocessado(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        val prontoCongelado = w.any { it == "lasanha" || it == "pizza" || it == "hamburguer" } &&
+            w.any { it.startsWith("congelad") || it in MARCAS_DE_CONGELADO }
+        return w.any { it in ULTRA } || ("macarrao" in w && "instantaneo" in w) || ("cup" in w && "noodles" in w) ||
+            ("sopa" in w && ("instantanea" in w || "pacote" in w)) || prontoCongelado
+    }
+
+    private val FAST_FOOD = setOf(
+        "mcdonald", "mcdonalds", "mcchicken", "bigmac", "whopper", "subway", "habibs", "ifood", "delivery", "xis",
+        "xburger", "xburguer", "xsalada", "xtudo",
+    )
+    private val PARES_DE_FAST_FOOD = listOf(
+        "big" to "mac", "burger" to "king", "bob" to "s", "cachorro" to "quente", "hot" to "dog", "fast" to "food",
+    )
+    private val LANCHE_X = setOf("burger", "burguer", "salada", "tudo", "bacon", "egg", "calabresa", "frango")
+
+    /** Rede de fast food, delivery e lanche de rua, pelo que o nome diz; o resto é o toque. */
+    fun ehDelivery(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        fun seguidas(x: String, y: String) = w.indices.any { w[it] == x && w.getOrNull(it + 1) == y }
+        return w.any { it in FAST_FOOD } || PARES_DE_FAST_FOOD.any { (x, y) -> seguidas(x, y) } ||
+            LANCHE_X.any { seguidas("x", it) }
+    }
+
+    private val FRITOS = setOf(
+        "coxinha", "torresmo", "milanesa", "empanado", "empanada", "empanados", "empanadas", "rissole", "risole",
+        "acaraje", "churros", "passarinho", "tempura",
+    )
+    private val FRITO = setOf("frito", "frita", "fritos", "fritas")
+
+    // Fritos na frigideira, e não por imersão.
+    private val DE_FRIGIDEIRA = setOf("ovo", "ovos", "linguica", "linguicas", "hamburguer", "bisteca", "cebola", "alho")
+    private val SEM_OLEO_DE_IMERSAO = setOf("assado", "assada", "forno", "airfryer", "fryer")
+
+    fun ehFritura(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        // O pastel "cru" da tabela ainda não foi frito.
+        if (w.any { it in SEM_OLEO_DE_IMERSAO || it == "cru" || it == "crua" }) return false
+        if (w.any { it in FRITOS } || ("batata" in w && "palha" in w)) return true
+        if ("pastel" in w) return w.none { it == "nata" || it == "belem" }
+        return w.any { it in FRITO } && w.none { it in DE_FRIGIDEIRA }
+    }
+
+    private val CARNES = setOf(
+        "carne", "carnes", "bife", "bifes", "boi", "bovina", "bovino", "porco", "suina", "suino", "picanha",
+        "alcatra", "contrafile", "patinho", "acem", "musculo", "coxao", "lagarto", "maminha", "fraldinha", "cupim",
+        "costela", "costelinha", "pernil", "lombo", "bisteca", "carneiro", "cordeiro", "almondega", "almondegas",
+        "hamburguer", "charque", "bolonhesa", "bolognesa", "cheeseburger", "mocoto", "buchada", "dobradinha",
+        "barreado", "carreteiro", "sarapatel", "feijoada",
+    )
+    private val PARES_DE_CARNE = listOf(
+        "contra" to "file", "file" to "mignon", "x" to "burger", "x" to "burguer", "vaca" to "atolada",
+        "virado" to "paulista",
+    )
+
+    // Aves, peixes, imitações de carne e temperos.
+    private val NAO_E_VERMELHA = setOf(
+        "frango", "galinha", "galeto", "peru", "ave", "chester", "pato", "peixe", "atum", "sardinha", "salmao",
+        "bacalhau", "tilapia", "merluza", "pescada", "tambaqui", "pacu", "pintado", "camarao", "caranguejo", "soja",
+        "vegetal", "vegetariano", "vegetariana", "vegano", "vegana", "jaca", "caju", "caldo", "tempero", "sabor",
+        "geleia",
+    )
+
+    /** Carne de boi, porco e carneiro; o embutido tem o hábito dele. */
+    fun ehCarneVermelha(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        // Sai só o que é o próprio embutido ("linguiça de porco"): na feijoada e no hambúrguer com
+        // bacon há a carne e o embutido.
+        val oProprioEmbutido = w.firstOrNull() in EMBUTIDOS ||
+            ("lombo" in w && ("canadense" in w || "defumado" in w))
+        if (w.any { it in NAO_E_VERMELHA } || oProprioEmbutido) return false
+        return w.any { it in CARNES } || PARES_DE_CARNE.any { (x, y) -> x in w && y in w }
+    }
+
+    /** A carne em si conta inteira; no prato misturado (pastel, macarrão à bolonhesa), um terço. */
+    fun gramasDeCarne(a: Alimento, gramas: Double): Double {
+        val primeira = Busca.palavras(a.nome).firstOrNull()
+        val carne = primeira in CARNES && primeira != "feijoada"
+        return if (carne || primeira == "contra" || primeira == "file") gramas else gramas / 3
+    }
+
+    private val CAFE_E_CHA = CAFE + setOf("cha", "chimarrao", "mate", "pingado")
+    private val COM_LEITE = setOf("leite", "cappuccino", "capuccino", "capucino", "latte", "mocha", "mocaccino", "pingado")
+    private val ADOCA_A_XICARA = setOf("mel", "melado", "rapadura", "condensado")
+
+    // Sem o açúcar informado, o carboidrato do café e do chá é quase todo açúcar.
+    private fun acucarOuCarboidrato100(a: Alimento) = if (a.micros100.acucar > 0) a.micros100.acucar else a.carb100
+
+    /** Café ou chá adoçado em casa; o chá pronto é bebida com açúcar, e o zero não tem açúcar. */
+    fun ehCafeOuChaAdocado(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if (w.none { it in CAFE_E_CHA } || w.any { it in COMIDA_COM_NOME_DE_BEBIDA }) return false
+        if (w.any { it in CHA_PRONTO } || temZero(w) || semAcucar(w)) return false
+        val noNome = a.adocado || w.any { it.startsWith("acucar") || it.startsWith("adocad") || it in ADOCA_A_XICARA }
+        // Pó e grão de café ainda não são a bebida (o cappuccino em pó já vem adoçado).
+        if (!noNome && w.any { it == "po" || it == "grao" || it == "graos" } && w.none { it in COM_LEITE }) return false
+        // Com leite, a lactose sozinha já passa do mínimo do café puro.
+        val minimo = if (w.any { it in COM_LEITE }) CARBOIDRATO_MINIMO_100 else ACUCAR_MINIMO_100
+        return noNome || acucarOuCarboidrato100(a) >= minimo
+    }
+
+    // O açúcar posto na xícara: com leite, sem a parte da lactose (uns 3 g por 100 ml).
+    private fun acucarDaXicara(a: Alimento, ml: Double): Double {
+        val lactose = if (Busca.palavras(a.nome).any { it in COM_LEITE }) 3.0 else 0.0
+        return maxOf(0.0, acucarOuCarboidrato100(a) - lactose) * ml / 100
+    }
+
+    /** Suco sem açúcar posto (o adoçado é bebida com açúcar); limão e tomate são tempero e salada. */
+    fun ehSuco100(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if ("suco" !in w || w.any { it == "limao" || it == "tomate" || it in COMIDA_COM_NOME_DE_BEBIDA }) return false
+        return !temZero(w) && !bebidaComAcucar(a) && a.carb100 >= 3
+    }
+
+    private val REFRIS = setOf(
+        "refrigerante", "refri", "coca", "pepsi", "fanta", "sprite", "soda", "tonica", "guarana", "kuat", "sukita",
+        "schweppes",
+    )
+    private val ADOCANTE_DE_MESA = setOf("adocante", "sucralose", "stevia", "aspartame", "sacarina")
+
+    fun ehRefriZeroOuAdocante(a: Alimento): Boolean {
+        val w = Busca.palavras(a.nome)
+        if (w.any { it in ADOCANTE_DE_MESA }) return true
+        // "Guaraná em pó" não é refrigerante.
+        return "po" !in w && (temZero(w) || semAcucar(w)) && w.any { it in REFRIS }
+    }
+
+    /** Cafeína estimada em mg, por valores típicos por ml, para o teto de 400 mg (EFSA, 2015). */
+    fun cafeinaMg(a: Alimento, ml: Double): Double {
+        val w = Busca.palavras(a.nome)
+        if (w.any { it.startsWith("descafein") || it in COMIDA_COM_NOME_DE_BEBIDA }) return 0.0
+        if ("sem" in w && "cafeina" in w) return 0.0
+        val porMl = when {
+            w.any { it == "energetico" || it == "monster" || it == "redbull" || it == "tnt" } ||
+                ("red" in w && "bull" in w) || ("energy" in w && "drink" in w) -> 0.32
+            // O pó não é bebida pronta: só o de guaraná entra, e por grama.
+            "po" in w -> if ("guarana" in w) 35.0 else 0.0
+            w.any { it == "expresso" || it == "espresso" || it == "ristretto" } -> 1.3
+            w.any { it in COM_LEITE && it != "leite" } -> 0.3
+            w.any { it in CAFE } -> if ("leite" in w) 0.25 else 0.4
+            "mate" in w || "chimarrao" in w || ("cha" in w && w.any { it == "preto" || it == "verde" }) -> 0.2
+            w.any { it == "coca" || it == "pepsi" } || ("refrigerante" in w && "cola" in w) -> 0.1
+            else -> 0.0
+        }
+        return porMl * ml
+    }
+
+    /** Menos que isto de cafeína (um chocolate, um gole) não conta como "teve cafeína". */
+    private const val CAFEINA_MINIMA_MG = 10.0
+
+    private fun temOHabito(h: Habito, r: Registro): Boolean = when (h) {
+        Habito.BEBIDA_ACUCAR -> bebidaComAcucar(r.alimento)
+        Habito.EMBUTIDOS -> ehEmbutido(r.alimento)
+        Habito.ALCOOL -> ehBebidaAlcoolica(r.alimento)
+        Habito.CAFE_CHA_ADOCADO -> ehCafeOuChaAdocado(r.alimento)
+        Habito.SUCO_100 -> ehSuco100(r.alimento)
+        Habito.DOCES -> ehDoce(r.alimento)
+        Habito.ULTRAPROCESSADOS -> ehUltraprocessado(r.alimento)
+        Habito.DELIVERY -> ehDelivery(r.alimento)
+        Habito.FRITURA -> ehFritura(r.alimento)
+        Habito.CARNE_VERMELHA -> ehCarneVermelha(r.alimento)
+        Habito.REFRI_ZERO -> ehRefriZeroOuAdocante(r.alimento)
+        Habito.ENERGETICO_CAFEINA -> cafeinaMg(r.alimento, r.gramas) >= CAFEINA_MINIMA_MG
+        Habito.CIGARRO, Habito.BELISCAR, Habito.DEPOIS_JANTAR, Habito.AGUA, Habito.PROTEINA -> false
+    }
+
+    /** Doses de álcool ou gramas de carne vermelha do dia, para os tetos por semana; 0 nos outros. */
+    fun quantidadeDoDia(h: Habito, registrosDoDia: List<Registro>): Double = when (h) {
+        Habito.ALCOOL -> registrosDoDia.filter { ehBebidaAlcoolica(it.alimento) }
+            .sumOf { doses(it.alimento, it.gramas) }
+        Habito.CARNE_VERMELHA -> registrosDoDia.filter { ehCarneVermelha(it.alimento) }
+            .sumOf { gramasDeCarne(it.alimento, it.gramas) }
+        else -> 0.0
+    }
+
     /**
-     * O dia pelo diário: sem nenhum registro, sem dado. Só a bebida com açúcar é achada sozinha:
-     * em Eliminar, qualquer gole é deslize; em Reduzir ([reduzir], só no modo seguro), só o que
-     * passa do teto de TETO_BEBIDA_REDUZIR_ML no dia.
+     * O dia pelo diário. Sem nada lançado (na água, sem copo nem comida), sem dado; o cigarro, o
+     * beliscar e o comer depois do jantar o diário não vê. Em [reduzir], nos tetos por dia, o que
+     * passa do teto é deslize; nos tetos por semana, o dia com o hábito já é marcado, e a semana
+     * diz se passou. Na água e na proteína, o deslize é o dia abaixo da meta.
      */
-    fun estadoPeloDiario(habito: Habito, registrosDoDia: List<Registro>, reduzir: Boolean = false): EstadoDia {
-        if (registrosDoDia.isEmpty()) return EstadoDia.SEM_DADO
-        return when (habito) {
-            Habito.BEBIDA_ACUCAR -> {
-                val bebidas = registrosDoDia.filter { bebidaComAcucar(it.alimento) }
-                // Na bebida, os gramas do diário são os ml.
-                val passou = if (reduzir) bebidas.sumOf { it.gramas } > TETO_BEBIDA_REDUZIR_ML else bebidas.isNotEmpty()
-                if (passou) EstadoDia.DESLIZE else EstadoDia.NA_META
+    fun estadoPeloDiario(
+        habito: Habito,
+        registrosDoDia: List<Registro>,
+        reduzir: Boolean = false,
+        aguaMl: Int = 0,
+        metaAguaMl: Int = 0,
+        protMinima: Double = 0.0,
+    ): EstadoDia {
+        if (soPorToque(habito)) return EstadoDia.SEM_DADO
+        if (registrosDoDia.isEmpty() && (habito != Habito.AGUA || aguaMl <= 0)) return EstadoDia.SEM_DADO
+        val deslize = when {
+            habito == Habito.AGUA -> aguaMl < metaAguaMl + registrosDoDia.aguaExtraMl()
+            // Meio grama de folga, para o arredondamento do Resumo não virar deslize.
+            habito == Habito.PROTEINA -> registrosDoDia.sumOf { it.prot } < protMinima - 0.5
+            reduzir && habito == Habito.BEBIDA_ACUCAR ->
+                registrosDoDia.filter { bebidaComAcucar(it.alimento) }.sumOf { it.gramas } > TETO_BEBIDA_REDUZIR_ML
+            reduzir && habito == Habito.SUCO_100 ->
+                registrosDoDia.filter { ehSuco100(it.alimento) }.sumOf { it.gramas } > TETO_SUCO_ML
+            reduzir && habito == Habito.CAFE_CHA_ADOCADO -> registrosDoDia.any {
+                ehCafeOuChaAdocado(it.alimento) && acucarDaXicara(it.alimento, it.gramas) > TETO_ACUCAR_XICARA_G
             }
-            else -> EstadoDia.SEM_DADO
+            reduzir && habito == Habito.ENERGETICO_CAFEINA ->
+                registrosDoDia.sumOf { cafeinaMg(it.alimento, it.gramas) } > TETO_CAFEINA_MG
+            else -> registrosDoDia.any { temOHabito(habito, it) }
+        }
+        return if (deslize) EstadoDia.DESLIZE else EstadoDia.NA_META
+    }
+
+    // --- Semanas e progresso ---
+
+    /** Como as semanas do hábito são contadas, pela escolha da montagem. */
+    fun regra(h: Habito, e: Escolha?): Regra = when {
+        h.grupo == GrupoHabito.CONSTRUIR -> Regra(TipoRegra.CINCO_DIAS_NA_META)
+        e != Escolha.REDUZIR -> Regra(TipoRegra.NENHUM_DIA)
+        else -> when (h) {
+            Habito.BEBIDA_ACUCAR, Habito.CAFE_CHA_ADOCADO, Habito.SUCO_100, Habito.ENERGETICO_CAFEINA ->
+                Regra(TipoRegra.CINCO_DIAS_NA_META)
+            Habito.EMBUTIDOS, Habito.FRITURA -> Regra(TipoRegra.DIAS_NA_SEMANA, 1.0)
+            Habito.ULTRAPROCESSADOS, Habito.DELIVERY, Habito.BELISCAR, Habito.DEPOIS_JANTAR ->
+                Regra(TipoRegra.DIAS_NA_SEMANA, 2.0)
+            Habito.DOCES, Habito.REFRI_ZERO -> Regra(TipoRegra.DIAS_NA_SEMANA, 3.0)
+            Habito.ALCOOL -> Regra(TipoRegra.TOTAL_NA_SEMANA, 2.0)
+            Habito.CARNE_VERMELHA -> Regra(TipoRegra.TOTAL_NA_SEMANA, 500.0)
+            Habito.CIGARRO, Habito.AGUA, Habito.PROTEINA -> Regra(TipoRegra.NENHUM_DIA)
         }
     }
 
     /**
-     * Semana boa: 5 dias ou mais com dado e no máximo 1 deslize (nos de eliminar, 1 é perdoado).
-     * 2 deslizes ou mais: ruim, mesmo com menos de 5 dias com dado. Menos de 5 dias com dado e
-     * no máximo 1 deslize: sem dado, não conta nem quebra. A semana em curso ainda não conta.
+     * Semana boa: 5 dias ou mais com dado e dentro da regra. A ruim zera as seguidas mesmo com
+     * poucos dias, quando já não dá para ser boa (2 deslizes, o teto da semana estourado, 3 dias
+     * fora da meta). Sem dado, não conta nem quebra. A semana em curso ainda não conta.
      */
-    fun avaliarSemana(dias: List<DiaDaEtapa>, completa: Boolean): EstadoSemana {
+    fun avaliarSemana(
+        dias: List<DiaDaEtapa>,
+        completa: Boolean,
+        regra: Regra = Regra(TipoRegra.NENHUM_DIA),
+    ): EstadoSemana {
         if (!completa) return EstadoSemana.EM_CURSO
         val comDado = dias.count { it.estado != EstadoDia.SEM_DADO }
         val deslizes = dias.count { it.estado == EstadoDia.DESLIZE }
-        return when {
+        val naMeta = dias.count { it.estado == EstadoDia.NA_META }
+        val ruim = when (regra.tipo) {
             // Os deslizes vêm antes dos dias lançados: 2 já passam do perdão, seja qual for o
             // resto da semana (DECISOES.md, "Jornada de hábitos").
-            deslizes > DESLIZES_PERDOADOS -> EstadoSemana.RUIM
-            comDado < DIAS_COM_DADO_NA_SEMANA -> EstadoSemana.SEM_DADO
+            TipoRegra.NENHUM_DIA -> deslizes > DESLIZES_PERDOADOS
+            TipoRegra.CINCO_DIAS_NA_META -> deslizes > 7 - DIAS_COM_DADO_NA_SEMANA ||
+                (comDado >= DIAS_COM_DADO_NA_SEMANA && naMeta < DIAS_COM_DADO_NA_SEMANA)
+            TipoRegra.DIAS_NA_SEMANA -> deslizes > regra.maximo
+            TipoRegra.TOTAL_NA_SEMANA -> dias.sumOf { it.quantidade } > regra.maximo + 0.05
+        }
+        val suficiente = if (regra.tipo == TipoRegra.CINCO_DIAS_NA_META) naMeta else comDado
+        return when {
+            ruim -> EstadoSemana.RUIM
+            suficiente < DIAS_COM_DADO_NA_SEMANA -> EstadoSemana.SEM_DADO
             else -> EstadoSemana.BOA
         }
+    }
+
+    private fun porcaoPadrao(h: Habito) = when (h) {
+        Habito.ALCOOL -> 1.0
+        Habito.CARNE_VERMELHA -> 100.0
+        else -> 0.0
+    }
+
+    private fun diaDaEtapa(
+        habito: Habito,
+        d: LocalDate,
+        hoje: LocalDate,
+        porDia: Map<String, List<Registro>>,
+        toques: Map<String, EstadoDia>,
+        reduzir: Boolean,
+        m: MedidasDoDia,
+    ): DiaDaEtapa {
+        val s = d.toString()
+        val futuro = d.isAfter(hoje)
+        val registros = if (futuro) emptyList() else porDia[s].orEmpty()
+        val diario = if (futuro) {
+            EstadoDia.SEM_DADO
+        } else {
+            estadoPeloDiario(
+                habito, registros, reduzir, m.aguaMl[s] ?: 0, m.metaAguaMl, m.protMinima[s] ?: m.protMinimaPadrao,
+            )
+        }
+        val toque = if (futuro) null else toques[s]?.takeIf { it != EstadoDia.SEM_DADO }
+        val quantidade = quantidadeDoDia(habito, registros)
+        return DiaDaEtapa(
+            s, toque ?: diario, diario, toque != null, futuro,
+            when (toque) {
+                EstadoDia.NA_META -> 0.0
+                // Marcado à mão sem nada no diário, conta uma porção comum.
+                EstadoDia.DESLIZE -> maxOf(quantidade, porcaoPadrao(habito))
+                else -> quantidade
+            },
+        )
     }
 
     /**
@@ -2405,7 +2849,8 @@ object Jornada {
      * semana ruim zera as seguidas e semana sem dado só espera; 2 boas seguidas vencem.
      * No modo seguro não há contagem: a pessoa passa de etapa quando quiser.
      * [registros]: os do início da etapa até hoje; [toques]: dia (yyyy-MM-dd) e o estado tocado;
-     * [reduzir]: a etapa está em Reduzir (emReduzir), e o dia na meta é o que fica dentro do teto.
+     * [reduzir]: a etapa está em Reduzir (emReduzir), e o dia na meta é o que fica dentro do teto;
+     * [medidas]: a água e as metas, para as etapas de água e proteína.
      */
     fun progresso(
         habito: Habito,
@@ -2415,19 +2860,15 @@ object Jornada {
         toques: Map<String, EstadoDia>,
         seguro: Boolean,
         reduzir: Boolean = false,
+        medidas: MedidasDoDia = MedidasDoDia(),
     ): ProgressoEtapa {
         val ini = LocalDate.parse(inicio)
         // Relógio do celular antes do início: fica no primeiro dia, sem semana negativa.
         val h = maxOf(LocalDate.parse(hoje), ini)
         val porDia = registros.groupBy { it.dia }
+        val regra = regra(habito, if (reduzir) Escolha.REDUZIR else Escolha.ELIMINAR)
 
-        fun dia(d: LocalDate): DiaDaEtapa {
-            val s = d.toString()
-            val futuro = d.isAfter(h)
-            val diario = if (futuro) EstadoDia.SEM_DADO else estadoPeloDiario(habito, porDia[s].orEmpty(), reduzir)
-            val toque = if (futuro) null else toques[s]?.takeIf { it != EstadoDia.SEM_DADO }
-            return DiaDaEtapa(s, toque ?: diario, diario, toque != null, futuro)
-        }
+        fun dia(d: LocalDate) = diaDaEtapa(habito, d, h, porDia, toques, reduzir, medidas)
 
         val indiceAtual = (ChronoUnit.DAYS.between(ini, h) / 7).toInt()
 
@@ -2436,7 +2877,7 @@ object Jornada {
             return SemanaDaEtapa(
                 numero = k + 1,
                 dias = dias,
-                estado = avaliarSemana(dias, completa = k < indiceAtual),
+                estado = avaliarSemana(dias, completa = k < indiceAtual, regra = regra),
                 diasComDado = dias.count { it.estado != EstadoDia.SEM_DADO },
                 deslizes = dias.count { it.estado == EstadoDia.DESLIZE },
             )
@@ -2458,7 +2899,9 @@ object Jornada {
                 }
             }
         }
-        return ProgressoEtapa(habito, semana(indiceAtual), completas.lastOrNull(), seguidas, vencidaEm, dia(h), reduzir)
+        return ProgressoEtapa(
+            habito, semana(indiceAtual), completas.lastOrNull(), seguidas, vencidaEm, dia(h), reduzir, regra,
+        )
     }
 
     // --- Montagem ---
@@ -2469,6 +2912,8 @@ object Jornada {
             if (seguro) listOf(Escolha.ELIMINAR, Escolha.REDUZIR, Escolha.JA_NAO_FACO)
             else listOf(Escolha.ELIMINAR, Escolha.JA_NAO_FACO)
         GrupoHabito.CIGARRO -> listOf(Escolha.ELIMINAR, Escolha.NAO_E_MEU_CASO)
+        // No modo seguro não há etapa de água nem de proteína (DECISOES.md, "Jornada de hábitos").
+        GrupoHabito.CONSTRUIR -> if (seguro) emptyList() else listOf(Escolha.INCLUIR, Escolha.NAO_E_MEU_CASO)
         GrupoHabito.REDUZIR -> listOf(Escolha.ELIMINAR, Escolha.REDUZIR, Escolha.NAO_E_MEU_CASO)
     }
 
@@ -2484,6 +2929,7 @@ object Jornada {
         // "Jornada de hábitos".
         GrupoHabito.OBRIGATORIO -> if (seguro && h != Habito.ALCOOL) Escolha.REDUZIR else Escolha.ELIMINAR
         GrupoHabito.CIGARRO -> null
+        GrupoHabito.CONSTRUIR -> if (seguro) null else Escolha.INCLUIR
         GrupoHabito.REDUZIR -> Escolha.NAO_E_MEU_CASO
     }
 
@@ -2497,6 +2943,7 @@ object Jornada {
         e == Escolha.ELIMINAR -> "Eliminar"
         e == Escolha.REDUZIR -> "Reduzir"
         e == Escolha.JA_NAO_FACO -> "Já não faço"
+        e == Escolha.INCLUIR -> "Incluir"
         else -> "Não é meu caso"
     }
 
@@ -2509,6 +2956,10 @@ object Jornada {
         escolhas.toMutableMap().apply {
             Habito.entries.filter { it.grupo == GrupoHabito.OBRIGATORIO }.forEach { h ->
                 if (this[h] != Escolha.JA_NAO_FACO) this[h] = escolhaInicial(h, seguro)!!
+            }
+            // Fora do modo seguro, água e proteína aparecem marcadas; a escolha já feita fica.
+            if (!seguro) Habito.entries.filter { it.grupo == GrupoHabito.CONSTRUIR }.forEach { h ->
+                if (this[h] == null) this[h] = Escolha.INCLUIR
             }
         }
 
@@ -2531,9 +2982,29 @@ object Jornada {
         }
     }
 
-    /** A única etapa que existe é a da bebida com açúcar: ela começa se não for "Já não faço". */
-    fun primeiraEtapa(escolhas: Map<Habito, Escolha>): Habito? =
-        Habito.BEBIDA_ACUCAR.takeIf { escolhas[it] == Escolha.ELIMINAR || escolhas[it] == Escolha.REDUZIR }
+    /** O hábito vira etapa. */
+    fun temEtapa(h: Habito, e: Escolha?, seguro: Boolean): Boolean = when (h.grupo) {
+        GrupoHabito.OBRIGATORIO, GrupoHabito.REDUZIR -> e == Escolha.ELIMINAR || e == Escolha.REDUZIR
+        GrupoHabito.CIGARRO -> e == Escolha.ELIMINAR
+        // Quem montou antes de a água e a proteína existirem não respondeu: elas entram.
+        GrupoHabito.CONSTRUIR -> !seguro && e != Escolha.NAO_E_MEU_CASO
+    }
+
+    /**
+     * A ordem das etapas: bebida com açúcar, embutidos, álcool, cigarro, água, proteína e os
+     * hábitos a reduzir, na ordem da montagem (a ordem da enum).
+     */
+    fun plano(s: JornadaSalva): List<Habito> = Habito.entries.filter { temEtapa(it, s.escolhas[it], s.seguro) }
+
+    /** As etapas ainda não vencidas, na ordem. */
+    fun pendentes(s: JornadaSalva): List<Habito> = plano(s).filterNot { jaVencida(s, it) }
+
+    /** A etapa que "Começar a próxima" começa; null quando não sobra nenhuma. */
+    fun proximaEtapa(s: JornadaSalva): Habito? =
+        pendentes(s).firstOrNull { it != s.etapa || s.inicioEtapa == null }
+
+    /** O "M" de "Etapa N de M". */
+    fun totalDeEtapas(s: JornadaSalva): Int = (plano(s) + s.vencidas.map { it.habito }).distinct().size
 
     /**
      * Montar de novo com a mesma etapa em curso e a mesma resposta de saúde guarda o início dela
@@ -2547,8 +3018,9 @@ object Jornada {
     fun jaVencida(s: JornadaSalva, etapa: Habito?): Boolean = etapa != null && s.vencidas.any { it.habito == etapa }
 
     /**
-     * Grava a montagem. Montar de novo com a mesma etapa guarda o início, os toques e a
-     * espera de "Começar a próxima"; etapa vencida nunca volta a contar.
+     * Grava a montagem. Montar de novo com a mesma etapa em curso guarda o início dela e os toques;
+     * a espera de "Começar a próxima" também fica; etapa vencida nunca volta a contar. Sem etapa em
+     * curso (ou com ela fora das escolhas), começa hoje a primeira pendente.
      */
     fun montar(
         atual: JornadaSalva,
@@ -2558,9 +3030,7 @@ object Jornada {
         hoje: String,
     ): JornadaSalva {
         val validas = escolhasValidas(escolhas, seguro)
-        val etapa = primeiraEtapa(validas)
-        val continua = continuaAEtapa(atual, etapa, seguro)
-        return atual.copy(
+        val base = atual.copy(
             ligada = true,
             montada = true,
             seguro = seguro,
@@ -2568,15 +3038,35 @@ object Jornada {
             // A tela já barra, e a regra também: refeição, grupo, sal e água nunca entram como eliminar.
             outros = outros.filterNot { it.escolha == Escolha.ELIMINAR && bloqueioDeEliminar(it.nome) != null }
                 .take(MAX_OUTROS),
-            etapa = etapa,
-            inicioEtapa = when {
-                etapa == null -> null
-                continua -> atual.inicioEtapa
-                else -> hoje
-            },
-            aguardando = jaVencida(atual, etapa) || (continua && atual.aguardando),
-            toques = if (continua) atual.toques else emptyList(),
         )
+        val etapa = atual.etapa
+        // Já venceu e ainda não tocou em "Começar a próxima": continua esperando.
+        if (etapa != null && atual.aguardando && jaVencida(atual, etapa)) return base
+        if (etapa != null && continuaAEtapa(atual, etapa, seguro) && temEtapa(etapa, validas[etapa], seguro) &&
+            !jaVencida(atual, etapa)
+        ) {
+            return base.copy(aguardando = false)
+        }
+        val nova = pendentes(base).firstOrNull()
+        return base.copy(
+            etapa = nova,
+            inicioEtapa = nova?.let { hoje },
+            aguardando = false,
+            // A resposta de saúde mudou e a etapa recomeça com outra meta: os toques dela saem.
+            toques = if (etapa != null && atual.seguro != seguro) {
+                atual.toques.filterNot { it.habito == etapa }
+            } else {
+                atual.toques
+            },
+        )
+    }
+
+    /** "Começar a próxima": a primeira pendente começa hoje; sem nenhuma, fica sem etapa. */
+    fun comProximaEtapa(atual: JornadaSalva, hoje: String): JornadaSalva {
+        val emCurso = atual.etapa != null && atual.inicioEtapa != null && !atual.aguardando
+        if (!atual.montada || emCurso) return atual
+        val nova = proximaEtapa(atual)
+        return atual.copy(etapa = nova, inicioEtapa = nova?.let { hoje }, aguardando = false)
     }
 
     /** Toque num dia; null (ou sem dado) apaga a correção e volta ao que o diário diz. */
@@ -2612,6 +3102,66 @@ object Jornada {
     /** Os "Já não faço" e os vencidos, na ordem da lista. */
     fun mantidos(s: JornadaSalva): List<Habito> =
         Habito.entries.filter { h -> s.escolhas[h] == Escolha.JA_NAO_FACO || s.vencidas.any { it.habito == h } }
+
+    /**
+     * Os mantidos nos últimos 7 dias: vencido ou "Já não faço" continua sendo conferido pelo diário
+     * (ou pelo toque). Na água e na proteína, o dia de hoje abaixo da meta ainda não conta.
+     */
+    fun conferirMantidos(
+        s: JornadaSalva,
+        hoje: String,
+        registros: List<Registro>,
+        medidas: MedidasDoDia = MedidasDoDia(),
+    ): List<Conferencia> {
+        val h = LocalDate.parse(hoje)
+        val porDia = registros.groupBy { it.dia }
+        return mantidos(s).map { habito ->
+            val escolha = s.escolhas[habito]
+            val reduzir = escolha == Escolha.REDUZIR
+            val toques = toquesDo(s, habito)
+            val dias = (6 downTo 0).map {
+                val d = diaDaEtapa(habito, h.minusDays(it.toLong()), h, porDia, toques, reduzir, medidas)
+                val emCurso = habito.grupo == GrupoHabito.CONSTRUIR && d.dia == hoje && !d.tocado
+                if (emCurso && d.estado == EstadoDia.DESLIZE) d.copy(estado = EstadoDia.SEM_DADO) else d
+            }
+            Conferencia(habito, regra(habito, escolha), reduzir, dias)
+        }
+    }
+
+    /** A linha de um mantido: "✅ Bebida com açúcar: nenhum dia". */
+    fun textoConferencia(c: Conferencia): String {
+        val simbolo = when {
+            c.comDado == 0 -> "⚪"
+            c.atencao -> "🔸"
+            else -> "✅"
+        }
+        val texto = when {
+            c.comDado == 0 -> if (soPorToque(c.habito)) "sem resposta, toque para marcar" else "nada lançado"
+            c.regra.tipo == TipoRegra.CINCO_DIAS_NA_META && c.habito.grupo == GrupoHabito.CONSTRUIR ->
+                "${c.naMeta} de ${dias(c.comDado)} na meta"
+            c.regra.tipo == TipoRegra.CINCO_DIAS_NA_META -> "${dias(c.comOHabito)} acima do teto"
+            c.regra.tipo == TipoRegra.DIAS_NA_SEMANA -> "${dias(c.comOHabito)}, o teto é ${numero(c.regra.maximo)}"
+            c.regra.tipo == TipoRegra.TOTAL_NA_SEMANA ->
+                "${quantidade(c.habito, c.total)}, o teto é ${quantidade(c.habito, c.regra.maximo)}"
+            c.comOHabito == 0 -> "nenhum dia"
+            else -> dias(c.comOHabito)
+        }
+        return "$simbolo ${c.habito.titulo}: $texto"
+    }
+
+    private fun dias(n: Int) = if (n == 1) "1 dia" else "$n dias"
+
+    // Uma casa, com vírgula, e sem ",0" (pt-BR).
+    private fun numero(v: Double): String {
+        val t = (v * 10).roundToInt()
+        return if (t % 10 == 0) "${t / 10}" else "${t / 10},${t % 10}"
+    }
+
+    private fun quantidade(h: Habito, v: Double): String = when {
+        h == Habito.CARNE_VERMELHA -> "${v.roundToInt()} g"
+        v > 1.0001 -> "${numero(v)} doses"
+        else -> "${numero(v)} dose"
+    }
 
     /** O que o pedido de Sugerir refeição manda evitar: o eliminado (e o "Já não faço"), com a jornada ligada. */
     fun evitarNaSugestao(s: JornadaSalva): List<String> {
@@ -2709,15 +3259,40 @@ object Jornada {
 
     // --- Textos do cartão e da montagem ---
 
+    // Como o dia sem e com o hábito aparece; na água e na proteína, na meta ou abaixo dela.
+    private fun rotulosDoDia(h: Habito): Pair<String, String> = when (h) {
+        Habito.BEBIDA_ACUCAR -> "sem bebida com açúcar" to "teve bebida com açúcar"
+        Habito.EMBUTIDOS -> "sem embutido" to "teve embutido"
+        Habito.ALCOOL -> "sem álcool" to "teve álcool"
+        Habito.CIGARRO -> "não fumou" to "fumou"
+        Habito.AGUA -> "bateu a meta de água" to "abaixo da meta de água"
+        Habito.PROTEINA -> "bateu a proteína" to "abaixo da proteína"
+        Habito.CAFE_CHA_ADOCADO -> "sem café ou chá adoçado" to "teve café ou chá adoçado"
+        Habito.SUCO_100 -> "sem suco" to "teve suco"
+        Habito.DOCES -> "sem doce" to "teve doce"
+        Habito.ULTRAPROCESSADOS -> "sem ultraprocessado" to "teve ultraprocessado"
+        Habito.DELIVERY -> "sem delivery nem fast food" to "teve delivery ou fast food"
+        Habito.FRITURA -> "sem fritura" to "teve fritura"
+        Habito.CARNE_VERMELHA -> "sem carne vermelha" to "teve carne vermelha"
+        Habito.BELISCAR -> "não beliscou" to "beliscou"
+        Habito.DEPOIS_JANTAR -> "nada depois do jantar" to "comeu depois do jantar"
+        Habito.REFRI_ZERO -> "sem refri zero nem adoçante" to "teve refri zero ou adoçante"
+        Habito.ENERGETICO_CAFEINA -> "sem cafeína" to "teve cafeína"
+    }
+
     /**
-     * Como o dia aparece. "Nas refeições" porque a água do copo e os exercícios não contam.
-     * Em Reduzir ([reduzir]), a meta é o teto.
+     * Como o dia aparece. "Nas refeições" porque a água do copo e os exercícios não contam. Nos
+     * tetos por dia em Reduzir ([reduzir]), a meta é o teto.
      */
     fun rotuloDoDia(h: Habito, e: EstadoDia, reduzir: Boolean = false): String = when {
-        e == EstadoDia.SEM_DADO -> "nada lançado nas refeições"
-        reduzir -> if (e == EstadoDia.NA_META) "dentro do teto" else "passou do teto"
-        h == Habito.BEBIDA_ACUCAR -> if (e == EstadoDia.NA_META) "sem bebida com açúcar" else "teve bebida com açúcar"
-        else -> if (e == EstadoDia.NA_META) "dentro da meta" else "fora da meta"
+        e == EstadoDia.SEM_DADO -> when {
+            soPorToque(h) -> "sem resposta"
+            h == Habito.AGUA -> "nada marcado"
+            else -> "nada lançado nas refeições"
+        }
+        reduzir && h.grupo != GrupoHabito.CONSTRUIR && regra(h, Escolha.REDUZIR).tipo == TipoRegra.CINCO_DIAS_NA_META ->
+            if (e == EstadoDia.NA_META) "dentro do teto" else "passou do teto"
+        else -> rotulosDoDia(h).let { if (e == EstadoDia.NA_META) it.first else it.second }
     }
 
     /**
@@ -2728,8 +3303,8 @@ object Jornada {
         val naMeta = rotuloDoDia(h, EstadoDia.NA_META, reduzir)
         // Depois de "sem bebida com açúcar", basta "teve".
         val deslize = if (!reduzir && h == Habito.BEBIDA_ACUCAR) "teve" else rotuloDoDia(h, EstadoDia.DESLIZE, reduzir)
-        return "✅ $naMeta, 🔸 $deslize, ⚪ ${rotuloDoDia(h, EstadoDia.SEM_DADO)}, · ainda não chegou. " +
-            "Toque num dia para corrigir."
+        val toque = if (soPorToque(h)) "Toque num dia para marcar." else "Toque num dia para corrigir."
+        return "✅ $naMeta, 🔸 $deslize, ⚪ ${rotuloDoDia(h, EstadoDia.SEM_DADO)}, · ainda não chegou. $toque"
     }
 
     /** Sem vermelho e sem "falhou": o deslize é laranja. */
@@ -2751,6 +3326,7 @@ object Jornada {
         val etapa = s.etapa ?: return ""
         val nome = etapa.titulo.lowercase()
         return when {
+            etapa.grupo == GrupoHabito.CONSTRUIR -> "Meta: ${etapa.teto.replaceFirstChar { it.lowercase() }}"
             emReduzir(s) -> "Meta: reduzir. ${etapa.teto}"
             s.seguro -> "Meta: nenhum dia com $nome."
             else -> "Meta: nenhum dia com $nome. Um deslize por semana é perdoado."
@@ -2760,11 +3336,37 @@ object Jornada {
     /** Depois da linha "Semana passada": o toque nela abre os 7 dias da semana que fechou. */
     const val TEXTO_VER_SEMANA_PASSADA = "Toque para ver os dias e corrigir."
 
-    fun textoSemanaPassada(semana: SemanaDaEtapa, h: Habito): String = when (semana.estado) {
-        EstadoSemana.BOA -> "Semana passada: boa."
-        EstadoSemana.RUIM -> "Semana passada: ${semana.deslizes} dias com ${h.titulo.lowercase()}; a contagem recomeça."
-        else -> "Semana passada: ${semana.diasComDado} ${if (semana.diasComDado == 1) "dia lançado" else "dias lançados"}; " +
-            "ela não conta nem atrapalha."
+    fun textoSemanaPassada(semana: SemanaDaEtapa, h: Habito, reduzir: Boolean = false): String {
+        val regra = regra(h, if (reduzir) Escolha.REDUZIR else Escolha.ELIMINAR)
+        return when (semana.estado) {
+            EstadoSemana.BOA -> "Semana passada: boa."
+            EstadoSemana.RUIM -> "Semana passada: " + when (regra.tipo) {
+                TipoRegra.NENHUM_DIA -> "${dias(semana.deslizes)} com ${h.titulo.lowercase()}"
+                TipoRegra.CINCO_DIAS_NA_META -> if (h.grupo == GrupoHabito.CONSTRUIR) {
+                    "${dias(semana.dias.count { it.estado == EstadoDia.NA_META })} na meta"
+                } else {
+                    "${dias(semana.deslizes)} acima do teto"
+                }
+                TipoRegra.DIAS_NA_SEMANA ->
+                    "${dias(semana.deslizes)} com ${h.titulo.lowercase()}, o teto é ${numero(regra.maximo)}"
+                TipoRegra.TOTAL_NA_SEMANA ->
+                    "${quantidade(h, semana.dias.sumOf { it.quantidade })}, o teto é ${quantidade(h, regra.maximo)}"
+            } + "; a contagem recomeça."
+            else -> {
+                val (um, varios) = if (soPorToque(h)) "dia marcado" to "dias marcados" else "dia lançado" to "dias lançados"
+                "Semana passada: ${semana.diasComDado} ${if (semana.diasComDado == 1) um else varios}; " +
+                    "ela não conta nem atrapalha."
+            }
+        }
+    }
+
+    /** "Nesta semana: 2 de até 3 dias com doces", nos tetos por semana; null nos outros. */
+    fun textoDaSemana(p: ProgressoEtapa): String? = when (p.regra.tipo) {
+        TipoRegra.DIAS_NA_SEMANA ->
+            "Nesta semana: ${p.atual.deslizes} de até ${dias(p.regra.maximo.toInt())} com ${p.habito.titulo.lowercase()}."
+        TipoRegra.TOTAL_NA_SEMANA -> "Nesta semana: ${quantidade(p.habito, p.atual.dias.sumOf { it.quantidade })} " +
+            "de até ${quantidade(p.habito, p.regra.maximo)}."
+        else -> null
     }
 
     fun textoHoje(p: ProgressoEtapa, seguro: Boolean): String {
@@ -2772,38 +3374,48 @@ object Jornada {
         val rotulo = rotuloDoDia(p.habito, d.estado, p.reduzir)
         val simbolo = simboloDoDia(d)
         return when {
-            d.tocado -> "Hoje: $rotulo $simbolo (corrigido por você)"
+            d.tocado -> "Hoje: $rotulo $simbolo" + if (soPorToque(p.habito)) "" else " (corrigido por você)"
+            // A água e a proteína ainda dá tempo de bater até o fim do dia.
+            p.habito.grupo == GrupoHabito.CONSTRUIR && d.estado == EstadoDia.DESLIZE -> "Hoje, até agora: $rotulo ⏳"
             d.estado == EstadoDia.NA_META -> "Hoje, até agora: $rotulo $simbolo"
             d.estado == EstadoDia.SEM_DADO -> "Hoje: ainda $rotulo $simbolo"
-            seguro -> "Hoje: $rotulo $simbolo"
+            seguro || p.regra.tipo != TipoRegra.NENHUM_DIA -> "Hoje: $rotulo $simbolo"
             p.atual.deslizes <= DESLIZES_PERDOADOS -> "Hoje: $rotulo $simbolo. Um deslize por semana é perdoado."
             else -> "Hoje: $rotulo $simbolo. A próxima semana é uma nova chance."
         }
     }
 
-    /** "Mantidos: ..." numa linha; null quando não há nenhum. */
-    fun textoMantidos(s: JornadaSalva): String? {
-        val m = mantidos(s)
-        return if (m.isEmpty()) null else "Mantidos: ${m.joinToString(", ") { it.titulo }}."
+    /** Os botões de hoje nos hábitos que só o toque vê: sem o hábito e com ele. */
+    fun botoesDeHoje(h: Habito): Pair<String, String>? = when (h) {
+        Habito.CIGARRO -> "Hoje não fumei" to "Fumei hoje"
+        Habito.BELISCAR -> "Não belisquei" to "Belisquei"
+        Habito.DEPOIS_JANTAR -> "Nada depois do jantar" to "Comi depois do jantar"
+        else -> null
     }
 
     /**
-     * O fim da montagem: o que acontece ao tocar em "Começar a jornada". [vencida]: a etapa já
-     * foi vencida (jaVencida) e não volta a contar.
+     * O fim da montagem: o que acontece ao salvar. [depois] é a montagem já feita com as escolhas
+     * ([montar]), e [antes], a gravada.
      */
-    fun textoDaEtapaNaMontagem(etapa: Habito?, seguro: Boolean, continua: Boolean, vencida: Boolean = false): String {
-        val nome = etapa?.titulo?.lowercase()
-        return when {
-            etapa == null -> "A bebida com açúcar já está nos mantidos. A próxima etapa chega numa nova versão do app."
-            vencida -> "A etapa da $nome já foi vencida e está nos mantidos. A próxima etapa chega numa nova " +
-                "versão do app."
-            continua -> "A etapa em curso continua de onde está."
-            seguro -> "A Etapa 1 é a $nome e começa hoje. No modo seguro, você passa de etapa quando quiser."
-            else -> "A Etapa 1 é a $nome e começa hoje. Você vence a etapa com 2 semanas boas seguidas: 5 dias ou " +
-                "mais lançados no diário e no máximo 1 dia com $nome. Dia sem nada lançado não conta nem " +
-                "atrapalha, mas 2 dias com $nome na mesma semana recomeçam a contagem. Depois, a próxima " +
-                "etapa espera o seu toque."
+    fun textoDaEtapaNaMontagem(antes: JornadaSalva, depois: JornadaSalva): String {
+        val plano = plano(depois)
+        val etapa = depois.etapa
+        val agora = when {
+            plano.isEmpty() -> "Nada a trabalhar: o que você escolheu já está nos mantidos."
+            etapa == null || (depois.aguardando && pendentes(depois).isEmpty()) -> TEXTO_TUDO_VENCIDO
+            depois.aguardando -> "A etapa \"${etapa.titulo}\" já foi vencida: no Diário, toque em \"Começar a próxima\"."
+            antes.montada && antes.etapa == etapa && antes.inicioEtapa == depois.inicioEtapa ->
+                "A etapa em curso, \"${etapa.titulo}\", continua de onde está."
+            else -> "Hoje começa a etapa \"${etapa.titulo}\". " + if (depois.seguro) {
+                "No modo seguro, você passa de etapa quando quiser."
+            } else {
+                "Você vence cada etapa com 2 semanas boas seguidas, cada uma com 5 dias ou mais lançados " +
+                    "(ou marcados), e a próxima espera o seu toque."
+            }
         }
+        if (plano.isEmpty()) return agora
+        val ordem = plano.mapIndexed { i, h -> "${i + 1}. ${h.titulo}" + if (jaVencida(depois, h)) " (vencida)" else "" }
+        return "$agora\n\nA ordem das etapas: ${ordem.joinToString("; ")}."
     }
 
     // --- Preferências em texto (JSON) ---

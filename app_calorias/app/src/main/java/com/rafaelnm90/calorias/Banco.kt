@@ -311,6 +311,11 @@ class Banco private constructor(contexto: Context) :
             if (c.moveToNext()) c.getInt(0) else 0
         }
 
+    /** A água de cada dia do período, para a etapa da água da jornada. */
+    fun aguaEntre(inicio: String, fim: String): Map<String, Int> =
+        readableDatabase.rawQuery("SELECT dia, ml FROM agua WHERE dia BETWEEN ? AND ?", arrayOf(inicio, fim))
+            .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
+
     fun somarAgua(dia: String, ml: Int) {
         val total = (aguaMl(dia) + ml).coerceAtLeast(0)
         writableDatabase.insertWithOnConflict(
