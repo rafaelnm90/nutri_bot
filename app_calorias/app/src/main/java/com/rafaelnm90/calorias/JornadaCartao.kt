@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -37,7 +39,7 @@ import java.time.LocalDate
  * o convite para montar; a etapa em curso, com a semana (um toque corrige cada dia), as semanas
  * boas seguidas (com a semana passada, que também aceita correção), o teto da semana, os botões
  * de hoje nos hábitos que o diário não vê e as trocas; "Começar a próxima" depois da vitória; e
- * os mantidos, conferidos nos últimos 7 dias. Tudo é recontado do diário a cada leitura
+ * os mantidos numa linha, conferidos nos últimos 7 dias. Tudo é recontado do diário a cada leitura
  * (Nutricao.kt, Jornada); só a vitória fica gravada.
  */
 
@@ -64,7 +66,7 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
     // O primeiro dia da semana passada aberta, e não um sim ou não: se a semana passada muda com
     // o diálogo aberto (a virada para a segunda-feira), ele fecha e não reabre sozinho depois.
     var semanaAberta by remember { mutableStateOf<String?>(null) }
-    var mantidoAberto by remember { mutableStateOf<Habito?>(null) }
+    var mantidosAbertos by remember { mutableStateOf(false) }
     var passando by remember { mutableStateOf(false) }
 
     // A água e as metas do período, para as etapas de água e proteína.
@@ -153,7 +155,7 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
                 aoMarcarHoje = { jornada.tocar(hojeTexto, etapa, it) },
             )
         }
-        Mantidos(mantidos) { mantidoAberto = it }
+        LinhaDosMantidos(mantidos) { mantidosAbertos = true }
     }
 
     if (etapa != null) {
@@ -169,8 +171,10 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
             )
         }
     }
-    mantidos.firstOrNull { it.habito == mantidoAberto }?.let { c ->
-        SeteDias(c, aoTocarDia = { corrigindo = Correcao(c.habito, c.reduzir, it) }) { mantidoAberto = null }
+    if (mantidosAbertos && mantidos.isNotEmpty()) {
+        QuadroDosMantidos(mantidos, aoTocarDia = { c, d -> corrigindo = Correcao(c.habito, c.reduzir, d) }) {
+            mantidosAbertos = false
+        }
     }
     // Vem depois das semanas para abrir por cima delas.
     corrigindo?.let { c ->
@@ -378,39 +382,38 @@ private fun SemanaPassada(
     )
 }
 
-/** Os mantidos ("Já não faço" e as etapas vencidas), uma linha cada; o toque abre os 7 dias. */
+/** Os mantidos ("Já não faço" e as etapas vencidas) numa linha; o toque abre os 7 dias de cada um. */
 @Composable
-private fun Mantidos(mantidos: List<Conferencia>, aoAbrir: (Habito) -> Unit) {
+private fun LinhaDosMantidos(mantidos: List<Conferencia>, aoAbrir: () -> Unit) {
     if (mantidos.isEmpty()) return
     Spacer(Modifier.height(8.dp))
     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
     Text(
-        "Mantidos, últimos 7 dias (toque para corrigir)",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        Jornada.linhaDosMantidos(mantidos),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = aoAbrir).padding(vertical = 8.dp),
     )
-    mantidos.forEach { c ->
-        Text(
-            Jornada.textoConferencia(c),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.fillMaxWidth().clickable { aoAbrir(c.habito) }.padding(vertical = 4.dp),
-        )
-    }
 }
 
+/** Os últimos 7 dias de cada mantido, com a correção em cada dia. */
 @Composable
-private fun SeteDias(c: Conferencia, aoTocarDia: (DiaDaEtapa) -> Unit, aoFechar: () -> Unit) {
+private fun QuadroDosMantidos(
+    mantidos: List<Conferencia>,
+    aoTocarDia: (Conferencia, DiaDaEtapa) -> Unit,
+    aoFechar: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("${c.habito.titulo}: últimos 7 dias") },
+        title = { Text("Mantidos, últimos 7 dias") },
         text = {
-            Column {
-                DiasDaSemana(c.dias, hoje = c.dias.lastOrNull()?.dia, aoTocarDia = aoTocarDia)
-                Spacer(Modifier.height(8.dp))
-                Text(Jornada.textoConferencia(c), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                mantidos.forEach { c ->
+                    Text(Jornada.textoConferencia(c), style = MaterialTheme.typography.bodyMedium)
+                    DiasDaSemana(c.dias, hoje = c.dias.lastOrNull()?.dia) { aoTocarDia(c, it) }
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
-                    Jornada.legendaDaSemana(c.habito, c.reduzir),
+                    "Toque num dia para corrigir.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

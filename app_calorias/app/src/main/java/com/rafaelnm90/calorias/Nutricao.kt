@@ -3190,13 +3190,25 @@ object Jornada {
         }
     }
 
-    /** A linha de um mantido: "✅ Bebida com açúcar: nenhum dia". */
-    fun textoConferencia(c: Conferencia): String {
-        val simbolo = when {
-            c.comDado == 0 -> "⚪"
-            c.atencao -> "🔸"
-            else -> "✅"
+    private fun simbolo(c: Conferencia) = when {
+        c.comDado == 0 -> "⚪"
+        c.atencao -> "🔸"
+        else -> "✅"
+    }
+
+    /** Todos os mantidos numa linha só: "Mantidos: 🔸 Bebida com açúcar (2 dias) · ✅ Bebida alcoólica". */
+    fun linhaDosMantidos(lista: List<Conferencia>): String = "Mantidos: " + lista.joinToString(" · ") { c ->
+        val quanto = when {
+            !c.atencao || c.comDado == 0 -> null
+            c.regra.tipo == TipoRegra.TOTAL_NA_SEMANA -> quantidade(c.habito, c.total)
+            c.habito.grupo == GrupoHabito.CONSTRUIR -> "${c.naMeta} de ${dias(c.comDado)}"
+            else -> dias(c.comOHabito)
         }
+        "${simbolo(c)} ${c.habito.titulo}" + (quanto?.let { " ($it)" } ?: "")
+    }
+
+    /** Um mantido no quadro dos 7 dias: "✅ Bebida com açúcar: nenhum dia". */
+    fun textoConferencia(c: Conferencia): String {
         val texto = when {
             c.comDado == 0 -> if (soPorToque(c.habito)) "sem resposta, toque para marcar" else "nada lançado"
             c.regra.tipo == TipoRegra.CINCO_DIAS_NA_META && c.habito.grupo == GrupoHabito.CONSTRUIR ->
@@ -3208,7 +3220,7 @@ object Jornada {
             c.comOHabito == 0 -> "nenhum dia"
             else -> dias(c.comOHabito)
         }
-        return "$simbolo ${c.habito.titulo}: $texto"
+        return "${simbolo(c)} ${c.habito.titulo}: $texto"
     }
 
     private fun dias(n: Int) = if (n == 1) "1 dia" else "$n dias"

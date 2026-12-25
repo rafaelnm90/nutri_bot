@@ -2354,6 +2354,7 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
         assertEquals(listOf(Habito.BEBIDA_ACUCAR, Habito.ALCOOL), c.map { it.habito })
         assertEquals("🔸 Bebida com açúcar: 2 dias", Jornada.textoConferencia(c[0]))
         assertEquals("✅ Bebida alcoólica: nenhum dia", Jornada.textoConferencia(c[1]))
+        assertEquals("Mantidos: 🔸 Bebida com açúcar (2 dias) · ✅ Bebida alcoólica", Jornada.linhaDosMantidos(c))
         // A água abaixo da meta de hoje ainda não conta.
         val comAgua = vencida.copy(vencidas = vencida.vencidas + Vencida(Habito.AGUA, "2026-11-15"))
         val agua = Jornada.conferirMantidos(
