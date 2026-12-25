@@ -263,9 +263,10 @@ def esperar(condicao, o_que, limite=90):
 
 
 def botao_do_instalador():
-    """O "Update" do instalador do Android: o botão principal do quadro dele."""
+    """O "Update" do instalador do Android: o botão principal do quadro dele. O identificador
+    muda com o instalador (android:id/button1 ou o dele), o final não."""
     for no in tela().iter("node"):
-        if no.get("resource-id") == "android:id/button1":
+        if "packageinstaller" in no.get("package", "") and no.get("resource-id", "").endswith(":id/button1"):
             return no
     return None
 
