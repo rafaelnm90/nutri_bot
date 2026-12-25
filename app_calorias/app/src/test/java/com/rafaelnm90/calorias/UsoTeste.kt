@@ -1,8 +1,13 @@
 package com.rafaelnm90.calorias
 
+import kotlinx.coroutines.runBlocking
+import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import java.time.LocalTime
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /** O uso de todo dia: refeição pela hora, receitas e valores digitados. */
@@ -100,5 +105,377 @@ class UsoTeste {
         val comZero = alimentoFeitoAMao("Biscoito sem recheio", 400.0, 8.0, 70.0, 10.0, null, null, 0.0)
         assertEquals(0.0, Acucar.por100(comZero)!!, 0.01)
         assertNull(Acucar.por100(alimentoFeitoAMao("Biscoito sem recheio", 400.0, 8.0, 70.0, 10.0, null, null)))
+    }
+
+    @Test
+    fun oHorarioValeSemOsDoisPontos() {
+        assertEquals(LocalTime.of(20, 30), lerHora("2030"))
+        assertEquals(LocalTime.of(8, 30), lerHora("830"))
+        assertEquals(LocalTime.of(20, 30), lerHora("20:30"))
+        assertEquals(LocalTime.of(20, 30), lerHora(" 20h30 "))
+        assertEquals(LocalTime.of(20, 0), lerHora("20h"))
+        assertEquals(LocalTime.of(7, 0), lerHora("7"))
+        assertNull(lerHora("2460"))
+        assertNull(lerHora("20:ab"))
+        assertNull(lerHora("20301"))
+        assertNull(lerHora(""))
+    }
+
+    @Test
+    fun oPontoDeMilharNaoViraDecimal() {
+        assertEquals(1000.0, lerNumero("1.000")!!, 0.001)
+        assertEquals(1250.5, lerNumero("1.250,5")!!, 0.001)
+        assertEquals(1.5, lerNumero("1.5")!!, 0.001)
+        assertEquals(82.5, lerNumero("82,5")!!, 0.001)
+    }
+
+    @Test
+    fun noDiaEmCursoOMinimoQueFaltaNaoEFalha() {
+        val minimo = MetaNutriente("Fibra", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra }
+        val maximo = MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio }
+        assertTrue(aAlcancar(minimo, 10.0, diaEmCurso = true))
+        assertEquals(
+            "Nada passou do limite · 1 a alcançar",
+            resumoDosNutrientes(listOf(minimo to 0.0, maximo to 0.0), diaEmCurso = true),
+        )
+        assertEquals(
+            "1 fora da meta · 1 a alcançar",
+            resumoDosNutrientes(listOf(minimo to 10.0, maximo to 2500.0), diaEmCurso = true),
+        )
+        assertEquals("1 fora da meta", resumoDosNutrientes(listOf(minimo to 10.0), diaEmCurso = false))
+        assertEquals("Todos dentro da meta", resumoDosNutrientes(listOf(minimo to 30.0), diaEmCurso = true))
+    }
+
+    @Test
+    fun codigoDaBalancaDoMercado() {
+        assertTrue(codigoDeBalanca("2001234005678"))
+        assertFalse(codigoDeBalanca("7891000100103"))
+        assertFalse(codigoDeBalanca("20012345"))
+    }
+
+    @Test
+    fun produtoSemCaloriasAindaDaONome() {
+        val json = """{"status":1,"product":{"product_name":"Granola","brands":"Mãe Terra,Outra"}}"""
+        assertNull(OpenFoodFacts.lerProduto("789", json))
+        assertEquals("Granola (Mãe Terra)", OpenFoodFacts.lerNome(json))
+        assertNull(OpenFoodFacts.lerNome("""{"status":0}"""))
+    }
+
+    @Test
+    fun miojoETorresmoAchamOQueATacoChamaDeOutroJeito() {
+        val taco = Taco.ler(java.io.File("src/main/assets/taco.json").readText())
+        assertEquals("Macarrão, instantâneo", Busca.buscar(taco, "miojo").first().nome)
+        assertTrue(Busca.buscar(taco, "torresmo").first().nome.startsWith("Toucinho"))
+    }
+
+    @Test
+    fun ajustesRecusamValorForaDaFaixa() {
+        assertNull(Conferir.altura("175", 175.0))
+        assertNull(Conferir.altura("", null))
+        assertNotNull(Conferir.altura("1,75", 1.75))
+        assertNull(Conferir.peso("80,5", 80.5))
+        assertNotNull(Conferir.peso("900", 900.0))
+        assertNotNull(Conferir.peso(",", null))
+        assertNull(Conferir.ano("1990", 2026))
+        assertNotNull(Conferir.ano("90", 2026))
+        assertNotNull(Conferir.ano("1.990", 2026))
+        assertNotNull(Conferir.agua("2,5", 2))
+        assertNull(Conferir.agua("2.000", 2000))
+        assertNotNull(Conferir.copo("5000", 5000))
+        assertNotNull(Conferir.jejum("0,5", 0.5))
+        assertNotNull(Conferir.calorias("18", 18))
+        assertNull(Conferir.calorias("1.800", 1800))
+    }
+
+    private fun rotulado(nome: String, acucar: Double) =
+        Alimento(nome, 60.0, 3.0, 5.0, 3.0, Micros(acucar = acucar), origem = ORIGEM_OFF)
+
+    @Test
+    fun acucarDoLeiteEDaFrutaNaoContaNemNoRotulo() {
+        fun por100(nome: String, acucar: Double) = Acucar.por100(rotulado(nome, acucar))!!
+        for (nome in listOf(
+            "Leite integral", "Iogurte natural desnatado", "Queijo mussarela", "Creme de leite",
+            "Leite sem açúcar", "Banana prata", "Morango",
+        )) {
+            assertEquals(nome, 0.0, por100(nome, 4.8), 0.0)
+        }
+        for (nome in listOf(
+            "Leite fermentado", "Leite condensado", "Iogurte natural com mel", "Iogurte de morango",
+            "Queijo com goiabada", "Leite de soja", "Pêssego em calda",
+        )) {
+            assertEquals(nome, 9.0, por100(nome, 9.0), 0.0)
+        }
+        // Seca, a fruta continua fruta; o leite em pó concentra a lactose.
+        for (nome in listOf("Uva passa", "Banana passa", "Maçã fuji", "Mamão papaia", "Uva sem semente")) {
+            assertEquals(nome, 0.0, por100(nome, 40.0), 0.0)
+        }
+        assertEquals(0.0, por100("Leite em pó integral", 38.0), 0.0)
+        // Doce e marca que começam com nome de leite ou de fruta contam o rótulo.
+        for ((nome, rotulo) in listOf(
+            "Leite Moça" to 55.0, "Leite com Nescau" to 12.0, "Morango do amor" to 30.0, "Maçã do amor" to 40.0,
+            "Laranja Caseira (Del Valle)" to 10.0, "Queijo petit suisse (Chambinho)" to 9.0,
+            "Iogurte natural (marca X)" to 14.0,
+        )) {
+            assertEquals(nome, rotulo, por100(nome, rotulo), 0.0)
+        }
+        // Sem o rótulo, o doce fica como "não dá para saber".
+        fun semRotulo(nome: String) =
+            Acucar.por100(Alimento(nome, 300.0, 5.0, 60.0, 5.0, origem = ORIGEM_MEU))
+        assertNull(semRotulo("Leite Moça"))
+        assertNull(semRotulo("Maçã do amor"))
+    }
+
+    @Test
+    fun sodioDaComidaPreparadaDaTacoFicaIncompleto() {
+        fun item(nome: String, sodio: Double, origem: String = ORIGEM_TACO) =
+            Alimento(nome, 100.0, 1.0, 1.0, 1.0, Micros(sodio = sodio), origem = origem)
+        assertTrue(Sodio.semSal(item("Arroz, tipo 1, cozido", 1.0)))
+        assertTrue(Sodio.semSal(item("Carne, bovina, patinho, sem gordura, grelhado", 58.0)))
+        assertFalse(Sodio.semSal(item("Linguiça, porco, frita", 1432.0)))
+        assertFalse(Sodio.semSal(item("Banana, prata, crua", 0.0)))
+        assertFalse(Sodio.semSal(item("Arroz cozido", 5.0, ORIGEM_IA)))
+        // A receita só entra quando ficou sem o sal (Sodio.receitaSemSal), por menos sódio que tenha.
+        assertFalse(Sodio.semSal(item("Arroz de panela", 20.0, ORIGEM_RECEITA)))
+        assertTrue(Sodio.semSal(item("Arroz de panela", 20.0, ORIGEM_RECEITA).copy(faltaSal = true)))
+    }
+
+    @Test
+    fun receitaSoPedeOSalQuandoLevaComidaQueSeCozinhaSemSal() {
+        fun taco(nome: String, categoria: String, sodio: Double = 1.0) =
+            Alimento(nome, 100.0, 5.0, 10.0, 1.0, Micros(sodio = sodio), categoria = categoria)
+        val arroz = taco("Arroz, tipo 1, cru", "Cereais e derivados")
+        val banana = taco("Banana, nanica, crua", "Frutas e derivados", 0.0)
+        val leite = Alimento("Leite de vaca", 60.0, 3.0, 5.0, 3.0, Micros(sodio = 50.0), origem = ORIGEM_MEU)
+        val sal = taco("Sal, grosso", "Miscelâneas", 39943.0)
+        // Vitamina e salada de frutas não pedem sal; o arroz cru cozido sem sal pede.
+        assertFalse(Sodio.receitaSemSal(listOf(leite to 200.0, banana to 100.0)))
+        assertFalse(Receita.montar("Vitamina de banana", listOf(leite to 200.0, banana to 100.0), null, 1).faltaSal)
+        assertTrue(Receita.montar("Arroz de panela", listOf(arroz to 100.0), 250.0, 2).faltaSal)
+        // Com sal entre os ingredientes, mesmo diluído, nunca.
+        assertFalse(Sodio.receitaSemSal(listOf(arroz to 200.0, sal to 10.0)))
+        // Uma receita dessas dentro de outra continua pedindo o sal.
+        val panela = Receita.montar("Arroz de panela", listOf(arroz to 100.0), 250.0, 2)
+        assertTrue(Sodio.receitaSemSal(listOf(panela to 100.0, banana to 50.0)))
+        assertTrue(Rascunho.deJson(Rascunho.paraJson(panela)).faltaSal)
+    }
+
+    @Test
+    fun sodioDigitadoNaCorrecaoTiraOPedidoDoSal() {
+        val panela = Alimento("Arroz", 130.0, 3.0, 28.0, 0.3, Micros(sodio = 1.0), origem = ORIGEM_RECEITA, faltaSal = true)
+        fun corrigir(sodio: Double?) =
+            corrigirAlimento(panela, "Arroz", 130.0, 3.0, 28.0, 0.3, null, null, sodio100 = sodio).faltaSal
+        assertTrue(corrigir(null))
+        assertTrue(corrigir(1.0))
+        assertFalse(corrigir(300.0))
+    }
+
+    @Test
+    fun salLancadoNoDiaDeixaDeSerPedidoDeNovo() {
+        fun reg(nome: String) = Registro(1, "2026-12-25", Refeicao.ALMOCO, Alimento(nome, 1.0, 0.0, 0.0, 0.0), 1.0)
+        assertTrue(Sodio.salLancado(listOf(reg("Arroz, tipo 1, cozido"), reg("Sal, grosso"))))
+        assertTrue(Sodio.salLancado(listOf(reg("Sal"))))
+        assertFalse(Sodio.salLancado(listOf(reg("Salada de alface"), reg("Salsicha"), reg("Salame"))))
+    }
+
+    @Test
+    fun metaNoPisoDizQueFoiLimitada() {
+        val baixa = Perfil(
+            sexo = Sexo.FEMININO, anoNascimento = 1960, alturaCm = 150.0, pesoKg = 50.0,
+            atividade = Atividade.SEDENTARIO, fase = Fase.DRASTICA,
+        )
+        assertEquals(1200, Calculos.metaKcal(baixa, 2026))
+        assertTrue(Calculos.metaNoMinimoSeguro(baixa, 2026))
+        assertFalse(Calculos.metaNoMinimoSeguro(baixa.copy(metaManualKcal = 1000), 2026))
+        assertFalse(Calculos.metaNoMinimoSeguro(baixa.copy(objetivo = Objetivo.MANTER, pesoKg = 80.0), 2026))
+    }
+
+    @Test
+    fun mudancaDesdeOComecoPelaMediaESoCom14Dias() {
+        val pesos = listOf("2026-11-01" to 100.0, "2026-11-03" to 98.0, "2026-11-20" to 95.0, "2026-11-22" to 96.0)
+        assertEquals(-3.5, Balanca.desdeOComeco(pesos)!!, 1e-9)
+        assertNull(Balanca.desdeOComeco(pesos.take(2)))
+        assertNull(Balanca.desdeOComeco(emptyList()))
+    }
+
+    @Test
+    fun sugestaoRecebeOQueFaltaDeProteinaEFibra() {
+        val faixa = Faixa(135.0, 165.0)
+        val situacao = situacaoDaSugestao(90.0, faixa, comTeto = true, fibra = 10.0, minimoFibra = 25.0)
+        assertTrue(situacao, situacao.contains("faltam 45 g"))
+        assertTrue(situacao, situacao.contains("Não passe de 165 g"))
+        assertTrue(situacao, situacao.contains("10 g de 25 g"))
+        assertTrue(situacaoDaSugestao(140.0, faixa, false, 30.0, 25.0).contains("já foi atingido"))
+        val alvo = AlvoRefeicao("jantar", 600)
+        assertTrue(Gemini.textoSugestao(alvo, Objetivo.PERDER, "x", situacao = situacao).contains(situacao))
+    }
+
+    @Test
+    fun relatorioCedoEParcial() {
+        fun pedido(hora: Int) = Gemini.textoRelatorio(
+            Objetivo.PERDER, 2000, Macros(900.0, 40.0, 90.0, 30.0), 800, 2800, 0, hora = hora,
+        )
+        assertTrue(pedido(12).contains("balanço parcial"))
+        assertFalse(pedido(21).contains("balanço parcial"))
+        assertTrue(pedido(21).contains("cumprimento de fim de dia"))
+    }
+
+    @Test
+    fun alimentoAMaoGuardaFibraESodio() {
+        val pao = alimentoFeitoAMao("Pão caseiro", 250.0, 8.0, 50.0, 2.0, null, null, fibra100 = 3.0, sodio100 = 400.0)
+        assertEquals(400.0, pao.micros100.sodio, 0.0)
+        val corrigido = corrigirAlimento(pao, "Pão", 250.0, 8.0, 50.0, 2.0, null, null, sodio100 = 350.0)
+        assertEquals(3.0, corrigido.micros100.fibra, 0.0)
+        assertEquals(350.0, corrigido.micros100.sodio, 0.0)
+    }
+
+    @Test
+    fun iaContaOSalDoPreparoESoOAcucarLivre() {
+        var corpo = ""
+        val original = Gemini.enviar
+        Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
+        try {
+            runCatching { runBlocking { Gemini.estimarTexto("chave-do-teste", "arroz") } }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertTrue(corpo, corpo.contains("sal do preparo (a TACO"))
+        assertTrue(corpo, corpo.contains("livre: o adicionado"))
+    }
+
+    private fun sugestaoCom(envio: (String) -> Resposta): Pair<String, List<String>> {
+        val modelos = mutableListOf<String>()
+        val original = Gemini.enviar
+        Gemini.enviar = { url, _, _ ->
+            val modelo = url.substringAfter("models/").substringBefore(':')
+            modelos += modelo
+            envio(modelo)
+        }
+        val texto = try {
+            runBlocking { Gemini.sugerirRefeicao("chave-do-teste", AlvoRefeicao("almoço", 700), Objetivo.PERDER, "nada") }
+        } catch (e: ErroParaMostrar) {
+            "erro: ${e.message}"
+        } finally {
+            Gemini.enviar = original
+        }
+        return texto to modelos
+    }
+
+    @Test
+    fun depoisDeUmaDemoraTentaOLeve() {
+        val (_, modelos) = sugestaoCom { throw SocketTimeoutException("timeout") }
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.5-flash-lite"), modelos)
+    }
+
+    @Test
+    fun chaveNaoAceitaParaNaHoraEMandaConferir() {
+        val (texto, modelos) = sugestaoCom { Resposta(401, "{}") }
+        assertTrue(texto, texto.contains("Confira a chave em Ajustes"))
+        assertEquals(1, modelos.size)
+    }
+
+    @Test
+    fun cotaDoDiaNaoPrometeSegundos() {
+        val doDia = """{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]},{"retryDelay":"31s"}]}}"""
+        val (texto, modelos) = sugestaoCom { Resposta(429, doDia) }
+        assertTrue(texto, texto.contains("de hoje") && !texto.contains("segundos"))
+        assertTrue(modelos.size > 1)
+        // Se um modelo só bateu o limite por minuto, é esse que volta primeiro.
+        val (misto, _) = sugestaoCom { modelo ->
+            Resposta(429, if (modelo == "gemini-3.8-flash") """{"error":{"details":[{"retryDelay":"7s"}]}}""" else doDia)
+        }
+        assertTrue(misto, misto.contains("7 segundos"))
+        // Um modelo sem cota do dia e os outros fora do ar por um momento: é caso de tentar daqui a pouco.
+        val (passageiro, _) = sugestaoCom { modelo ->
+            if (modelo == "gemini-3.8-flash") Resposta(429, doDia) else Resposta(503, "")
+        }
+        assertTrue(passageiro, passageiro.contains("daqui a pouco") && !passageiro.contains("de hoje"))
+    }
+
+    @Test
+    fun fotoGiraPelaOrientacaoDaCamera() {
+        assertEquals(0 to false, Gemini.orientacaoExif(1))
+        assertEquals(90 to false, Gemini.orientacaoExif(6))
+        assertEquals(180 to false, Gemini.orientacaoExif(3))
+        assertEquals(270 to false, Gemini.orientacaoExif(8))
+        assertEquals(90 to true, Gemini.orientacaoExif(5))
+        assertEquals(0 to false, Gemini.orientacaoExif(0))
+    }
+
+    @Test
+    fun aCorrecaoQueTrocaONomeChegaAoQueJaFoiLancado() {
+        val errada = Alimento("Barra de cerial", 40.0, 2.0, 20.0, 3.0, origem = ORIGEM_MEU)
+        val certa = corrigirAlimento(errada, "Barra de cereal", 380.0, 6.0, 70.0, 8.0, null, null)
+        val salvos = listOf(MeuAlimento(9, certa, listOf("Barra de cerial")))
+        val corrigido = comCorrecoes(listOf(errada.copy(porcaoG = 25.0)), salvos).single()
+        assertEquals("Barra de cereal", corrigido.nome)
+        assertEquals(380.0, corrigido.kcal100, 0.001)
+        assertEquals(25.0, corrigido.porcaoG!!, 0.001)
+    }
+
+    @Test
+    fun refeicaoSalvaERepetidaUsamOsValoresCorrigidosNaMesmaQuantidade() {
+        val corrigida = barra.copy(kcal100 = 380.0)
+        val itens = comValoresDeAgora(listOf(barra to 50.0, banana to 80.0), listOf(MeuAlimento(7, corrigida)))
+        assertEquals(380.0, itens[0].first.kcal100, 0.001)
+        assertEquals(50.0, itens[0].second, 0.001)
+        assertEquals(banana to 80.0, itens[1])
+        // Dois alimentos com o mesmo nome: fica o que foi lançado.
+        val doisIogurtes = listOf(
+            MeuAlimento(1, Alimento("Iogurte natural", 50.0, 4.0, 5.0, 2.0, origem = ORIGEM_MEU)),
+            MeuAlimento(2, Alimento("Iogurte natural", 90.0, 5.0, 8.0, 4.0, origem = ORIGEM_MEU)),
+        )
+        val lancado = doisIogurtes[0].alimento to 100.0
+        assertEquals(50.0, comValoresDeAgora(listOf(lancado), doisIogurtes).single().first.kcal100, 0.001)
+    }
+
+    @Test
+    fun nomeAntigoQueServiuADoisAlimentosNaoTrocaNada() {
+        fun iogurte(nome: String, kcal: Double) = Alimento(nome, kcal, 4.0, 5.0, 2.0, origem = ORIGEM_OFF)
+        // Dois produtos lidos com o mesmo nome, renomeados depois para se distinguirem.
+        val salvos = listOf(
+            MeuAlimento(1, iogurte("Iogurte natural", 50.0), listOf("Iogurte (Nestlé)")),
+            MeuAlimento(2, iogurte("Iogurte de morango", 110.0), listOf("Iogurte (Nestlé)")),
+        )
+        val lancado = iogurte("Iogurte (Nestlé)", 50.0) to 170.0
+        val repetido = comValoresDeAgora(listOf(lancado), salvos).single().first
+        assertEquals("Iogurte (Nestlé)", repetido.nome)
+        assertEquals(50.0, repetido.kcal100, 0.001)
+        assertEquals("Iogurte (Nestlé)", comCorrecoes(listOf(lancado.first), salvos).single().nome)
+        // O nome antigo que virou o nome de agora de outro produto também é ambíguo ao repetir.
+        val outro = listOf(
+            MeuAlimento(1, iogurte("Iogurte natural", 50.0), listOf("Iogurte (Nestlé)")),
+            MeuAlimento(3, iogurte("Iogurte (Nestlé)", 90.0)),
+        )
+        assertEquals(50.0, comValoresDeAgora(listOf(lancado), outro).single().first.kcal100, 0.001)
+    }
+
+    @Test
+    fun aPorcaoQueVoltaPeloCampoContinuaAMesma() {
+        val receita = Alimento(
+            "Sopa", 50.0, 2.0, 8.0, 1.0, porcaoG = 800.0 / 3, porcaoNome = "1 porção de 3", origem = ORIGEM_RECEITA,
+        )
+        val corrigida = corrigirAlimento(receita, "Sopa", 55.0, 2.0, 8.0, 1.0, 266.7, null)
+        assertEquals(800.0 / 3, corrigida.porcaoG!!, 0.000001)
+        assertEquals("1 porção de 3", corrigida.porcaoNome)
+    }
+
+    @Test
+    fun oAcucarParcialDaReceitaNaoVaiParaOCampo() {
+        val incompleta = Alimento("Pavê", 300.0, 4.0, 40.0, 12.0, micros100 = Micros(acucar = 49.8), origem = ORIGEM_RECEITA_INCOMPLETA)
+        assertNull(acucarNoCampo(incompleta))
+        assertEquals(49.8, acucarNoCampo(incompleta.copy(origem = ORIGEM_RECEITA))!!, 0.001)
+        assertNull(acucarNoCampo(null))
+    }
+
+    @Test
+    fun oRascunhoDaReceitaVoltaComoEstava() {
+        val alimento = Alimento(
+            "Iogurte", 60.0, 4.0, 5.0, 2.0,
+            micros100 = Micros(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0), pedeAgua = true,
+            porcaoG = 170.0, porcaoNome = "1 pote", origem = ORIGEM_OFF, codigoBarras = "789",
+            categoria = "Leite e derivados", adocado = true,
+        )
+        val itens = listOf(alimento to 170.0, banana to 80.0)
+        assertEquals(itens, Rascunho.itensDeTexto(Rascunho.itensParaTexto(itens)))
     }
 }

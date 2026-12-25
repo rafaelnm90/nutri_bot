@@ -2,6 +2,7 @@ package com.rafaelnm90.calorias
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,15 +40,17 @@ internal fun falhaDeRede(paraQue: String, erro: IOException): String {
 }
 
 object Gemini {
-    /** Ordem de tentativa: o primeiro que responder vence. Os "flash" têm cota grátis maior. */
+    /**
+     * Ordem de tentativa: o primeiro que responder vence. Cada um tem a sua cota grátis. Os da linha 4 vêm no
+     * fim, como reserva a mais.
+     */
     private val MODELOS = listOf(
-        "gemini-3.7-flash",
+        "gemini-3.8-flash",
         "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-3-flash-preview",
-        "gemini-2.5-flash",
         "gemini-3.5-flash-lite",
-        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-helium",
+        "gemini-4-hydrogen",
     )
 
     /** Quantas esperas estouradas (cada uma de até 90 s) antes de desistir. */
@@ -57,10 +60,12 @@ object Gemini {
     internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
     private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
-{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0.1, "sodio_mg": 2, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
+{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
 Os valores são da quantidade do item (não de 100 g). Use nomes curtos em português.
 Use como referência a Tabela Brasileira de Composição de Alimentos (TACO) e, para produtos
 industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alimento cozido.
+"acucar" é só o açúcar livre: o adicionado, o mel, o xarope e o de suco; fruta inteira, verdura,
+leite e iogurte natural são 0. No "sodio_mg" da comida preparada, conte o sal do preparo (a TACO não conta).
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
 
@@ -143,10 +148,17 @@ $FORMATO_ITENS""",
         objetivo: Objetivo,
         consumido: String,
         evitar: List<String> = emptyList(),
-    ): String = pedir(chave, textoSugestao(alvo, objetivo, consumido, evitar), null, json = false)
+        situacao: String = "",
+    ): String = pedir(chave, textoSugestao(alvo, objetivo, consumido, evitar, situacao), null, json = false)
 
     /** O pedido da sugestão de refeição, à parte para o teste conferir o texto. */
-    fun textoSugestao(alvo: AlvoRefeicao, objetivo: Objetivo, consumido: String, evitar: List<String> = emptyList()): String {
+    fun textoSugestao(
+        alvo: AlvoRefeicao,
+        objetivo: Objetivo,
+        consumido: String,
+        evitar: List<String> = emptyList(),
+        situacao: String = "",
+    ): String {
         val meta = when (objetivo) {
             Objetivo.PERDER -> "garantir o déficit calórico para emagrecer"
             Objetivo.GANHAR -> "atingir o superávit calórico para ganhar massa muscular"
@@ -161,7 +173,7 @@ $FORMATO_ITENS""",
         return """Você é um nutricionista experiente.
 A pessoa tem cerca de ${alvo.kcal} kcal para o ${alvo.periodo}, com o objetivo de $meta.
 Até agora, hoje, ela consumiu: $consumido.
-Atue de forma compensatória: se notar excesso de gordura, sugira opções magras; se faltar proteína,
+${if (situacao.isEmpty()) "" else "$situacao\n"}Atue de forma compensatória: se notar excesso de gordura, sugira opções magras; se faltar proteína,
 fibras ou vitamina C, priorize alimentos ricos nelas.
 ${eliminados}
 Sugira 3 opções de refeição saudáveis, práticas e do dia a dia no Brasil, cuja soma fique perto de ${alvo.kcal} kcal.
@@ -205,9 +217,10 @@ $TEXTO_SIMPLES""",
         metaAguaMl: Int,
         exercicioKcal: Int,
         proteinaComTeto: Boolean,
+        hora: Int?,
     ): String = pedir(
         chave,
-        textoRelatorio(objetivo, metaKcal, total, aguaMl, metaAguaMl, exercicioKcal, proteinaComTeto),
+        textoRelatorio(objetivo, metaKcal, total, aguaMl, metaAguaMl, exercicioKcal, proteinaComTeto, hora),
         null,
         json = false,
     )
@@ -221,6 +234,8 @@ $TEXTO_SIMPLES""",
         metaAguaMl: Int,
         exercicioKcal: Int,
         proteinaComTeto: Boolean = false,
+        /** A hora de agora, só no relatório do dia de hoje: antes das 20h o dia ainda não fechou. */
+        hora: Int? = null,
     ): String {
         val faixa = Calculos.faixaKcal(metaKcal)
         val proteina = Calculos.faixaProt(Calculos.metaMacros(metaKcal))
@@ -230,9 +245,17 @@ $TEXTO_SIMPLES""",
         } else {
             "pelo menos ${proteina.min.toInt()} g"
         }
-        return """Aja como um nutricionista clínico analítico e encorajador. Avalie o dia de hoje do seu paciente.
+        val pelaMetade = hora != null && hora < 20
+        val pedidoDoDia = if (pelaMetade) {
+            "Agora são ${hora}h e o dia ainda não acabou: faça um balanço parcial, sem cobrar o que ainda dá " +
+                "tempo de comer e beber, e diga o que falta."
+        } else {
+            "Avalie o dia do seu paciente."
+        }
+        val abertura = if (pelaMetade) "Comece com um cumprimento curto." else "Comece com um cumprimento de fim de dia."
+        return """Aja como um nutricionista clínico analítico e encorajador. $pedidoDoDia
 
-DADOS DE HOJE:
+DADOS DO DIA:
 - Objetivo: ${objetivo.titulo}
 - Meta de calorias: $metaKcal kcal (faixa de ${faixa.min.toInt()} a ${faixa.max.toInt()} kcal)
 - Consumo: ${total.kcal.toInt()} kcal
@@ -241,7 +264,7 @@ DADOS DE HOJE:
 - Exercícios: $exercicioKcal kcal gastas. A meta de calorias já conta a atividade física da pessoa:
   não desconte o exercício do consumo de novo.
 
-Comece com um cumprimento de fim de dia. Avalie o saldo de calorias (se cumpriu o déficit ou superávit
+$abertura Avalie o saldo de calorias (se cumpriu o déficit ou superávit
 planejado), se a proteína foi suficiente para manter a massa magra, o equilíbrio dos outros macros e a
 hidratação. Termine com um conselho prático ou uma palavra de motivação para amanhã. Evite jargões.
 $TEXTO_SIMPLES"""
@@ -287,24 +310,33 @@ Responda só com JSON:
                     )
                 )
             }
-            val config = JSONObject().put("temperature", if (json) 0.2 else 0.7)
-            if (json) config.put("responseMimeType", "application/json")
-            val corpo = JSONObject()
-                .put("contents", JSONArray().put(JSONObject().put("parts", partes)))
-                .put("generationConfig", config)
-                .toString()
+            val pedido = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", partes)))
+            // Sem temperature: os modelos novos ignoram e o Google avisa que os próximos podem recusar.
+            if (json) pedido.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+            val corpo = pedido.toString()
 
             var ultimoErro = "nenhum modelo respondeu"
             var esperaCota: String? = null
+            var cotaDoDia = false
+            // Um 5xx, uma demora ou uma resposta vazia passam: aí não se promete só amanhã.
+            var passageiro = false
             var demoras = 0
-            for (modelo in MODELOS) {
+            var fila = MODELOS
+            while (fila.isNotEmpty()) {
+                val modelo = fila.first()
+                fila = fila.drop(1)
+                // Cancelado na tela: não gasta a cota nos modelos seguintes.
+                ensureActive()
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent"
                 val resposta = try {
                     enviar(url, corpo, mapOf("x-goog-api-key" to chave.trim()))
                 } catch (e: SocketTimeoutException) {
                     // Só a resposta demorada chega aqui (ver conectar): o próximo modelo pode responder.
                     ultimoErro = "demora no $modelo"
+                    passageiro = true
                     if (++demoras == MAX_DEMORAS) break
+                    // Depois de uma demora, o leve vem antes: responde mais rápido.
+                    fila = fila.sortedBy { !it.endsWith("flash-lite") }
                     continue
                 } catch (e: IOException) {
                     throw ErroParaMostrar(falhaDeRede("para falar com o Gemini", e))
@@ -314,16 +346,27 @@ Responda só com JSON:
                         val textoIa = textoDaResposta(resposta.corpo)
                         if (textoIa.isNotBlank()) return@withContext textoIa.trim()
                         ultimoErro = "resposta vazia"
+                        passageiro = true
                     }
                     resposta.codigo == 400 && "API key" in resposta.corpo ->
                         throw ErroParaMostrar("O Gemini recusou a chave. Confira a chave em Ajustes.")
+                    resposta.codigo == 401 -> throw ErroParaMostrar(
+                        "O Gemini não aceitou a chave. Confira a chave em Ajustes (uma chave nova pode levar 1 " +
+                            "minuto para valer).",
+                    )
                     resposta.codigo == 403 ->
                         throw ErroParaMostrar("A chave do Gemini não tem permissão. Confira a chave em Ajustes.")
                     // Modelo que não existe (404), sem cota (429) ou fora do ar (5xx): tenta o próximo.
                     else -> {
                         ultimoErro = "erro ${resposta.codigo} no $modelo"
+                        if (resposta.codigo >= 500) passageiro = true
                         if (resposta.codigo == 429) {
-                            esperaCota = Regex("\"retryDelay\"\\s*:\\s*\"(\\d+)").find(resposta.corpo)?.groupValues?.get(1)
+                            // A cota do dia também manda retryDelay, mas só volta de madrugada.
+                            if ("PerDay" in resposta.corpo) {
+                                cotaDoDia = true
+                            } else {
+                                esperaCota = Regex("\"retryDelay\"\\s*:\\s*\"(\\d+)").find(resposta.corpo)?.groupValues?.get(1)
+                            }
                         }
                     }
                 }
@@ -331,8 +374,26 @@ Responda só com JSON:
             if (esperaCota != null) {
                 throw ErroParaMostrar("A cota grátis do Gemini acabou por agora. Ela volta em $esperaCota segundos: tente de novo depois.")
             }
+            if (cotaDoDia && !passageiro) {
+                throw ErroParaMostrar("A cota grátis de hoje do Gemini acabou. Ela volta de madrugada.")
+            }
             throw ErroParaMostrar("O Gemini não respondeu agora ($ultimoErro). Tente daqui a pouco.")
         }
+
+    /**
+     * A orientação que a câmera grava na foto (EXIF, de 1 a 8): quantos graus girar e se precisa
+     * desespelhar. Sem girar, a foto tirada em pé chega deitada ao Gemini, e o rótulo, de lado.
+     */
+    fun orientacaoExif(valor: Int): Pair<Int, Boolean> = when (valor) {
+        2 -> 0 to true
+        3 -> 180 to false
+        4 -> 180 to true
+        5 -> 90 to true
+        6 -> 90 to false
+        7 -> 270 to true
+        8 -> 270 to false
+        else -> 0 to false
+    }
 
     /** Junta o texto das partes da primeira resposta, sem as partes de raciocínio. */
     private fun textoDaResposta(json: String): String {
@@ -353,11 +414,11 @@ object OpenFoodFacts {
     // Só álcool e refrigerante: "en:carbonated-drinks" inclui água com gás.
     private val CATEGORIAS_QUE_PEDEM_AGUA = listOf("en:alcoholic-beverages", "en:sodas")
 
-    /**
-     * O produto pelo código de barras, com valores de 100 g, ou null se a base não
-     * tem o produto ou não tem as calorias dele.
-     */
-    suspend fun buscar(codigo: String): Alimento? = withContext(Dispatchers.IO) {
+    /** [alimento] nulo: a base conhece o produto, mas não as calorias dele; [nome] preenche o formulário. */
+    data class Produto(val alimento: Alimento?, val nome: String)
+
+    /** O produto pelo código de barras, com valores de 100 g, ou null se a base não o tem. */
+    suspend fun buscar(codigo: String): Produto? = withContext(Dispatchers.IO) {
         val url = "https://world.openfoodfacts.org/api/v2/product/$codigo.json" +
             "?fields=product_name,product_name_pt,brands,nutriments,serving_size,serving_quantity,categories_tags"
         val resposta = try {
@@ -369,7 +430,23 @@ object OpenFoodFacts {
         if (resposta.codigo != 200) {
             throw ErroParaMostrar("O Open Food Facts não respondeu (erro ${resposta.codigo}). Tente de novo.")
         }
-        lerProduto(codigo, resposta.corpo)
+        val alimento = lerProduto(codigo, resposta.corpo)
+        if (alimento != null) Produto(alimento, alimento.nome) else lerNome(resposta.corpo)?.let { Produto(null, it) }
+    }
+
+    /** O nome com a marca, quando a base tem o produto. */
+    fun lerNome(json: String): String? {
+        val raiz = JSONObject(json)
+        if (raiz.optInt("status", 0) != 1) return null
+        val produto = raiz.optJSONObject("product") ?: return null
+        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        if (nome.isBlank()) return null
+        return nomeComMarca(nome, produto.optString("brands"))
+    }
+
+    private fun nomeComMarca(nome: String, marcas: String): String {
+        val marca = marcas.substringBefore(",").trim()
+        return if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome
     }
 
     fun lerProduto(codigo: String, json: String): Alimento? {
@@ -386,13 +463,12 @@ object OpenFoodFacts {
         }
         val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
             .ifBlank { "Produto $codigo" }
-        val marca = produto.optString("brands").substringBefore(",").trim()
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
         val categorias = produto.optJSONArray("categories_tags")
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
         return Alimento(
-            nome = if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome,
+            nome = nomeComMarca(nome, produto.optString("brands")),
             kcal100 = kcal,
             prot100 = n.zeroSeFaltar("proteins_100g"),
             carb100 = n.zeroSeFaltar("carbohydrates_100g"),

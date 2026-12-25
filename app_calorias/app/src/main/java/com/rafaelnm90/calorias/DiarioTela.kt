@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,7 +53,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +62,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +72,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
@@ -105,12 +109,20 @@ fun DiarioTela(
     val perfil by ajustes.perfil.collectAsStateWithLifecycle()
     val jornadaAjustes = remember { JornadaAjustes.de(contexto) }
     val jornada by jornadaAjustes.salva.collectAsStateWithLifecycle()
-    val escopo = rememberCoroutineScope()
 
     val registros = remember(versao, dia) { banco.registrosDoDia(dia) }
-    // Para o "Repetir de ontem": o mesmo que se comeu em cada refeição no dia anterior.
-    val anteriores = remember(versao, dia) { banco.registrosDoDia(LocalDate.parse(dia).minusDays(1).toString()) }
-    var salvandoRefeicao by remember { mutableStateOf<Refeicao?>(null) }
+    // A TACO dá a categoria (os registros não a guardam) e os valores de agora; lida fora da tela.
+    val taco by produceState(emptyList<Alimento>()) {
+        value = withContext(Dispatchers.IO) { TacoNoApp.de(contexto) }
+    }
+    // Para o "Repetir de ontem": o mesmo que se comeu no dia anterior, com o que foi corrigido.
+    val anteriores = remember(versao, dia, taco) {
+        val ontem = banco.registrosDoDia(LocalDate.parse(dia).minusDays(1).toString())
+        val agora = comValoresDeAgora(ontem.map { it.alimento to it.gramas }, banco.meusAlimentos(), taco)
+        ontem.zip(agora) { r, (a, _) -> r.copy(alimento = a) }
+    }
+    // Os itens ficam guardados quando o quadro do nome abre: o dia pode virar antes do Salvar.
+    var salvandoRefeicao by remember { mutableStateOf<List<Pair<Alimento, Double>>?>(null) }
     val exercicios = remember(versao, dia) { banco.exerciciosDoDia(dia) }
     val agua = remember(versao, dia) { banco.aguaMl(dia) }
     val ano = LocalDate.now().year
@@ -123,9 +135,7 @@ fun DiarioTela(
     val micros = registros.somarMicros()
     val acucar = remember(registros) { Acucar.doDia(registros) }
     // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
-    val categorias by produceState(emptyMap<String, String>()) {
-        value = withContext(Dispatchers.IO) { categoriaPorNome(TacoNoApp.de(contexto)) }
-    }
+    val categorias = remember(taco) { categoriaPorNome(taco) }
     // No modo seguro (que inclui doença nos rins), proteína demais continua fora.
     val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
@@ -154,7 +164,7 @@ fun DiarioTela(
     }
 
     var editando by remember { mutableStateOf<Registro?>(null) }
-    var esperando by remember { mutableStateOf<String?>(null) }
+    val pedidos = rememberPedidos()
     var aviso by remember { mutableStateOf<String?>(null) }
     var textoIa by remember { mutableStateOf<Pair<String, String>?>(null) }
     var escolhendoFotoRotulo by remember { mutableStateOf(false) }
@@ -167,18 +177,7 @@ fun DiarioTela(
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes."
             return
         }
-        escopo.launch {
-            esperando = mensagem
-            try {
-                textoIa = titulo to pedido()
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
-            }
-        }
+        pedidos.fazer(mensagem) { textoIa = titulo to pedido() }
     }
 
     fun sugerirRefeicao() {
@@ -192,8 +191,15 @@ fun DiarioTela(
             "vitamina C ${inteiro(micros.vitaminaC)} mg, zinco ${umaCasa(micros.zinco)} mg"
         // O que a pessoa eliminou na jornada fica fora das sugestões; desligada, a lista vem vazia.
         val evitar = Jornada.evitarNaSugestao(jornada)
+        val situacao = situacaoDaSugestao(
+            total.prot,
+            Calculos.faixaProt(Calculos.metaMacros(metaKcal)),
+            proteinaComTeto,
+            micros.fibra,
+            MetasNutrientes.FIBRA_MINIMA,
+        )
         pedirTexto("💡 Sugestões para o ${alvo.periodo}", "Pensando em sugestões…") {
-            Gemini.sugerirRefeicao(perfil.chaveGemini, alvo, perfil.objetivo, consumido, evitar)
+            Gemini.sugerirRefeicao(perfil.chaveGemini, alvo, perfil.objetivo, consumido, evitar, situacao)
         }
     }
 
@@ -218,22 +224,13 @@ fun DiarioTela(
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes."
             return
         }
-        escopo.launch {
-            esperando = "Avaliando o seu treino…"
-            try {
-                val (treino, resposta) = Gemini.estimarExercicio(perfil.chaveGemini, descricao, perfil.pesoKg)
-                if (treino != null) {
-                    banco.adicionarExercicio(dia, treino)
-                    aviso = "✅ Treino registrado: ${treino.descricao}, ${treino.minutos} min, ~${treino.kcal} kcal."
-                } else {
-                    aviso = resposta.ifBlank { "Não entendi o exercício. Descreva de outro jeito (ex.: 40 min de esteira)." }
-                }
-            } catch (e: ErroParaMostrar) {
-                aviso = e.message
-            } catch (e: Exception) {
-                aviso = "Algo deu errado: ${e.message}"
-            } finally {
-                esperando = null
+        pedidos.fazer("Avaliando o seu treino…") {
+            val (treino, resposta) = Gemini.estimarExercicio(perfil.chaveGemini, descricao, perfil.pesoKg)
+            if (treino != null) {
+                banco.adicionarExercicio(dia, treino)
+                aviso = "✅ Treino registrado: ${treino.descricao}, ${treino.minutos} min, ~${treino.kcal} kcal."
+            } else {
+                aviso = resposta.ifBlank { "Não entendi o exercício. Descreva de outro jeito (ex.: 40 min de esteira)." }
             }
         }
     }
@@ -244,27 +241,39 @@ fun DiarioTela(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { CabecalhoDia(dia, aoMudarDia) }
+        // Com chave, o que está aberto num quadro continua aberto quando os de cima aparecem ou somem.
+        item(key = "dia") { CabecalhoDia(dia, aoMudarDia) }
         if (!perfil.preenchido && perfil.metaManualKcal == null) {
-            item { AvisoPerfil(aoAbrirAjustes) }
+            item(key = "perfil") { AvisoPerfil(aoAbrirAjustes) }
         }
         if (ehHoje && CheckIn.pendente(perfil, LocalDate.now())) {
             val diasNaFase3 = diasDemaisNaFase3(perfil, LocalDate.now())
             val mudandoRapido = (sobreOPeso as? AvisoDoPeso.DaBalanca)?.aviso?.tipo == SinalDaBalanca.RAPIDO_DEMAIS
-            item {
+            // O dia na chave: a resposta de um check-in antigo não volta no seguinte.
+            item(key = "checkin-$dia") {
                 CheckInCartao(perfil.fase, diasNaFase3, mudandoRapido) { fase -> ajustes.concluirCheckIn(fase) }
             }
         }
         sobreOPeso?.let { sobre ->
-            item { CartaoDoPeso(sobre, perfil) { ajustes.salvar(it) } }
+            item(key = "peso") { CartaoDoPeso(sobre, perfil) { ajustes.salvar(it) } }
         }
         if (ehHoje && jornada.ligada) {
-            item { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
+            item(key = "jornada") { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
         }
-        item { Resumo(total, metaDoDia, Calculos.metaMacros(metaDoDia), gastas, ehHoje, proteinaComTeto) }
-        item { NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar) }
+        item(key = "resumo") {
+            Resumo(total, metaDoDia, Calculos.metaMacros(metaDoDia), gastas, ehHoje, proteinaComTeto) {
+                // A água à vista junto do resumo; o quadro dela continua no fim.
+                if (ehHoje) AguaNoResumo(agua, metaAgua, perfil.copoMl) { banco.somarAgua(dia, it) }
+            }
+        }
+        item(key = "nutrientes") {
+            NutrientesCartao(
+                micros, MetasNutrientes.de(perfil, ano), acucar,
+                Sodio.semSalNoDia(registros), Sodio.salLancado(registros), ehHoje,
+            )
+        }
         if (ehHoje) {
-            item {
+            item(key = "ferramentas") {
                 Ferramentas(
                     aoSugerir = { sugerirRefeicao() },
                     aoLerRotulo = { escolhendoFotoRotulo = true },
@@ -272,14 +281,15 @@ fun DiarioTela(
                         pedirTexto("📈 Relatório do dia", "Revendo as anotações do seu dia…") {
                             Gemini.relatorioDoDia(
                                 perfil.chaveGemini, perfil.objetivo, metaKcal, total, agua, metaAgua, gastas, proteinaComTeto,
+                                hora = LocalTime.now().hour,
                             )
                         }
                     },
                 )
             }
-            item { JejumCartao(banco, perfil.metaJejumHoras, versao) }
+            item(key = "jejum") { JejumCartao(banco, perfil.metaJejumHoras, versao) }
         }
-        items(Refeicao.entries) { r ->
+        items(Refeicao.entries, key = { it.name }) { r ->
             RefeicaoCartao(
                 refeicao = r,
                 registros = registros.filter { it.refeicao == r },
@@ -289,10 +299,12 @@ fun DiarioTela(
                 anterior = anteriores.filter { it.refeicao == r },
                 rotuloDeRepetir = if (ehHoje) "Repetir de ontem" else "Repetir do dia anterior",
                 aoRepetir = { itens -> banco.adicionarVarios(dia, r, itens.map { it.alimento to it.gramas }) },
-                aoSalvar = { salvandoRefeicao = r },
+                aoSalvar = {
+                    salvandoRefeicao = registros.filter { it.refeicao == r }.map { it.alimento to it.gramas }
+                },
             )
         }
-        item {
+        item(key = "exercicios") {
             ExerciciosCartao(
                 exercicios,
                 movimento,
@@ -300,16 +312,16 @@ fun DiarioTela(
                 aoTocar = { apagandoTreino = it },
             )
         }
-        item { AguaCartao(agua, metaAgua, aguaExtra, perfil.copoMl, aoSomar = { banco.somarAgua(dia, it) }) }
+        item(key = "agua") { AguaCartao(agua, metaAgua, aguaExtra, perfil.copoMl, aoSomar = { banco.somarAgua(dia, it) }) }
     }
 
-    salvandoRefeicao?.let { r ->
+    salvandoRefeicao?.let { itens ->
         PedirTexto(
             titulo = "Salvar como…",
             exemplo = "Ex.: Meu café de sempre",
             botao = "Salvar",
             aoEnviar = { nome ->
-                banco.salvarRefeicao(nome, registros.filter { it.refeicao == r }.map { it.alimento to it.gramas })
+                banco.salvarRefeicao(nome, itens)
                 Toast.makeText(contexto, "Salva: aparece em Refeições salvas, no +.", Toast.LENGTH_LONG).show()
             },
             aoFechar = { salvandoRefeicao = null },
@@ -318,7 +330,10 @@ fun DiarioTela(
     editando?.let { r ->
         EditarRegistro(
             registro = r,
-            aoSalvar = { gramas -> banco.mudarGramas(r.id, gramas) },
+            aoSalvar = { gramas, refeicao ->
+                banco.mudarGramas(r.id, gramas)
+                if (refeicao != r.refeicao) banco.mudarRefeicao(r.id, refeicao)
+            },
             aoApagar = { banco.apagarRegistro(r.id) },
             aoFechar = { editando = null },
         )
@@ -356,17 +371,17 @@ fun DiarioTela(
             onDismissRequest = { apagandoTreino = null },
             title = { Text(e.descricao) },
             text = { Text("${e.minutos} min, ~${e.kcal} kcal gastas.") },
-            confirmButton = { TextButton(onClick = { apagandoTreino = null }) { Text("OK") } },
-            dismissButton = {
+            confirmButton = {
                 TextButton(onClick = {
                     banco.apagarExercicio(e.id)
                     apagandoTreino = null
                 }) { Text("Apagar", color = MaterialTheme.colorScheme.error) }
             },
+            dismissButton = { TextButton(onClick = { apagandoTreino = null }) { Text("Cancelar") } },
         )
     }
     textoIa?.let { (titulo, texto) -> TextoDaIa(titulo, texto) { textoIa = null } }
-    esperando?.let { Esperando(it) }
+    JanelasDosPedidos(pedidos)
     aviso?.let { Aviso(it) { aviso = null } }
 }
 
@@ -409,7 +424,8 @@ private fun AvisoPerfil(aoAbrirAjustes: () -> Unit) {
 
 @Composable
 private fun CheckInCartao(fase: Fase, diasNaFase3: Long?, mudandoRapido: Boolean, aoEscolherFase: (Fase) -> Unit) {
-    var conselho by remember { mutableStateOf<Conselho?>(null) }
+    var sensacao by rememberSaveable { mutableStateOf<Sensacao?>(null) }
+    val conselho = sensacao?.let { CheckIn.conselho(it, fase, diasNaFase3, mudandoRapido) }
     Cartao {
         Text("🗓️ Check-in semanal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         val c = conselho
@@ -428,7 +444,7 @@ private fun CheckInCartao(fase: Fase, diasNaFase3: Long?, mudandoRapido: Boolean
             Spacer(Modifier.height(8.dp))
             Sensacao.entries.forEach { s ->
                 OutlinedButton(
-                    onClick = { conselho = CheckIn.conselho(s, fase, diasNaFase3, mudandoRapido) },
+                    onClick = { sensacao = s },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(s.titulo)
@@ -544,6 +560,7 @@ private fun Resumo(
     gastas: Int,
     ehHoje: Boolean,
     proteinaComTeto: Boolean,
+    rodape: @Composable () -> Unit = {},
 ) {
     val restantes = metaKcal - total.kcal
     val faixa = Calculos.faixaKcal(metaKcal)
@@ -615,6 +632,20 @@ private fun Resumo(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        rodape()
+    }
+}
+
+@Composable
+private fun AguaNoResumo(agua: Int, metaMl: Int, copoMl: Int, aoSomar: (Int) -> Unit) {
+    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "💧 ${inteiro(agua.toDouble())} / ${inteiro(metaMl.toDouble())} ml${if (agua >= metaMl) " ✅" else ""}",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedButton(onClick = { aoSomar(copoMl) }) { Text("+ $copoMl ml") }
     }
 }
 
@@ -675,11 +706,20 @@ private fun fracao(valor: Double, meta: Double): Float =
     if (meta <= 0) 0f else (valor / meta).toFloat().coerceIn(0f, 1f)
 
 @Composable
-private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar: AcucarDoDia) {
-    var aberto by remember { mutableStateOf(false) }
+private fun NutrientesCartao(
+    micros: Micros,
+    metas: List<MetaNutriente>,
+    acucar: AcucarDoDia,
+    semSal: List<String>,
+    salLancado: Boolean,
+    ehHoje: Boolean,
+) {
+    var aberto by rememberSaveable { mutableStateOf(false) }
     fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
-    val fora = metas.count { !it.ok(valorDe(it)) }
     val semAcucar = acucar.semDado.isNotEmpty()
+    val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { semSal.isNotEmpty() })
+    fun nomes(lista: List<String>) =
+        lista.take(3).joinToString("; ") + if (lista.size > 3) " e mais ${lista.size - 3}" else ""
     Cartao {
         Row(
             Modifier
@@ -690,8 +730,11 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             Column(Modifier.weight(1f)) {
                 Text("🔬 Nutrientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    (if (fora == 0) "Todos dentro da meta" else "$fora fora da meta") +
-                        if (semAcucar) " (açúcar incompleto)" else "",
+                    resumoDosNutrientes(metas.map { it to valorDe(it) }, ehHoje) + when (incompletos.size) {
+                        0 -> ""
+                        1 -> " (${incompletos[0]} incompleto)"
+                        else -> " (${incompletos.joinToString(" e ")} incompletos)"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -702,8 +745,11 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             metas.forEach { m ->
                 val valor = valorDe(m)
                 val ok = m.ok(valor)
-                // Sem o açúcar de algum item, abaixo do máximo não dá para dizer que está dentro.
-                val duvida = m.nome == MetasNutrientes.ACUCAR && semAcucar && ok
+                // Sem o açúcar ou o sal de algum item, abaixo do máximo não dá para dizer que está dentro.
+                val faltaDado = (m.nome == MetasNutrientes.ACUCAR && semAcucar) ||
+                    (m.nome == MetasNutrientes.SODIO && semSal.isNotEmpty())
+                val duvida = faltaDado && ok
+                val falta = aAlcancar(m, valor, ehHoje)
                 val alvo = when (m.tipo) {
                     TipoMeta.MINIMO -> "mín. ${inteiro(m.valor)} ${m.unidade}"
                     TipoMeta.MAXIMO -> "máx. ${inteiro(m.valor)} ${m.unidade}"
@@ -717,7 +763,7 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "$alvo ${if (duvida) "❔" else if (ok) "✅" else "❌"}",
+                        "$alvo ${if (duvida) "❔" else if (ok) "✅" else if (falta) "⏳" else "❌"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -725,15 +771,24 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
                 LinearProgressIndicator(
                     progress = { fracao(valor, m.teto ?: m.valor) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (duvida) COR_AVISO else if (ok) COR_OK else MaterialTheme.colorScheme.error,
+                    color = when {
+                        duvida -> COR_AVISO
+                        ok -> COR_OK
+                        falta -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.error
+                    },
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     strokeCap = StrokeCap.Round,
                 )
-                if (m.nome == MetasNutrientes.ACUCAR && semAcucar) {
-                    val nomes = acucar.semDado.take(3).joinToString("; ") +
-                        if (acucar.semDado.size > 3) " e mais ${acucar.semDado.size - 3}" else ""
+                if (faltaDado) {
                     Text(
-                        "Pelo menos isso: não dá para saber o açúcar de $nomes.",
+                        when {
+                            m.nome == MetasNutrientes.ACUCAR ->
+                                "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
+                            salLancado -> "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
+                            else -> "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal no " +
+                                "atalho do preparo."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = COR_AVISO,
                     )
@@ -742,7 +797,7 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>, acucar:
             Spacer(Modifier.height(8.dp))
             Text(
                 "Valores estimados. A tabela TACO não traz o açúcar: no açúcar, mel, suco e refrigerante dela, o app " +
-                    "conta o carboidrato; nos doces, não dá para saber (❔).",
+                    "conta o carboidrato; nos doces, não dá para saber (❔). E mede a comida preparada sem o sal.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -785,6 +840,7 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pedindoHora by remember { mutableStateOf(false) }
     var pedindoFim by remember { mutableStateOf(false) }
+    var confirmandoFim by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
@@ -826,7 +882,10 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
                 if (esquecido) {
                     OutlinedButton(onClick = { banco.encerrarJejum() }) { Text("Encerrar agora") }
                 } else {
-                    Button(onClick = { banco.encerrarJejum() }) { Text("Encerrar jejum") }
+                    // Antes da meta, um toque sem querer encerraria o jejum sem volta.
+                    Button(onClick = { if (passou >= metaMs) banco.encerrarJejum() else confirmandoFim = true }) {
+                        Text("Encerrar jejum")
+                    }
                 }
                 OutlinedButton(onClick = { pedindoHora = true }) { Text("Mudar início") }
             }
@@ -844,6 +903,20 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
         }
     }
 
+    if (confirmandoFim && atual != null) {
+        AlertDialog(
+            onDismissRequest = { confirmandoFim = false },
+            title = { Text("Encerrar o jejum de ${duracao(agora - atual.inicio)}?") },
+            text = { Text("A meta é de $metaHoras h.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    banco.encerrarJejum()
+                    confirmandoFim = false
+                }) { Text("Encerrar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmandoFim = false }) { Text("Continuar o jejum") } },
+        )
+    }
     if (pedindoHora) {
         PedirHora(
             titulo = if (atual != null) "Que horas o jejum começou?" else "Que horas você parou de comer?",
@@ -875,6 +948,7 @@ private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar:
     val fim = hora?.let { fimDoJejum(inicio, dia, it, System.currentTimeMillis(), zona) }
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("Quando você voltou a comer?") },
         text = {
             Column {
@@ -890,15 +964,17 @@ private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar:
                 OutlinedTextField(
                     value = texto,
                     onValueChange = { texto = it },
-                    label = { Text("Horário (ex.: 12:30)") },
+                    label = { Text("Horário (ex.: 1230)") },
                     isError = texto.isNotBlank() && fim == null,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when {
                         fim != null -> "Jejum de ${duracao(fim - inicio)}"
                         hora != null -> "Esse horário é antes do início do jejum ou ainda não chegou."
+                        texto.isNotBlank() -> "Escreva o horário como 1230 ou 12:30."
                         else -> "Escolha o dia e escreva o horário."
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -918,13 +994,14 @@ private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar:
     )
 }
 
-/** Pede um horário (ex.: 20:30). Horário depois de agora vale como de ontem. */
+/** Pede um horário (ex.: 2030). Horário depois de agora vale como de ontem. */
 @Composable
 private fun PedirHora(titulo: String, aoConfirmar: (Long) -> Unit, aoFechar: () -> Unit) {
     var texto by remember { mutableStateOf("") }
     var erro by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(titulo) },
         text = {
             OutlinedTextField(
@@ -933,9 +1010,15 @@ private fun PedirHora(titulo: String, aoConfirmar: (Long) -> Unit, aoFechar: () 
                     texto = it
                     erro = false
                 },
-                label = { Text("Horário (ex.: 20:30)") },
+                label = { Text("Horário (ex.: 2030)") },
+                supportingText = if (erro) {
+                    { Text("Escreva como 2030 ou 20:30.") }
+                } else {
+                    null
+                },
                 isError = erro,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         },
         confirmButton = {
@@ -953,15 +1036,6 @@ private fun PedirHora(titulo: String, aoConfirmar: (Long) -> Unit, aoFechar: () 
         },
         dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
     )
-}
-
-/** "20:30", "20h30", "20.30" ou "20" viram 20:30 / 20:00. */
-private fun lerHora(texto: String): LocalTime? {
-    val partes = texto.trim().split(':', 'h', 'H', '.', ',').filter { it.isNotBlank() }
-    val h = partes.getOrNull(0)?.trim()?.toIntOrNull() ?: return null
-    val m = partes.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
-    if (h !in 0..23 || m !in 0..59) return null
-    return LocalTime.of(h, m)
 }
 
 @Composable
@@ -1001,7 +1075,7 @@ private fun RefeicaoCartao(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(r.alimento.nome, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(r.alimento.nome, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${paraCampo(r.gramas)} ${unidade(r.alimento)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -1059,7 +1133,7 @@ private fun ExerciciosCartao(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(e.descricao, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(e.descricao, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${e.minutos} min",
                         style = MaterialTheme.typography.bodySmall,
@@ -1113,38 +1187,55 @@ private fun AguaCartao(agua: Int, metaMl: Int, extraMl: Int, copoMl: Int, aoSoma
 @Composable
 private fun EditarRegistro(
     registro: Registro,
-    aoSalvar: (Double) -> Unit,
+    aoSalvar: (Double, Refeicao) -> Unit,
     aoApagar: () -> Unit,
     aoFechar: () -> Unit,
 ) {
     var gramas by remember { mutableStateOf(paraCampo(registro.gramas)) }
+    var refeicao by remember { mutableStateOf(registro.refeicao) }
+    var escolhendoRefeicao by remember { mutableStateOf(false) }
     val valor = lerNumero(gramas)
     AlertDialog(
         onDismissRequest = aoFechar,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(registro.alimento.nome) },
         text = {
-            Column {
-                CampoNumero(gramas, { gramas = it }, "Quantidade", sufixo = unidade(registro.alimento))
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                CampoQuantidade(gramas, { gramas = it }, sufixo = unidade(registro.alimento))
                 if (valor != null) {
                     Text("${inteiro(registro.alimento.kcal(valor))} kcal")
                 }
+                Box {
+                    TextButton(onClick = { escolhendoRefeicao = true }) { Text("Refeição: ${refeicao.titulo} ▾") }
+                    DropdownMenu(expanded = escolhendoRefeicao, onDismissRequest = { escolhendoRefeicao = false }) {
+                        Refeicao.entries.forEach { r ->
+                            DropdownMenuItem(
+                                text = { Text("${r.emoji} ${r.titulo}") },
+                                onClick = {
+                                    refeicao = r
+                                    escolhendoRefeicao = false
+                                },
+                            )
+                        }
+                    }
+                }
+                // Fora do lugar do "Cancelar", para não apagar sem querer.
+                TextButton(onClick = {
+                    aoApagar()
+                    aoFechar()
+                }) { Text("🗑️ Apagar do diário", color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (valor != null && valor > 0) aoSalvar(valor)
+                    if (valor != null && valor > 0) aoSalvar(valor, refeicao)
                     aoFechar()
                 },
                 enabled = valor != null && valor > 0,
             ) { Text("Salvar") }
         },
-        dismissButton = {
-            TextButton(onClick = {
-                aoApagar()
-                aoFechar()
-            }) { Text("Apagar", color = MaterialTheme.colorScheme.error) }
-        },
+        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
     )
 }
 

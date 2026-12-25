@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class Jejum(val id: Long, val inicio: Long, val fim: Long?)
 
 class Banco private constructor(contexto: Context) :
-    SQLiteOpenHelper(contexto, "calorias.db", null, 3) {
+    SQLiteOpenHelper(contexto, "calorias.db", null, 4) {
 
     private val _versao = MutableStateFlow(0)
 
@@ -43,7 +43,9 @@ class Banco private constructor(contexto: Context) :
                 gord100 REAL NOT NULL,
                 $COLUNAS_MICROS,
                 origem TEXT NOT NULL,
-                criado_em INTEGER NOT NULL)"""
+                criado_em INTEGER NOT NULL,
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
         db.execSQL("CREATE INDEX registros_dia ON registros(dia)")
         db.execSQL(
@@ -58,7 +60,10 @@ class Banco private constructor(contexto: Context) :
                 porcao_g REAL,
                 porcao_nome TEXT,
                 codigo_barras TEXT,
-                origem TEXT NOT NULL)"""
+                origem TEXT NOT NULL,
+                nomes_antigos TEXT,
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
         db.execSQL("CREATE TABLE agua (dia TEXT PRIMARY KEY, ml INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE jejum (id INTEGER PRIMARY KEY AUTOINCREMENT, inicio INTEGER NOT NULL, fim INTEGER)")
@@ -88,7 +93,9 @@ class Banco private constructor(contexto: Context) :
                 carb100 REAL NOT NULL,
                 gord100 REAL NOT NULL,
                 $COLUNAS_MICROS,
-                origem TEXT NOT NULL)"""
+                origem TEXT NOT NULL,
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
     }
 
@@ -100,6 +107,15 @@ class Banco private constructor(contexto: Context) :
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
         if (antiga < 2) criarMetas(db)
         if (antiga < 3) criarSalvas(db)
+        if (antiga < 4) {
+            db.execSQL("ALTER TABLE meus_alimentos ADD COLUMN nomes_antigos TEXT")
+            // Antes da versão 3 não havia "salvas": o criarSalvas acima já a fez com a coluna.
+            val tabelas = listOfNotNull("registros", "meus_alimentos", "salvas".takeIf { antiga >= 3 })
+            tabelas.forEach {
+                db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_ADOCADO")
+                db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_FALTA_SAL")
+            }
+        }
     }
 
     // --- Diário ---
@@ -121,8 +137,9 @@ class Banco private constructor(contexto: Context) :
             arrayOf(inicio, fim),
         ).use { c -> buildList { while (c.moveToNext()) add(c.registro()) } }
 
-    fun adicionar(dia: String, refeicao: Refeicao, alimento: Alimento, gramas: Double) {
-        writableDatabase.insert("registros", null, ContentValues().apply {
+    /** Devolve o número do registro, para poder desfazer. */
+    fun adicionar(dia: String, refeicao: Refeicao, alimento: Alimento, gramas: Double): Long {
+        val id = writableDatabase.insert("registros", null, ContentValues().apply {
             put("dia", dia)
             put("refeicao", refeicao.name)
             put("gramas", gramas)
@@ -130,16 +147,18 @@ class Banco private constructor(contexto: Context) :
             put("criado_em", System.currentTimeMillis())
         })
         mudou()
+        return id
     }
 
     /** Lança vários de uma vez (repetir ontem, refeição salva): tudo ou nada. */
-    fun adicionarVarios(dia: String, refeicao: Refeicao, itens: List<Pair<Alimento, Double>>) {
+    fun adicionarVarios(dia: String, refeicao: Refeicao, itens: List<Pair<Alimento, Double>>): List<Long> {
         val db = writableDatabase
+        val ids = mutableListOf<Long>()
         db.beginTransaction()
         try {
             val agora = System.currentTimeMillis()
             itens.forEachIndexed { i, (alimento, gramas) ->
-                db.insertOrThrow("registros", null, ContentValues().apply {
+                ids += db.insertOrThrow("registros", null, ContentValues().apply {
                     put("dia", dia)
                     put("refeicao", refeicao.name)
                     put("gramas", gramas)
@@ -153,6 +172,7 @@ class Banco private constructor(contexto: Context) :
             db.endTransaction()
         }
         mudou()
+        return ids
     }
 
     // --- Refeições salvas ---
@@ -168,6 +188,7 @@ class Banco private constructor(contexto: Context) :
 
     /** Salva com o nome; uma salva com o mesmo nome é trocada. */
     fun salvarRefeicao(nome: String, itens: List<Pair<Alimento, Double>>) {
+        if (itens.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -201,6 +222,16 @@ class Banco private constructor(contexto: Context) :
         mudou()
     }
 
+    fun mudarRefeicao(id: Long, refeicao: Refeicao) {
+        writableDatabase.update(
+            "registros",
+            ContentValues().apply { put("refeicao", refeicao.name) },
+            "id = ?",
+            arrayOf(id.toString()),
+        )
+        mudou()
+    }
+
     fun apagarRegistro(id: Long) {
         writableDatabase.delete("registros", "id = ?", arrayOf(id.toString()))
         mudou()
@@ -226,7 +257,11 @@ class Banco private constructor(contexto: Context) :
 
     fun meusAlimentos(): List<MeuAlimento> =
         readableDatabase.rawQuery("SELECT * FROM meus_alimentos ORDER BY nome", null).use { c ->
-            buildList { while (c.moveToNext()) add(MeuAlimento(c.getLong(c.getColumnIndexOrThrow("id")), c.meuAlimento())) }
+            buildList {
+                while (c.moveToNext()) {
+                    add(MeuAlimento(c.long("id"), c.meuAlimento(), nomesDe(c.textoOuNulo("nomes_antigos"))))
+                }
+            }
         }
 
     fun porCodigo(codigo: String): Alimento? =
@@ -235,19 +270,38 @@ class Banco private constructor(contexto: Context) :
             arrayOf(codigo),
         ).use { c -> if (c.moveToNext()) c.meuAlimento() else null }
 
-    /** Grava o alimento; troca o [trocaId] (correção) ou o do mesmo código de barras. */
+    /**
+     * Grava o alimento; troca o [trocaId] (correção) ou o do mesmo código de barras, guardando os
+     * nomes que o trocado teve. Tudo numa transação: falhando a gravação, o antigo fica.
+     */
     fun salvarMeuAlimento(a: Alimento, trocaId: Long? = null) {
         val db = writableDatabase
-        if (trocaId != null) db.delete("meus_alimentos", "id = ?", arrayOf(trocaId.toString()))
-        if (a.codigoBarras != null) {
-            db.delete("meus_alimentos", "codigo_barras = ?", arrayOf(a.codigoBarras))
+        db.beginTransaction()
+        try {
+            val antigos = LinkedHashSet<String>()
+            fun tirar(coluna: String, valor: String) {
+                db.rawQuery("SELECT nome, nomes_antigos FROM meus_alimentos WHERE $coluna = ?", arrayOf(valor)).use { c ->
+                    while (c.moveToNext()) {
+                        antigos += c.texto("nome")
+                        antigos += nomesDe(c.textoOuNulo("nomes_antigos"))
+                    }
+                }
+                db.delete("meus_alimentos", "$coluna = ?", arrayOf(valor))
+            }
+            if (trocaId != null) tirar("id", trocaId.toString())
+            if (a.codigoBarras != null) tirar("codigo_barras", a.codigoBarras)
+            antigos -= a.nome
+            val gravou = db.insert("meus_alimentos", null, ContentValues().apply {
+                putAlimento(a)
+                put("porcao_g", a.porcaoG)
+                put("porcao_nome", a.porcaoNome)
+                put("codigo_barras", a.codigoBarras)
+                put("nomes_antigos", antigos.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.replace('\n', ' ') })
+            })
+            if (gravou != -1L) db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        db.insert("meus_alimentos", null, ContentValues().apply {
-            putAlimento(a)
-            put("porcao_g", a.porcaoG)
-            put("porcao_nome", a.porcaoNome)
-            put("codigo_barras", a.codigoBarras)
-        })
         mudou()
     }
 
@@ -403,7 +457,7 @@ class Banco private constructor(contexto: Context) :
 
     // --- Cópia de segurança (ver Copia.kt) ---
 
-    fun exportar(): Map<String, Linhas> = TABELAS.associateWith { tabela ->
+    fun exportar(): Map<String, Linhas> = TABELAS_DA_COPIA.associateWith { tabela ->
         readableDatabase.rawQuery("SELECT * FROM $tabela", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -427,7 +481,7 @@ class Banco private constructor(contexto: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
-            for (tabela in TABELAS) {
+            for (tabela in TABELAS_DA_COPIA) {
                 db.delete(tabela, null, null)
                 val colunas = db.rawQuery("SELECT * FROM $tabela LIMIT 0", null).use { it.columnNames.toSet() }
                 for (linha in tabelas[tabela].orEmpty()) {
@@ -494,6 +548,8 @@ class Banco private constructor(contexto: Context) :
         ),
         pedeAgua = getInt(getColumnIndexOrThrow("pede_agua")) == 1,
         origem = texto("origem"),
+        adocado = getInt(getColumnIndexOrThrow("adocado")) == 1,
+        faltaSal = getInt(getColumnIndexOrThrow("falta_sal")) == 1,
     )
 
     private fun ContentValues.putAlimento(a: Alimento) {
@@ -513,7 +569,11 @@ class Banco private constructor(contexto: Context) :
         put("vita100", a.micros100.vitaminaA)
         put("pede_agua", if (a.pedeAgua) 1 else 0)
         put("origem", a.origem)
+        put("adocado", if (a.adocado) 1 else 0)
+        put("falta_sal", if (a.faltaSal) 1 else 0)
     }
+
+    private fun nomesDe(texto: String?): List<String> = texto?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
     private fun Cursor.meuAlimento() = alimento().copy(
         porcaoG = realOuNulo("porcao_g"),
@@ -531,8 +591,6 @@ class Banco private constructor(contexto: Context) :
     }
 
     companion object {
-        /** Todas as tabelas do app: o que a cópia de segurança leva. */
-        private val TABELAS = listOf("registros", "meus_alimentos", "salvas", "agua", "jejum", "exercicios", "peso", "metas")
 
         /** Valores de 100 g além dos macros, e se a bebida pede água extra. */
         private const val COLUNAS_MICROS = """fibra100 REAL NOT NULL DEFAULT 0,
@@ -545,6 +603,12 @@ class Banco private constructor(contexto: Context) :
                 vitc100 REAL NOT NULL DEFAULT 0,
                 vita100 REAL NOT NULL DEFAULT 0,
                 pede_agua INTEGER NOT NULL DEFAULT 0"""
+
+        /** Receita feita com açúcar, mel ou parecidos (ver Jornada.adoca). */
+        private const val COLUNA_ADOCADO = "adocado INTEGER NOT NULL DEFAULT 0"
+
+        /** Receita sem o sal do preparo (ver Sodio.receitaSemSal). */
+        private const val COLUNA_FALTA_SAL = "falta_sal INTEGER NOT NULL DEFAULT 0"
 
         @Volatile
         private var unico: Banco? = null

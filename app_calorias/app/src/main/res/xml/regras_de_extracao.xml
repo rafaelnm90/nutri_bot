@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 em diante. A chave do Gemini fica fora só do backup na nuvem: na troca de
+     celular por cabo (device-transfer, sem regras, leva tudo) ela vai junto. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="segredos.xml" />
+    </cloud-backup>
+</data-extraction-rules>

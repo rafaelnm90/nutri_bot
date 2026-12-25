@@ -148,3 +148,45 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 - Criar alimento aceita o açúcar (opcional; 0 digitado vale zero, vazio é "não sei").
 - Um toque fora não apaga o que foi digitado nem a análise da IA (a análise também não fecha com o voltar). Girar o celular não recria a tela.
 - Cópia de segurança em Ajustes: "Salvar cópia" grava um arquivo com o diário, o peso, os alimentos, as refeições salvas, os ajustes e a jornada, sem a chave do Gemini; "Restaurar uma cópia" troca o que está no app pela cópia, depois de confirmar.
+
+### Consertos da análise do app (25/12/2026)
+
+Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Escolhas do Claude, a confirmar.
+
+- A quantidade abre já no teclado, com o número selecionado (também as gramas na lista da IA, ao tocar).
+- Editar um item do diário: "Cancelar" e "Salvar" embaixo, "Apagar do diário" dentro do quadro, e dá para mudar a refeição. No exercício, "Cancelar" e "Apagar".
+- "Encerrar jejum" antes da meta pede confirmação.
+- Horários aceitam "2030", sem os dois pontos.
+- Nomes compridos aparecem em duas linhas.
+- A água de hoje aparece também no resumo, com o botão do copo.
+- No quadro de nutrientes, o mínimo ainda não alcançado hoje aparece com ⏳, não como erro.
+- A espera da IA e da internet tem "Cancelar" (o voltar também cancela). Quando falha, o aviso oferece "Tentar de novo" com a mesma foto ou o mesmo texto; a descrição digitada fica guardada até virar itens.
+- Na busca, "✨ Calcular com a IA" o que foi digitado, e "+ Criar alimento" já vem com o nome. "miojo" e "torresmo" também acham na tabela TACO.
+- Depois de lançar um item, a busca se limpa e o rodapé mostra o último, com "Desfazer".
+- Código de barras: o leitor aproxima sozinho e aceita o número digitado; etiqueta de balança do mercado (13 dígitos começando com 2) pede a busca pelo nome; produto sem calorias no Open Food Facts já vem com o nome no formulário.
+- Ajustes não salva valor que não faz sentido: altura de 100 a 250 cm, peso de 20 a 400 kg, ano de nascimento com 4 dígitos, calorias de 500 a 10.000, água de 500 a 10.000 ml, copo de 50 a 2.000 ml e jejum de 1 a 72 h. O erro aparece embaixo do campo e o Salvar diz quais são. Na jornada, só o peso impossível trava o botão.
+- O botão Salvar fica fixo embaixo de Ajustes quando há mudança não salva. Os campos não se perdem se o Android fechar o app no meio (ida ao navegador buscar a chave).
+- Lembretes ligados com os avisos bloqueados no celular: o quadro avisa e leva às configurações do app.
+- A chave do Gemini fica fora do backup do Google, como em "fica só neste celular"; na troca de celular por cabo ela vai junto. Num celular novo restaurado pela nuvem, é colar a chave de novo.
+- Tocar num lembrete traz o app como estava, sem fechar a tela aberta.
+- O fim de Ajustes mostra a versão do app.
+- Açúcar: no código de barras e no alimento criado à mão, o açúcar do leite, do queijo, do iogurte natural e da fruta não conta (não é açúcar livre), mesmo com o rótulo trazendo. Na IA, o pedido agora é só o açúcar livre.
+- Sódio: a TACO mede a comida cozida, grelhada, assada, refogada ou frita sem o sal. Com item assim no dia, o sódio aparece como "pelo menos isso" (❔). O atalho do preparo ganhou "Sal" (1 g), e a IA conta o sal do preparo.
+- "Criar alimento" e "Corrigir alimento" aceitam fibra e sódio (opcionais).
+- A sugestão de refeição recebe quanto falta de proteína e de fibra (no modo seguro, o teto de proteína). O relatório antes das 20h é um balanço parcial.
+- "Desde DD/MM" no peso compara médias de 7 dias e só aparece com 14 dias entre a primeira e a última pesagem.
+- Meta que parou no mínimo seguro diz isso em Ajustes.
+- Gemini: a lista de modelos passou a ser 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3 Flash (prévia) e, de reserva, Helium e Hydrogen (os antigos saíram de linha). Depois de uma demora, o Flash-Lite vem antes. Sem "temperature" no pedido.
+- Chave recusada (401) para na hora e manda conferir em Ajustes. Cota do dia esgotada diz que volta de madrugada, sem prometer segundos.
+- A foto vai para a IA já girada pela orientação que a câmera gravou.
+- Alimento corrigido: as refeições salvas e o "Repetir de ontem" também usam os valores novos, na mesma quantidade (com dois alimentos de mesmo nome, fica o que foi lançado). Uma correção que troca o nome alcança o que já tinha sido lançado, sem aparecer duas vezes nos recentes.
+- "Corrigir os valores" de um produto lido parte do alimento salvo, com a porção do rótulo. O açúcar de uma receita incompleta não vem preenchido (é só uma parte). Apagar um alimento salvo pede confirmação.
+- Jornada: receita que leva açúcar, mel, leite condensado, achocolatado ou outra bebida com açúcar conta como bebida com açúcar, mesmo sendo suco, vitamina ou leite batido; numa receita sem o açúcar completo, o carboidrato ainda diz se conta.
+- Um toque fora não fecha a quantidade, a edição de um item nem a hora do jejum. Toque duplo numa refeição salva lança uma vez só. A receita sendo montada volta se o Android fechar o app.
+- Restaurar uma cópia sem alguma parte (um arquivo editado ou cortado) é recusado, sem mudar nada.
+- Açúcar: a fruta só conta como natural quando o nome fica na própria fruta (variedade, corte, fresca ou seca). Com marca, "caseira" ou "do amor", vale o rótulo. No leite, no iogurte natural e no queijo, um rótulo acima de 10 g em 100 g é açúcar posto (o leite em pó não). "Leite Moça", Nescau e Toddy contam como doce.
+- Sódio nas receitas: só pede o sal a receita com comida que se cozinha e sem sal entre os ingredientes (vitamina e salada de frutas não pedem). Com sal já lançado no dia, o aviso deixa de pedir para lançar de novo.
+- Receita: leite condensado "zero lactose" ou "light", achocolatado light e outros adoçantes continuam contando como açúcar; zero, diet e sem açúcar tiram.
+- Um nome antigo que já serviu a dois alimentos salvos não troca nada ao repetir: fica o que foi lançado.
+- Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem dizer que só volta de madrugada.
+- No aviso com "Tentar de novo", um toque fora não fecha (a foto ou o texto continuam guardados).

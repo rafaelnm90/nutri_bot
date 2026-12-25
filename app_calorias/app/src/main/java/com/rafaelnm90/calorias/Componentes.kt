@@ -3,6 +3,8 @@ package com.rafaelnm90.calorias
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,20 +34,41 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,7 +95,14 @@ fun paraCampo(v: Double): String =
     if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(PT_BR, v)
 
 /** Lê o que a pessoa digitou, aceitando vírgula ou ponto. */
-fun lerNumero(texto: String): Double? = texto.trim().replace(",", ".").toDoubleOrNull()
+fun lerNumero(texto: String): Double? {
+    val t = texto.trim()
+    // "1.000" e "1.250,5" têm ponto de milhar; "1.5" (teclado sem vírgula) é decimal.
+    val semMilhar = if (MILHAR.matches(t)) t.replace(".", "") else t
+    return semMilhar.replace(",", ".").toDoubleOrNull()
+}
+
+private val MILHAR = Regex("""\d{1,3}(\.\d{3})+(,\d*)?""")
 
 /** Inteiro digitado: "1.800" e "1800" valem 1800 (em pt-BR o ponto separa milhar). */
 fun lerInteiro(texto: String): Int? = texto.substringBefore(',').filter { it.isDigit() }.toIntOrNull()
@@ -140,29 +171,109 @@ fun Opcao(titulo: String, marcada: Boolean, detalhe: String = "", aoEscolher: ()
     }
 }
 
+/** [aoCancelar] nulo: o que se espera não pode ser interrompido (a cópia de segurança). */
 @Composable
-fun Esperando(mensagem: String) {
-    Dialog(onDismissRequest = {}) {
+fun Esperando(mensagem: String, aoCancelar: (() -> Unit)? = null) {
+    // O voltar do celular também cancela; um toque fora, não.
+    Dialog(
+        onDismissRequest = { aoCancelar?.invoke() },
+        properties = DialogProperties(dismissOnClickOutside = false),
+    ) {
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Row(
-                Modifier.padding(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                CircularProgressIndicator(Modifier.size(32.dp))
-                Text(mensagem)
+            Column(Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(32.dp))
+                    Text(mensagem)
+                }
+                if (aoCancelar != null) {
+                    TextButton(onClick = aoCancelar, modifier = Modifier.align(Alignment.End)) { Text("Cancelar") }
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-fun Aviso(mensagem: String, aoFechar: () -> Unit) {
+fun Aviso(mensagem: String, aoTentarDeNovo: (() -> Unit)? = null, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
-        confirmButton = { TextButton(onClick = aoFechar) { Text("OK") } },
+        confirmButton = {
+            if (aoTentarDeNovo == null) {
+                TextButton(onClick = aoFechar) { Text("OK") }
+            } else {
+                TextButton(onClick = {
+                    aoFechar()
+                    aoTentarDeNovo()
+                }) { Text("Tentar de novo") }
+            }
+        },
+        dismissButton = if (aoTentarDeNovo == null) {
+            null
+        } else {
+            { TextButton(onClick = aoFechar) { Text("Fechar") } }
+        },
         text = { Text(mensagem) },
+        // Com o pedido guardado (a foto ou o texto), um toque fora não pode jogá-lo fora.
+        properties = DialogProperties(dismissOnClickOutside = aoTentarDeNovo == null),
     )
+}
+
+/** Um pedido à internet que falhou, com o jeito de pedir de novo. */
+class PedidoQueFalhou(val mensagem: String, val repetir: () -> Unit)
+
+/**
+ * Os pedidos à internet de uma tela, um por vez: a espera com "Cancelar" e, na falha,
+ * o "Tentar de novo" do mesmo pedido (a foto ou o texto não se perdem).
+ */
+class Pedidos(private val escopo: CoroutineScope) {
+    var esperando by mutableStateOf<String?>(null)
+        private set
+    var falha by mutableStateOf<PedidoQueFalhou?>(null)
+    private var atual: Job? = null
+
+    fun fazer(mensagem: String, bloco: suspend () -> Unit) {
+        atual?.cancel()
+        falha = null
+        esperando = mensagem
+        atual = escopo.launch {
+            try {
+                bloco()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErroParaMostrar) {
+                falha = PedidoQueFalhou(e.message.orEmpty()) { fazer(mensagem, bloco) }
+            } catch (e: Exception) {
+                falha = PedidoQueFalhou("Algo deu errado: ${e.message}") { fazer(mensagem, bloco) }
+            } finally {
+                // Cancelado ou trocado por outro pedido, a espera na tela já não é deste.
+                if (atual === coroutineContext[Job]) esperando = null
+            }
+        }
+    }
+
+    fun cancelar() {
+        atual?.cancel()
+        atual = null
+        esperando = null
+    }
+}
+
+@Composable
+fun rememberPedidos(): Pedidos {
+    val escopo = rememberCoroutineScope()
+    return remember { Pedidos(escopo) }
+}
+
+/** A espera e o aviso de falha dos [pedidos] da tela. */
+@Composable
+fun JanelasDosPedidos(pedidos: Pedidos) {
+    pedidos.esperando?.let { Esperando(it) { pedidos.cancelar() } }
+    pedidos.falha?.let { f -> Aviso(f.mensagem, aoTentarDeNovo = f.repetir) { pedidos.falha = null } }
 }
 
 /** Texto da IA (sugestão, rótulo, relatório) num diálogo com rolagem. */
@@ -189,16 +300,52 @@ fun CampoNumero(
     modifier: Modifier = Modifier,
     sufixo: String? = null,
     ajuda: String? = null,
+    erro: String? = null,
 ) {
+    val embaixo = erro ?: ajuda
     OutlinedTextField(
         value = valor,
-        onValueChange = { novo -> aoMudar(novo.filter { it.isDigit() || it == ',' || it == '.' }) },
+        onValueChange = { novo -> aoMudar(soNumero(novo)) },
         label = { Text(rotulo) },
         suffix = if (sufixo != null) {
             { Text(sufixo) }
         } else {
             null
         },
+        supportingText = if (embaixo != null) {
+            { Text(embaixo) }
+        } else {
+            null
+        },
+        isError = erro != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * A quantidade já aberta no teclado e com o valor todo selecionado: é só digitar o número,
+ * sem apagar o que veio sugerido.
+ */
+@Composable
+fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, ajuda: String? = null) {
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(0, valor.length))) }
+    val foco = remember { FocusRequester() }
+    val janela = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        // O teclado só abre depois que a janela do diálogo recebe o foco.
+        snapshotFlow { janela.isWindowFocused }.first { it }
+        foco.requestFocus()
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = { novo ->
+            campo = novo.copy(text = soNumero(novo.text))
+            aoMudar(campo.text)
+        },
+        label = { Text("Quantidade") },
+        suffix = { Text(sufixo) },
         supportingText = if (ajuda != null) {
             { Text(ajuda) }
         } else {
@@ -206,9 +353,38 @@ fun CampoNumero(
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(foco),
     )
 }
+
+/** As gramas na lista da IA: ao tocar, o número todo já fica selecionado. */
+@Composable
+fun CampoGramas(valor: String, aoMudar: (String) -> Unit, sufixo: String, modifier: Modifier = Modifier) {
+    var campo by remember { mutableStateOf(TextFieldValue(valor)) }
+    var focado by remember { mutableStateOf(false) }
+    LaunchedEffect(focado) {
+        if (focado) {
+            // O toque põe o cursor depois de focar: a seleção vem logo em seguida.
+            delay(50)
+            campo = campo.copy(selection = TextRange(0, campo.text.length))
+        }
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = { novo ->
+            campo = novo.copy(text = soNumero(novo.text))
+            aoMudar(campo.text)
+        },
+        suffix = { Text(sufixo) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier.onFocusChanged { focado = it.isFocused },
+    )
+}
+
+private fun soNumero(texto: String): String = texto.filter { it.isDigit() || it == ',' || it == '.' }
 
 object Imagens {
     /** A foto em JPEG com no máximo 1280 px no lado maior: chega rápido ao Gemini e basta para ele. */
@@ -221,16 +397,23 @@ object Imagens {
         val bitmap = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = amostra })
         } ?: throw ErroParaMostrar("Não deu para abrir a foto.")
-        val escala = min(1.0, ladoMax.toDouble() / max(bitmap.width, bitmap.height))
-        val final = if (escala < 1.0) {
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * escala).roundToInt(),
-                (bitmap.height * escala).roundToInt(),
-                true,
-            )
-        } else {
+        // O BitmapFactory ignora a orientação da foto, e o JPEG novo perde a marca.
+        val orientacao = runCatching {
+            resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+        val (graus, espelhar) = Gemini.orientacaoExif(orientacao)
+        val escala = min(1.0, ladoMax.toDouble() / max(bitmap.width, bitmap.height)).toFloat()
+        val matriz = Matrix().apply {
+            setRotate(graus.toFloat())
+            if (espelhar) postScale(-1f, 1f)
+            postScale(escala, escala)
+        }
+        val final = if (matriz.isIdentity) {
             bitmap
+        } else {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matriz, true)
         }
         return ByteArrayOutputStream().use { saida ->
             final.compress(Bitmap.CompressFormat.JPEG, 85, saida)

@@ -37,8 +37,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +53,11 @@ import androidx.compose.ui.window.DialogProperties
  * como no resto do app com a quantidade de cada um, o peso pronto e quantas porções rende.
  * Salva, a receita vira um alimento de "Meus alimentos", com a porção.
  */
+private val SALVAR_INGREDIENTES = Saver<SnapshotStateList<Pair<Alimento, Double>>, String>(
+    save = { Rascunho.itensParaTexto(it) },
+    restore = { texto -> mutableStateListOf<Pair<Alimento, Double>>().apply { addAll(Rascunho.itensDeTexto(texto)) } },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceitaTela(
@@ -62,7 +69,8 @@ fun ReceitaTela(
     var nome by rememberSaveable { mutableStateOf("") }
     var peso by rememberSaveable { mutableStateOf("") }
     var porcoes by rememberSaveable { mutableStateOf("") }
-    val ingredientes = remember { mutableStateListOf<Pair<Alimento, Double>>() }
+    // A receita pela metade volta mesmo que o Android tenha fechado o app no meio.
+    val ingredientes = rememberSaveable(saver = SALVAR_INGREDIENTES) { mutableStateListOf<Pair<Alimento, Double>>() }
     var procurando by remember { mutableStateOf(false) }
     var escolhido by remember { mutableStateOf<Alimento?>(null) }
     var descartando by remember { mutableStateOf(false) }
