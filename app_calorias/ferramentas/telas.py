@@ -177,6 +177,52 @@ def fotografar_peso(pasta):
     fotografar_rolando(pasta, "13-peso")
 
 
+def exigir_o_aviso_de_sair(pasta, nome, onde):
+    if achar(tela(), "Sair sem salvar?") is None:
+        raise SystemExit(f"{onde} com mudança não salva não perguntou antes")
+    foto(pasta, nome)
+    tocar("Sair sem salvar")
+
+
+def conferir_que_pergunta_antes_de_sair(pasta):
+    """Montagem da jornada ou Ajustes com algo não salvo: sair pergunta antes."""
+    tocar("Ajustes")
+    tocar("Montar a jornada")
+    tocar("Manter o peso")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    exigir_o_aviso_de_sair(pasta, "14-sair-da-montagem", "o voltar na montagem")
+    tocar("Chave")
+    adb("shell", "input", "text", "x")
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Diário", rolagens=0)
+    exigir_o_aviso_de_sair(pasta, "15-sair-dos-ajustes", "trocar de aba nos Ajustes")
+
+
+def agua_no_resumo():
+    for no in tela().iter("node"):
+        if (no.get("text") or "").startswith("💧 "):
+            return no.get("text")
+    raise SystemExit("não achei a água no resumo")
+
+
+def anotar_copo_pelo_aviso(pasta):
+    """O "+ 1 copo" do aviso de água: o receptor anota o copo sem passar pela tela."""
+    # O receptor não é exportado: só o root do emulador o chama por fora.
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(5)
+    antes = agua_no_resumo()
+    adb("shell", "am", "broadcast", "-n", f"{PACOTE}/.CopoDeAgua")
+    time.sleep(3)
+    depois = agua_no_resumo()
+    print("água:", antes, "->", depois)
+    if antes == depois:
+        raise SystemExit("o + 1 copo do aviso não anotou a água")
+    foto(pasta, "16-copo-pelo-aviso")
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
@@ -255,6 +301,11 @@ def main():
     adb("shell", "am", "force-stop", PACOTE)
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
+    conferir_que_pergunta_antes_de_sair(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
     pedir_ao_gemini_com_chave_falsa(pasta)
 
     adb("shell", "am", "force-stop", PACOTE)
@@ -262,6 +313,11 @@ def main():
     time.sleep(5)
     fotografar_contagem(pasta)
     fotografar_peso(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
+    anotar_copo_pelo_aviso(pasta)
 
     conferir_que_nao_fechou()
 
