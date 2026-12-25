@@ -52,10 +52,14 @@ object Lembrete {
         gerente.createNotificationChannel(
             NotificationChannel(CANAL, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT)
         )
+        // O mesmo pedido do ícone: traz o app como estava, sem fechar o que estiver aberto por
+        // cima (a tela de adicionar, a câmera).
+        val doIcone = contexto.packageManager.getLaunchIntentForPackage(contexto.packageName)?.setPackage(null)
+            ?: Intent(contexto, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val abrir = PendingIntent.getActivity(
             contexto,
             id,
-            Intent(contexto, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            doIcone,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notificacao = NotificationCompat.Builder(contexto, CANAL)

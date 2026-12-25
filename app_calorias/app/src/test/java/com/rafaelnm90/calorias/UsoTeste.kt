@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import java.time.LocalTime
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /** O uso de todo dia: refeição pela hora, receitas e valores digitados. */
@@ -163,5 +164,24 @@ class UsoTeste {
         val taco = Taco.ler(java.io.File("src/main/assets/taco.json").readText())
         assertEquals("Macarrão, instantâneo", Busca.buscar(taco, "miojo").first().nome)
         assertTrue(Busca.buscar(taco, "torresmo").first().nome.startsWith("Toucinho"))
+    }
+
+    @Test
+    fun ajustesRecusamValorForaDaFaixa() {
+        assertNull(Conferir.altura("175", 175.0))
+        assertNull(Conferir.altura("", null))
+        assertNotNull(Conferir.altura("1,75", 1.75))
+        assertNull(Conferir.peso("80,5", 80.5))
+        assertNotNull(Conferir.peso("900", 900.0))
+        assertNotNull(Conferir.peso(",", null))
+        assertNull(Conferir.ano("1990", 2026))
+        assertNotNull(Conferir.ano("90", 2026))
+        assertNotNull(Conferir.ano("1.990", 2026))
+        assertNotNull(Conferir.agua("2,5", 2))
+        assertNull(Conferir.agua("2.000", 2000))
+        assertNotNull(Conferir.copo("5000", 5000))
+        assertNotNull(Conferir.jejum("0,5", 0.5))
+        assertNotNull(Conferir.calorias("18", 18))
+        assertNull(Conferir.calorias("1.800", 1800))
     }
 }

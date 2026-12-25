@@ -98,6 +98,9 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
     val falta = Jornada.faltaResponder(saude, escolhas)
     val pesoKg = lerNumero(peso) ?: 0.0
     val metaKg = lerNumero(pesoMeta) ?: 0.0
+    // Só o impossível trava (um zero a mais, outra unidade); o IMC baixo é aviso, não trava.
+    val erroPeso = Conferir.peso(peso, lerNumero(peso))
+    val erroPesoMeta = Conferir.peso(pesoMeta, lerNumero(pesoMeta))
 
     fun escolher(h: Habito, e: Escolha) {
         escolhasTexto = Jornada.escolhasParaTexto(escolhas + (h to e))
@@ -178,8 +181,8 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                         "calorias calculada acompanha."
                 )
                 // O mesmo rótulo de Ajustes: aqui o peso só muda o perfil, sem ir para o histórico da aba Peso.
-                CampoNumero(peso, { peso = it }, "Peso atual", sufixo = "kg")
-                CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg")
+                CampoNumero(peso, { peso = it }, "Peso atual", sufixo = "kg", erro = erroPeso)
+                CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg", erro = erroPesoMeta)
                 Spacer(Modifier.height(8.dp))
                 Text("Objetivo", fontWeight = FontWeight.Bold)
                 Objetivo.entries.forEach { o -> Opcao(o.titulo, objetivo == o) { objetivo = o } }
@@ -336,8 +339,17 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
                     TextoApagado(it)
                 }
+                val pesoComErro = erroPeso != null || erroPesoMeta != null
+                if (pesoComErro) {
+                    Spacer(Modifier.height(4.dp))
+                    TextoApagado("Confira o peso no alto da tela.")
+                }
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { comecar() }, enabled = falta == null, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { comecar() },
+                    enabled = falta == null && !pesoComErro,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(if (salva.montada) "Salvar as escolhas" else "Começar a jornada")
                 }
             }

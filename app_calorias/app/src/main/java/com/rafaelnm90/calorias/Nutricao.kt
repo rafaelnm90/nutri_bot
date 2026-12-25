@@ -461,6 +461,39 @@ fun avisoDaMetaManual(kcal: Int?, sexo: Sexo): String? =
         null
     }
 
+// --- Ajustes: valor fora da faixa é quase sempre erro de digitação ---
+
+/**
+ * O que está errado num campo de Ajustes, ou null. Fora destas faixas a meta sairia errada sem
+ * a pessoa perceber (altura 1,75 em vez de 175, ano 90, peso com um zero a mais). Campo vazio
+ * passa: é perfil ainda por preencher.
+ */
+object Conferir {
+    fun altura(texto: String, cm: Double?) =
+        fora(texto, cm, 100.0, 250.0, "Altura em centímetros, de 100 a 250 (1,75 m é 175).")
+
+    fun peso(texto: String, kg: Double?) = fora(texto, kg, 20.0, 400.0, "Peso em quilos, de 20 a 400.")
+
+    fun ano(texto: String, anoAtual: Int): String? {
+        if (texto.isBlank()) return null
+        val ano = texto.trim().toIntOrNull()
+        return if (ano != null && anoAtual - ano in 10..110) null else "Ano com 4 dígitos, como 1990."
+    }
+
+    fun calorias(texto: String, kcal: Int?) =
+        fora(texto, kcal?.toDouble(), 500.0, 10_000.0, "De 500 a 10.000 kcal.")
+
+    fun agua(texto: String, ml: Int?) =
+        fora(texto, ml?.toDouble(), 500.0, 10_000.0, "De 500 a 10.000 ml (2 litros são 2000).")
+
+    fun copo(texto: String, ml: Int?) = fora(texto, ml?.toDouble(), 50.0, 2_000.0, "De 50 a 2.000 ml.")
+
+    fun jejum(texto: String, horas: Double?) = fora(texto, horas, 1.0, 72.0, "De 1 a 72 horas.")
+
+    private fun fora(texto: String, valor: Double?, min: Double, max: Double, erro: String): String? =
+        if (texto.isBlank() || (valor != null && valor in min..max)) null else erro
+}
+
 // --- A balança: a média do peso, a semana e a meta conferida com o peso ---
 
 /** Um peso sozinho sobe e desce com água e sal: o app olha a média destes dias. */

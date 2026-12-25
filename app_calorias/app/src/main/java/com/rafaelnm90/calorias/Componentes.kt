@@ -296,7 +296,9 @@ fun CampoNumero(
     modifier: Modifier = Modifier,
     sufixo: String? = null,
     ajuda: String? = null,
+    erro: String? = null,
 ) {
+    val embaixo = erro ?: ajuda
     OutlinedTextField(
         value = valor,
         onValueChange = { novo -> aoMudar(soNumero(novo)) },
@@ -306,11 +308,12 @@ fun CampoNumero(
         } else {
             null
         },
-        supportingText = if (ajuda != null) {
-            { Text(ajuda) }
+        supportingText = if (embaixo != null) {
+            { Text(embaixo) }
         } else {
             null
         },
+        isError = erro != null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.fillMaxWidth(),

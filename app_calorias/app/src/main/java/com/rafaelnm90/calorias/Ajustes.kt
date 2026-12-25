@@ -7,17 +7,21 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 
 /*
- * O perfil da pessoa (Ajustes) guardado nas preferências do celular, inclusive a
- * chave do Gemini, que nunca sai do aparelho a não ser nos pedidos ao próprio Gemini.
- * A jornada de hábitos (JornadaAjustes) fica num arquivo de preferências à parte.
+ * O perfil da pessoa (Ajustes) guardado nas preferências do celular. A chave do
+ * Gemini fica num arquivo à parte, "segredos", fora do backup do Google
+ * (res/xml/regras_backup.xml e regras_de_extracao.xml): ela só sai do aparelho
+ * nos pedidos ao próprio Gemini e na troca de celular por cabo.
+ * A jornada de hábitos (JornadaAjustes) também fica num arquivo à parte.
  */
 class Ajustes private constructor(contexto: Context) {
     private val prefs = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+    private val segredos = contexto.getSharedPreferences("segredos", Context.MODE_PRIVATE)
     private val _perfil = MutableStateFlow(ler())
 
     val perfil: StateFlow<Perfil> = _perfil
 
     private fun ler(): Perfil {
+        tirarAChaveDosAjustes()
         val padrao = Perfil()
         return Perfil(
             sexo = enumOu(prefs.getString("sexo", null), padrao.sexo),
@@ -34,7 +38,7 @@ class Ajustes private constructor(contexto: Context) {
             copoMl = prefs.getInt("copo", padrao.copoMl),
             metaJejumHoras = prefs.getInt("meta_jejum", padrao.metaJejumHoras),
             lembretes = prefs.getBoolean("lembretes", padrao.lembretes),
-            chaveGemini = prefs.getString("chave_gemini", "") ?: "",
+            chaveGemini = segredos.getString("chave_gemini", "") ?: "",
             ajusteKcal = prefs.getInt("ajuste_kcal", 0),
             // Quem já estava na Fase 3 antes deste campo: conta do começo da fase.
             inicioFase3 = prefs.getString("inicio_fase3", null)
@@ -43,6 +47,13 @@ class Ajustes private constructor(contexto: Context) {
             fase3Adiada = prefs.getString("fase3_adiada", null),
             metaAdiada = prefs.getString("meta_adiada", null),
         )
+    }
+
+    /** Versões antigas guardavam a chave junto do perfil, que vai para o backup: muda de arquivo. */
+    private fun tirarAChaveDosAjustes() {
+        val antiga = prefs.getString("chave_gemini", null) ?: return
+        if (!segredos.contains("chave_gemini")) segredos.edit().putString("chave_gemini", antiga).apply()
+        prefs.edit().remove("chave_gemini").apply()
     }
 
     /** Grava o perfil, com o que muda junto com ele (ver [aoSalvarPerfil]). */
@@ -63,13 +74,13 @@ class Ajustes private constructor(contexto: Context) {
             .putInt("copo", p.copoMl)
             .putInt("meta_jejum", p.metaJejumHoras)
             .putBoolean("lembretes", p.lembretes)
-            .putString("chave_gemini", p.chaveGemini)
             .putInt("ajuste_kcal", p.ajusteKcal)
             .putString("inicio_fase3", p.inicioFase3)
             .putString("balanca_vista", p.balancaVista)
             .putString("fase3_adiada", p.fase3Adiada)
             .putString("meta_adiada", p.metaAdiada)
             .apply()
+        segredos.edit().putString("chave_gemini", p.chaveGemini).apply()
         _perfil.value = p
     }
 
@@ -85,13 +96,12 @@ class Ajustes private constructor(contexto: Context) {
         _perfil.value = p
     }
 
-    /** As preferências para a cópia de segurança (a chave fica de fora na [Copia]). */
+    /** As preferências para a cópia de segurança (a chave mora à parte e não vai). */
     fun exportar(): Map<String, Any> = prefs.tudo()
 
-    /** Troca as preferências pelas da cópia, mantendo a chave que já está neste celular. */
+    /** Troca as preferências pelas da cópia; a chave do Gemini, à parte, continua a deste celular. */
     fun restaurar(valores: Map<String, Any>) {
-        val chave = prefs.getString("chave_gemini", null)
-        prefs.trocarPor(if (chave == null) valores else valores + ("chave_gemini" to chave))
+        prefs.trocarPor(valores)
         _perfil.value = ler()
     }
 

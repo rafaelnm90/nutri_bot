@@ -164,3 +164,9 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Na busca, "✨ Calcular com a IA" o que foi digitado, e "+ Criar alimento" já vem com o nome. "miojo" e "torresmo" também acham na tabela TACO.
 - Depois de lançar um item, a busca se limpa e o rodapé mostra o último, com "Desfazer".
 - Código de barras: o leitor aproxima sozinho e aceita o número digitado; etiqueta de balança do mercado (13 dígitos começando com 2) pede a busca pelo nome; produto sem calorias no Open Food Facts já vem com o nome no formulário.
+- Ajustes não salva valor que não faz sentido: altura de 100 a 250 cm, peso de 20 a 400 kg, ano de nascimento com 4 dígitos, calorias de 500 a 10.000, água de 500 a 10.000 ml, copo de 50 a 2.000 ml e jejum de 1 a 72 h. O erro aparece embaixo do campo e o Salvar diz quais são. Na jornada, só o peso impossível trava o botão.
+- O botão Salvar fica fixo embaixo de Ajustes quando há mudança não salva. Os campos não se perdem se o Android fechar o app no meio (ida ao navegador buscar a chave).
+- Lembretes ligados com os avisos bloqueados no celular: o quadro avisa e leva às configurações do app.
+- A chave do Gemini fica fora do backup do Google, como em "fica só neste celular"; na troca de celular por cabo ela vai junto. Num celular novo restaurado pela nuvem, é colar a chave de novo.
+- Tocar num lembrete traz o app como estava, sem fechar a tela aberta.
+- O fim de Ajustes mostra a versão do app.

@@ -1,10 +1,17 @@
 package com.rafaelnm90.calorias
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -15,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,14 +41,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 
 /*
  * A aba Ajustes: o perfil que calcula a meta de calorias, a fase da dieta, as
  * metas de água e de jejum, os lembretes, a chave do Gemini, a jornada de
- * hábitos e a cópia de segurança. Nada é gravado até tocar em Salvar, menos o
- * interruptor da jornada, que vale na hora, e a restauração de uma cópia.
+ * hábitos e a cópia de segurança. Nada é gravado até tocar em Salvar (a barra
+ * que aparece embaixo quando há mudança), menos o interruptor da jornada, que
+ * vale na hora, e a restauração de uma cópia.
  */
 
 /** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia. */
@@ -59,22 +70,40 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
     val salvo by ajustes.perfil.collectAsStateWithLifecycle()
     val jornadaAjustes = remember { JornadaAjustes.de(contexto) }
     val jornada by jornadaAjustes.salva.collectAsStateWithLifecycle()
+    val versao = remember {
+        runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull()
+    }
 
-    var sexo by remember { mutableStateOf(salvo.sexo) }
-    var ano by remember { mutableStateOf(salvo.anoNascimento.toString()) }
-    var altura by remember { mutableStateOf(if (salvo.alturaCm > 0) paraCampo(salvo.alturaCm) else "") }
-    var peso by remember { mutableStateOf(if (salvo.pesoKg > 0) paraCampo(salvo.pesoKg) else "") }
-    var pesoMeta by remember { mutableStateOf(if (salvo.pesoMetaKg > 0) paraCampo(salvo.pesoMetaKg) else "") }
-    var atividade by remember { mutableStateOf(salvo.atividade) }
-    var objetivo by remember { mutableStateOf(salvo.objetivo) }
-    var fase by remember { mutableStateOf(salvo.fase) }
-    var metaManual by remember { mutableStateOf(salvo.metaManualKcal?.toString() ?: "") }
-    var metaAgua by remember { mutableStateOf(salvo.metaAguaManualMl?.toString() ?: "") }
-    var copo by remember { mutableStateOf(salvo.copoMl.toString()) }
-    var metaJejum by remember { mutableStateOf(salvo.metaJejumHoras.toString()) }
-    var lembretes by remember { mutableStateOf(salvo.lembretes) }
+    var sexo by rememberSaveable { mutableStateOf(salvo.sexo) }
+    var ano by rememberSaveable { mutableStateOf(salvo.anoNascimento.toString()) }
+    var altura by rememberSaveable { mutableStateOf(if (salvo.alturaCm > 0) paraCampo(salvo.alturaCm) else "") }
+    var peso by rememberSaveable { mutableStateOf(if (salvo.pesoKg > 0) paraCampo(salvo.pesoKg) else "") }
+    var pesoMeta by rememberSaveable { mutableStateOf(if (salvo.pesoMetaKg > 0) paraCampo(salvo.pesoMetaKg) else "") }
+    var atividade by rememberSaveable { mutableStateOf(salvo.atividade) }
+    var objetivo by rememberSaveable { mutableStateOf(salvo.objetivo) }
+    var fase by rememberSaveable { mutableStateOf(salvo.fase) }
+    var metaManual by rememberSaveable { mutableStateOf(salvo.metaManualKcal?.toString() ?: "") }
+    var metaAgua by rememberSaveable { mutableStateOf(salvo.metaAguaManualMl?.toString() ?: "") }
+    var copo by rememberSaveable { mutableStateOf(salvo.copoMl.toString()) }
+    var metaJejum by rememberSaveable { mutableStateOf(salvo.metaJejumHoras.toString()) }
+    var lembretes by rememberSaveable { mutableStateOf(salvo.lembretes) }
+    // A chave fica fora do estado guardado pelo Android: ela só mora nas preferências.
     var chave by remember { mutableStateOf(salvo.chaveGemini) }
     var mostrarChave by remember { mutableStateOf(false) }
+
+    // O celular pode bloquear os avisos (permissão negada ou desligados no Android): a chave
+    // ligada aqui não avisa sozinha. Confere de novo ao voltar das configurações.
+    var avisosBloqueados by remember { mutableStateOf(false) }
+    fun conferirAvisos() {
+        avisosBloqueados = !NotificationManagerCompat.from(contexto).areNotificationsEnabled()
+    }
+    LifecycleResumeEffect(Unit) {
+        conferirAvisos()
+        onPauseOrDispose { }
+    }
+    val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        conferirAvisos()
+    }
 
     val novo = salvo.copy(
         sexo = sexo,
@@ -102,11 +131,42 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
     val metaKcal = Calculos.metaKcal(novo, anoAtual)
     val faixa = Calculos.faixaKcal(metaKcal)
 
-    // O imePadding antes do verticalScroll: com o teclado aberto, a tela encolhe e os
-    // campos do fim (a chave do Gemini) continuam alcançáveis.
+    val erroAno = Conferir.ano(ano, anoAtual)
+    val erroAltura = Conferir.altura(altura, lerNumero(altura))
+    val erroPeso = Conferir.peso(peso, lerNumero(peso))
+    val erroPesoMeta = Conferir.peso(pesoMeta, lerNumero(pesoMeta))
+    val erroMeta = Conferir.calorias(metaManual, lerInteiro(metaManual))
+    val erroAgua = Conferir.agua(metaAgua, lerInteiro(metaAgua))
+    val erroCopo = Conferir.copo(copo, lerInteiro(copo))
+    val erroJejum = Conferir.jejum(metaJejum, lerNumero(metaJejum))
+    // O campo com erro fica longe do botão: o Salvar diz qual é.
+    val comErro = listOfNotNull(
+        "ano de nascimento".takeIf { erroAno != null },
+        "altura".takeIf { erroAltura != null },
+        "peso atual".takeIf { erroPeso != null },
+        "peso meta".takeIf { erroPesoMeta != null },
+        "meta de calorias".takeIf { erroMeta != null },
+        "meta de água".takeIf { erroAgua != null },
+        "tamanho do copo".takeIf { erroCopo != null },
+        "meta de jejum".takeIf { erroJejum != null },
+    )
+
+    fun salvar() {
+        if (comErro.isNotEmpty()) {
+            Toast.makeText(contexto, "Confira: ${comErro.joinToString(", ")}", Toast.LENGTH_LONG).show()
+            return
+        }
+        ajustes.salvar(novo)
+        Lembrete.agendar(contexto, novo.lembretes)
+        Toast.makeText(contexto, "Ajustes salvos", Toast.LENGTH_SHORT).show()
+    }
+
+    // O imePadding fora da rolagem: com o teclado aberto, a tela encolhe, os campos do fim
+    // (a chave do Gemini) continuam alcançáveis e o Salvar fica acima do teclado.
+    Column(Modifier.fillMaxSize().imePadding()) {
     Column(
         Modifier
-            .imePadding()
+            .weight(1f)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -144,10 +204,17 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
             Text("Perfil", fontWeight = FontWeight.Bold)
             Sexo.entries.forEach { s -> Opcao(s.titulo, sexo == s) { sexo = s } }
             Spacer(Modifier.height(4.dp))
-            CampoNumero(ano, { ano = it }, "Ano de nascimento")
-            CampoNumero(altura, { altura = it }, "Altura", sufixo = "cm")
-            CampoNumero(peso, { peso = it }, "Peso atual", sufixo = "kg")
-            CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg")
+            CampoNumero(ano, { ano = it }, "Ano de nascimento", erro = erroAno)
+            CampoNumero(altura, { altura = it }, "Altura", sufixo = "cm", erro = erroAltura)
+            CampoNumero(
+                peso,
+                { peso = it },
+                "Peso atual",
+                sufixo = "kg",
+                ajuda = "Só para a conta da meta. A pesagem se anota na aba Peso.",
+                erro = erroPeso,
+            )
+            CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg", erro = erroPesoMeta)
         }
 
         Cartao {
@@ -183,6 +250,7 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                 "Meta de calorias à mão (opcional)",
                 sufixo = "kcal",
                 ajuda = avisoDaMetaManual(lerInteiro(metaManual), sexo) ?: "Vazio = calcular pelo perfil e pela fase.",
+                erro = erroMeta,
             )
         }
 
@@ -195,15 +263,17 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                 sufixo = "ml",
                 ajuda = "Vazio = 35 ml por kg (${inteiro(Calculos.metaAguaMl(novo.copy(metaAguaManualMl = null)).toDouble())} ml). " +
                     "Bebida alcoólica e refrigerante somam o volume na meta do dia.",
+                erro = erroAgua,
             )
-            CampoNumero(copo, { copo = it }, "Tamanho do copo", sufixo = "ml")
-            // O máximo é 72 h (no Salvar); acima de 24 h, só o aviso.
+            CampoNumero(copo, { copo = it }, "Tamanho do copo", sufixo = "ml", erro = erroCopo)
+            // O máximo é 72 h; acima de 24 h, só o aviso.
             CampoNumero(
                 metaJejum,
                 { metaJejum = it },
                 "Meta de jejum",
                 sufixo = "horas",
                 ajuda = avisoDoJejum(lerNumero(metaJejum)),
+                erro = erroJejum,
             )
         }
 
@@ -218,7 +288,28 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Switch(checked = lembretes, onCheckedChange = { lembretes = it })
+                Switch(
+                    checked = lembretes,
+                    onCheckedChange = { ligado ->
+                        lembretes = ligado
+                        if (ligado && avisosBloqueados && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            pedirPermissao.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                )
+            }
+            if (lembretes && avisosBloqueados) {
+                Text(
+                    "⚠️ O celular está bloqueando os avisos deste app: nenhum lembrete vai aparecer.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                TextButton(onClick = {
+                    contexto.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName),
+                    )
+                }) { Text("Abrir os avisos do app") }
             }
         }
 
@@ -244,15 +335,6 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-
-        Button(
-            onClick = {
-                ajustes.salvar(novo)
-                Lembrete.agendar(contexto, novo.lembretes)
-                Toast.makeText(contexto, "Ajustes salvos", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Salvar") }
 
         Cartao {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -291,6 +373,31 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        versao?.let {
+            Text(
+                "Versão $it",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (temMudanca) {
+        Surface(shadowElevation = 8.dp) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Há mudanças não salvas",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Button(onClick = { salvar() }) { Text("Salvar") }
+            }
+        }
+    }
     }
 }
 

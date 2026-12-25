@@ -6,10 +6,13 @@
     <!-- Lembretes de água, comida, check-in semanal e relatório do dia. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- allowBackup: o backup do Google guarda o diário junto com os outros apps.
-         configChanges: girar o celular não recria a tela nem perde o que está nela. -->
+    <!-- allowBackup: o backup do Google guarda o diário junto com os outros apps, menos a
+         chave do Gemini (regras de backup). configChanges: girar o celular não recria a
+         tela nem perde o que está nela. -->
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/regras_de_extracao"
+        android:fullBackupContent="@xml/regras_backup"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
