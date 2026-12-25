@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -55,6 +56,9 @@ import java.time.LocalDate
  * que aparece embaixo quando há mudança), menos o interruptor da jornada, que
  * vale na hora, e a restauração de uma cópia.
  */
+
+/** Onde o workflow do APK publica cada versão. */
+private const val VERSAO_MAIS_NOVA = "https://github.com/rafaelnm90/nutri_bot/releases/latest"
 
 /** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia; [aoPendencia] diz se há algo não salvo. */
 @Composable
@@ -79,6 +83,7 @@ private fun FormularioDeAjustes(
     val versao = remember {
         runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull()
     }
+    val navegador = LocalUriHandler.current
 
     var sexo by rememberSaveable { mutableStateOf(salvo.sexo) }
     var ano by rememberSaveable { mutableStateOf(salvo.anoNascimento.toString()) }
@@ -396,6 +401,10 @@ private fun FormularioDeAjustes(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // O app não se atualiza sozinho: o botão leva à página da versão mais nova.
+        TextButton(onClick = { runCatching { navegador.openUri(VERSAO_MAIS_NOVA) } }) {
+            Text("Baixar a versão mais nova")
         }
     }
     if (temMudanca) {
