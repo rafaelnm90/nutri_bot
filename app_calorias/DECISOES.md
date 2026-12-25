@@ -222,7 +222,7 @@ Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
 - A sugestão de refeição recebe também a gordura e o carboidrato do dia contra a meta.
 - No modo seguro, o cartão do jejum manda fazer jejum só com orientação médica, sem bloquear. Os lembretes não mudam.
 - Produto do código de barras sem calorias: o quadro se chama "Produto sem calorias".
-- Em Ajustes, embaixo da versão, "Baixar a versão mais nova" abre a página de versões no GitHub.
+- ~~Em Ajustes, embaixo da versão, "Baixar a versão mais nova" abre a página de versões no GitHub.~~ (substituída em 25/12/2026) O app se atualiza por dentro (abaixo); o link fica como "Baixar pelo navegador".
 - Sódio: o alimento feito à mão ou lido pelo código de barras sem o sódio aparece como "pelo menos isso", com o nome; o 0 digitado ou do rótulo vale zero. A receita com um ingrediente assim (ou sem o sal do preparo) avisa "falta sal ou sódio na receita".
 - Número digitado como "0.500" vale meio: o ponto só separa milhar depois de um número de 1 a 9.
 
@@ -232,3 +232,13 @@ Pedido do Rafael, com um print (a bola "294 Acima" e a frase "passou 194 kcal do
 
 - A bola e a frase comparam com a meta (a bola diz "Acima da meta" quando passa); a faixa decide só o ✅ ou ❌ e a cor. Escolha do Claude, a confirmar (a outra era comparar com o teto).
 - "Gastas" soma o metabolismo basal (Mifflin-St Jeor) e o exercício: hoje, o basal até a hora; num dia passado, o do dia inteiro, pelo peso que valia nele. Uma linha embaixo mostra as duas partes. A meta não muda. Escolha do Claude, a confirmar.
+
+### O app se atualiza pelo próprio app (25/12/2026)
+
+Pedido do Rafael: "Add no aplicativo uma forma de atualizar sozinho pelo próprio app". Escolhas do Claude, a confirmar.
+
+- Ao ser aberto (no máximo de 6 em 6 horas), o app procura a versão nova nas Releases do GitHub e a baixa sozinho; no alto do Diário aparece "Atualizar" ("Depois" esconde até o dia seguinte). Em Ajustes, "Procurar atualização" procura na hora.
+- O Android pede a confirmação a cada versão e, na primeira vez, a permissão "instalar apps desconhecidos" para o Calorias. Sem instalação escondida: no Xiaomi ela costuma ser barrada.
+- Risco: o Play Protect pode reclamar de um app de fora da loja que instala apps. Se barrar, o plano é tirar a permissão e voltar a baixar pelo navegador. Antes de instalar a primeira versão com isso, Ajustes > Salvar cópia.
+- O APK baixado é conferido pelo tamanho e pelo SHA-256 que o GitHub informa; o Android só instala com a mesma assinatura e número maior.
+- Só publica versão o que muda o APK: mudança só de documento, ferramenta ou teste não pede atualização.

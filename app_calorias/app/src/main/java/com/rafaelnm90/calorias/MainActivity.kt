@@ -138,6 +138,11 @@ fun App() {
 
     // Android 13 em diante: os lembretes só aparecem com a permissão de notificação.
     val contexto = LocalContext.current
+    // A cada volta ao app, no máximo de 6 em 6 horas, procura versão nova e já a baixa.
+    LifecycleResumeEffect(Unit) {
+        Atualizador.procurar(contexto)
+        onPauseOrDispose { }
+    }
     val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

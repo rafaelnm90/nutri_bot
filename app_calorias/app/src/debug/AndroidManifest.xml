@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Só no app de teste: o teste das telas baixa a versão nova de um servidor local sem https. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -125,6 +125,8 @@ fun DiarioTela(
         val agora = comValoresDeAgora(ontem.map { it.alimento to it.gramas }, banco.meusAlimentos(), taco)
         ontem.zip(agora) { r, (a, _) -> r.copy(alimento = a) }
     }
+    val atualizacao by Atualizador.estado.collectAsStateWithLifecycle()
+    var atualizacaoAdiada by remember(dia) { mutableStateOf(Atualizador.adiada(contexto)) }
     // Os itens ficam guardados quando o quadro do nome abre: o dia pode virar antes do Salvar.
     var salvandoRefeicao by remember { mutableStateOf<List<Pair<Alimento, Double>>?>(null) }
     val exercicios = remember(versao, dia) { banco.exerciciosDoDia(dia) }
@@ -271,6 +273,15 @@ fun DiarioTela(
     ) {
         // Com chave, o que está aberto num quadro continua aberto quando os de cima aparecem ou somem.
         item(key = "dia") { CabecalhoDia(dia, aoMudarDia) }
+        val pronta = atualizacao as? EstadoDaAtualizacao.Pronta
+        if (pronta != null && !atualizacaoAdiada) {
+            item(key = "atualizacao") {
+                CartaoDaAtualizacao(pronta) {
+                    Atualizador.adiar(contexto)
+                    atualizacaoAdiada = true
+                }
+            }
+        }
         if (!perfil.preenchido && perfil.metaManualKcal == null) {
             item(key = "perfil") { AvisoPerfil(aoAbrirAjustes) }
         }

@@ -2,15 +2,21 @@
 Instala o app num emulador já ligado, percorre as telas e tira fotos delas, para
 conferir o visual (a sessão na nuvem não roda Android): monta a jornada e fotografa
 o cartão dela, e pede uma sugestão ao Gemini com uma chave falsa, para conferir que o
-pedido chega lá. Falha se o app fechar sozinho ou se o pedido nem chegar ao Gemini.
-Usado pelo workflow App Calorias: Telas.
+pedido chega lá. Com o APK_NOVO (o mesmo app com versão 1.2), confere que o app acha a
+versão nova numa lista local, baixa e instala por cima. Falha se o app fechar sozinho, se o
+pedido nem chegar ao Gemini ou se a atualização não acontecer. Usado pelo workflow App
+Calorias: Telas.
 
-    python ferramentas/telas.py APK PASTA
+    python ferramentas/telas.py APK PASTA [APK_NOVO]
 """
+import hashlib
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -246,6 +252,130 @@ def fotografar_resumo_com_perfil(pasta):
     foto(pasta, "17-resumo-com-basal")
 
 
+def esperar(condicao, o_que, limite=90):
+    for _ in range(limite // 3):
+        achado = condicao()
+        # Um nó do XML sem filhos vale False: o "if achado" não serve para ele.
+        if achado is not None and achado is not False:
+            return achado
+        time.sleep(3)
+    raise SystemExit(f"esperei e não veio: {o_que}")
+
+
+def botao_do_instalador():
+    """O "Update" do instalador do Android: o botão principal do quadro dele. O identificador
+    muda com o instalador (android:id/button1 ou o dele), o final não."""
+    for no in tela().iter("node"):
+        if "packageinstaller" in no.get("package", "") and no.get("resource-id", "").endswith(":id/button1"):
+            return no
+    return None
+
+
+def botao_da_versao_baixada():
+    """Nos Ajustes, o "Atualizar para a 1.2", logo acima do "Procurar atualização"."""
+    if achar(tela(), "Procurando…") is not None:
+        return False
+    if achar(tela(), "Atualizar para a 1.2", so_texto=True) is None:
+        rolar(para_cima=True)
+    return achar(tela(), "Atualizar para a 1.2", so_texto=True) is not None
+
+
+def descrever_a_tela():
+    for no in tela().iter("node"):
+        texto, ident = no.get("text"), no.get("resource-id") or ""
+        if texto or ident.startswith("android:id/"):
+            print("  na tela:", no.get("package"), ident, texto)
+    log = adb("logcat", "-d").decode(errors="replace").splitlines()
+    do_instalador = [l for l in log if re.search("packageinstaller|InstallSt|PackageInstaller|calorias", l, re.I)]
+    print("\n".join(do_instalador[-40:]))
+
+
+def versao_instalada():
+    dados = adb("shell", "dumpsys", "package", PACOTE).decode(errors="replace")
+    return re.search(r"versionCode=(\d+)", dados).group(1)
+
+
+def conferir_a_atualizacao(pasta, apk_novo):
+    """O app acha a 1.2 numa lista local de releases, baixa, confere e instala por cima."""
+    versoes = tempfile.mkdtemp()
+    nome = "Calorias-1.2.apk"
+    shutil.copy(apk_novo, os.path.join(versoes, nome))
+    with open(os.path.join(versoes, nome), "rb") as arquivo:
+        dados = arquivo.read()
+    base = "http://10.0.2.2:8000/"
+    release = {
+        "tag_name": "calorias-v1.2", "draft": False, "prerelease": False,
+        "assets": [{
+            "name": nome, "state": "uploaded", "size": len(dados),
+            "digest": "sha256:" + hashlib.sha256(dados).hexdigest(), "browser_download_url": base + nome,
+        }],
+    }
+    with open(os.path.join(versoes, "releases.json"), "w") as saida:
+        # A release do bot fica de fora.
+        json.dump([{"tag_name": "v9.9", "assets": []}, release], saida)
+    def servir():
+        return subprocess.Popen(
+            [sys.executable, "-m", "http.server", "8000", "--directory", versoes],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    servidor = servir()
+    try:
+        adb("shell", "am", "force-stop", PACOTE)
+        adb("shell", f"run-as {PACOTE} sh -c 'mkdir -p files && echo {base}releases.json > files/url_de_versoes'")
+        adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+        esperar(lambda: achar(tela(), "Atualizar", so_texto=True) is not None, "o quadro da versão nova")
+        foto(pasta, "18-atualizacao-pronta")
+        # Sem o servidor, o "Procurar atualização" não pode esconder a versão já baixada.
+        servidor.terminate()
+        servidor.wait()
+        tocar("Ajustes", rolagens=0)
+        tocar("Procurar atualização", rolagens=30, so_texto=True)
+        esperar(botao_da_versao_baixada, "a versão baixada de volta depois da busca sem servidor", limite=60)
+        servidor = servir()
+        tocar("Diário", rolagens=0)
+        # Sem a permissão, o app explica antes de abrir a tela do Android.
+        tocar("Atualizar", rolagens=0, so_texto=True)
+        if achar(tela(), "Permitir a atualização") is None:
+            raise SystemExit("sem a permissão de instalar, o app não explicou")
+        foto(pasta, "19-permissao")
+        tocar("Cancelar", rolagens=0)
+        adb("shell", "appops", "set", PACOTE, "REQUEST_INSTALL_PACKAGES", "allow")
+        # O Android fecha o app, um instante depois, quando essa permissão muda: reabre do zero
+        # para o toque não cair no meio do fechamento.
+        time.sleep(3)
+        adb("shell", "am", "force-stop", PACOTE)
+        adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+        esperar(lambda: achar(tela(), "Atualizar", so_texto=True) is not None, "o quadro depois da permissão")
+        tocar("Atualizar", rolagens=0, so_texto=True)
+        botao = esperar(botao_do_instalador, "o instalador do Android")
+        foto(pasta, "20-instalador")
+        tocar_no(botao)
+        esperar(lambda: versao_instalada() == "2", "a 1.2 instalada", limite=120)
+        print("atualizou para a versão", versao_instalada())
+        adb("shell", "input", "keyevent", "3")
+        time.sleep(2)
+        adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+        time.sleep(5)
+        tocar("Ajustes", rolagens=0)
+        for _ in range(15):
+            if achar(tela(), "Versão 1.2") is not None:
+                break
+            rolar()
+        else:
+            raise SystemExit("os Ajustes não mostraram a versão 1.2")
+        tocar("Procurar atualização", rolagens=3, so_texto=True)
+        esperar(lambda: achar(tela(), "Você já está na versão mais nova.") is not None, "o aviso de em dia")
+        foto(pasta, "21-versao-nova")
+    except SystemExit:
+        # Para saber o que aconteceu: a tela e o que o Android registrou do instalador.
+        foto(pasta, "99-falha")
+        descrever_a_tela()
+        raise
+    finally:
+        servidor.terminate()
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
@@ -277,6 +407,7 @@ def conferir_que_nao_fechou():
 
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
+    apk_novo = sys.argv[3] if len(sys.argv) > 3 else None
     os.makedirs(pasta, exist_ok=True)
     # A largura do celular do Rafael (uns 379 dp) com letra grande (ele usa a normal): o que
     # couber aqui cabe no dele.
@@ -346,6 +477,9 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
     fotografar_resumo_com_perfil(pasta)
+
+    if apk_novo:
+        conferir_a_atualizacao(pasta, apk_novo)
 
     conferir_que_nao_fechou()
 

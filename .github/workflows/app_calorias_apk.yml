@@ -14,7 +14,12 @@ on:
   push:
     branches: [main]
     paths:
+      # Só o que muda o APK publica versão nova: o app instalado a oferece para atualizar.
       - app_calorias/**
+      - "!app_calorias/**/*.md"
+      - "!app_calorias/ferramentas/**"
+      - "!app_calorias/app/src/test/**"
+      - "!app_calorias/app/src/debug/**"
       - .github/workflows/app_calorias_apk.yml
   workflow_dispatch:
 

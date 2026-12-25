@@ -24,13 +24,16 @@ pasta `app_calorias/` do repositório do bot, mas é independente dele.
 
 Os dados ficam só no celular (banco SQLite do app).
 
-## Como instalar uma versão nova
+## Como o app se atualiza
 
-Cada merge na `main` que muda o app publica uma versão em **Releases**
-(`calorias-v1.N`). No celular, abra a versão mais nova (em Ajustes, "Baixar a
-versão mais nova" leva a ela), baixe o arquivo `Calorias-1.N.apk` e toque nele. Na primeira
-vez, o Android pede para permitir instalar apps desta fonte (navegador ou
-GitHub). As versões seguintes instalam por cima, sem perder o diário.
+Cada merge na `main` que muda o APK publica uma versão em **Releases**
+(`calorias-v1.N`). Ao ser aberto, o app procura a versão nova (no máximo de 6 em
+6 horas), baixa sozinho e mostra "Atualizar" no alto do Diário; o Android pede a
+confirmação. Na primeira vez, pede também a permissão "instalar apps
+desconhecidos" para o Calorias. Em Ajustes, "Procurar atualização" procura na
+hora, e "Baixar pelo navegador" leva à página das versões (é por ela que se
+instala a primeira vez: baixe `Calorias-1.N.apk` e toque nele). As versões novas
+instalam por cima, sem perder o diário.
 
 ## Desenvolvimento
 

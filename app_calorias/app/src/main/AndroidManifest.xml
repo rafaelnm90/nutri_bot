@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lembretes de água, comida, check-in semanal e relatório do dia. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- O app baixa a versão nova e abre o instalador do Android, que pede a confirmação. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- allowBackup: o backup do Google guarda o diário junto com os outros apps, menos a
          chave do Gemini (regras de backup). configChanges: girar o celular não recria a

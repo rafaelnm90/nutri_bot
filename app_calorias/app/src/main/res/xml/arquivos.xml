@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="fotos" path="fotos/" />
+    <!-- O APK da versão nova, que o instalador do Android lê. -->
+    <cache-path name="atualizacao" path="atualizacao/" />
 </paths>
