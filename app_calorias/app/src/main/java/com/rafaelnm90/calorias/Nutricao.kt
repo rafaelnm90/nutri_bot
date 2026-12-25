@@ -1638,22 +1638,24 @@ object Bebidas {
     private val ALCOOL_SO_INTEIRA = setOf("pinga", "pingas")
     private val MEDIDAS_DE_PINGA = setOf(
         "dose", "doses", "copo", "copos", "copinho", "shot", "shots", "martelinho", "gole", "goles", "calice",
-        "garrafa", "garrafinha", "corote",
+        "garrafa", "garrafinha", "corote", "lata", "latinha", "ml", "litro", "litros",
     )
-    private val COM_PINGA = setOf("coca", "refrigerante", "suco", "limonada", "cafe")
+    private val VOLUME_NO_NOME = Regex("[0-9]+(ml|l)")
     private val SABORES_DE_BEBIDA = setOf("trufa", "trufas", "bombom", "bombons")
 
-    // "Frango pinga e frita" é o jeito de fritar, e "rosquinha de pinga" é a rosca: a palavra só é a
-    // bebida na frente do nome, depois de uma medida ou numa mistura.
+    // "Frango pinga e frita" é o jeito de fritar, e "rosquinha de pinga" é a rosca: depois de "de", só
+    // uma medida ("dose de pinga") faz da palavra a bebida.
     private fun ehPinga(w: List<String>, i: Int): Boolean {
         if (w[i] !in ALCOOL_SO_INTEIRA) return false
         val antes = w.getOrNull(i - 1)
-        return when {
-            i == 0 -> w.getOrNull(1) != "e" || w.getOrNull(2)?.startsWith("frit") != true
-            i == 1 && antes != null && (antes == "uma" || antes == "duas" || antes.all { it.isDigit() }) -> true
-            antes == "de" -> w.getOrNull(i - 2) in MEDIDAS_DE_PINGA || w.getOrNull(i - 3) in MEDIDAS_DE_PINGA
-            else -> antes == "com" && w.first() in COM_PINGA
-        }
+        val depois = w.getOrNull(i + 1)
+        val fritura = depois?.startsWith("frit") == true ||
+            (depois == "e" && w.getOrNull(i + 2)?.startsWith("frit") == true) ||
+            depois in ALCOOL_SO_INTEIRA || antes in ALCOOL_SO_INTEIRA
+        if (fritura) return false
+        if (antes != "de") return true
+        val medida = w.getOrNull(i - 2).orEmpty()
+        return medida in MEDIDAS_DE_PINGA || medida.matches(VOLUME_NO_NOME) || w.getOrNull(i - 3) in MEDIDAS_DE_PINGA
     }
 
     /**
@@ -2501,13 +2503,17 @@ object Jornada {
     private val PRIMEIRA_DA_BEBIDA = setOf(
         "cafe", "cafezinho", "cappuccino", "capuccino", "capucino", "expresso", "espresso", "latte", "mocha",
         "mocaccino", "pingado", "cha", "leite", "suco", "vitamina", "milk", "milkshake", "shake", "bebida",
-        "iogurte", "achocolatado", "toddynho", "chocolate", "refrigerante", "cerveja", "licor",
+        "achocolatado", "toddynho", "refrigerante", "cerveja", "licor",
     )
+
+    // "Chocolate quente" e "iogurte de beber" também são bebida; a barra de chocolate e o pote, não.
+    private fun comecaComoBebida(w: List<String>) = w.first() in PRIMEIRA_DA_BEBIDA ||
+        w.temSeguidas("chocolate", "quente") || (w.first() == "iogurte" && ("liquido" in w || "beber" in w))
 
     private fun comidaComNomeDeBebida(w: List<String>) =
         w.any { it in COMIDA_COM_NOME_DE_BEBIDA || it.startsWith("cocad") } ||
             (w.indices.any { w[it] in DOCE_COM_NOME_DE_BEBIDA && w.getOrNull(it - 1) != "sabor" } &&
-                w.first() !in PRIMEIRA_DA_BEBIDA)
+                !comecaComoBebida(w))
 
     // No biscoito, no sorvete ou na bala, o "milk shake" é o sabor. "Chocolate milk shake" é a bebida.
     private fun soOSaborDeMilkShake(w: List<String>): Boolean {
@@ -2744,7 +2750,11 @@ object Jornada {
     private val SEM_O_DOCE = setOf("sem", "sabor", "aroma")
 
     // "Filé de maria mole" e "maria mole frita" são o peixe, não o doce.
-    private val PEIXE = setOf("file", "files", "peixe", "posta", "postas", "frita", "frito", "fritas", "fritos")
+    private val PEIXE = setOf(
+        "file", "files", "filezinho", "isca", "iscas", "peixe", "pescada", "pescadinha", "posta", "postas",
+        "moqueca", "frita", "frito", "fritas", "fritos", "assada", "assado", "grelhada", "grelhado", "cozida",
+        "cozido", "ensopada", "ensopado", "empanada", "empanado", "milanesa",
+    )
 
     // "Bolo de carne" e "torta de frango" são salgados; caqui chocolate é fruta; whey é proteína.
     private val NAO_E_DOCE = setOf("caqui", "carne", "frango", "salgado", "salgada", "whey")
@@ -2837,17 +2847,31 @@ object Jornada {
         "cheeseburger", "bigmac", "whopper", "xburger", "xburguer", "xsalada", "xtudo", "xbacon", "xegg",
     )
     private val SANDUICHE_X = listOf("salada", "tudo", "bacon", "egg")
-    // Churrasco é a carne na frente do nome, depois de "com" ou "e", ou num prato ("espetinho de
-    // churrasco"); como sabor ou tempero ("Ruffles churrasco", "sal para churrasco"), não.
-    private val PRATOS_DE_CHURRASCO = setOf("espetinho", "espeto", "prato", "porcao", "marmita", "rodizio", "sanduiche")
+    // Churrasco é a carne na frente do nome, depois de "com", "e" ou "x" ("X-churrasco"), ou num prato ou
+    // porção ("espetinho de churrasco", "200 g de churrasco"); como sabor ou tempero ("Ruffles
+    // churrasco", "sal para churrasco"), não.
+    private val PRATOS_DE_CHURRASCO = setOf(
+        "espetinho", "espeto", "prato", "pratinho", "porcao", "porcoes", "marmita", "marmitinha", "marmitex",
+        "quentinha", "refeicao", "refeicoes", "almoco", "jantar", "rodizio", "buffet", "tabua", "misto",
+        "sanduiche", "lanche", "pizza", "pedaco", "pedacinho", "fatia", "sobra", "resto", "g", "gramas", "kg",
+        "quilo",
+    )
+    private val PESO_NO_NOME = Regex("[0-9]+(g|kg)")
     private val CHURRASCO_SEM_CARNE = setOf("legumes", "queijo", "coalho", "abacaxi")
 
     private fun ehChurrasco(w: List<String>) = w.indices.any { i ->
         val antes = w.getOrNull(i - 1)
         w[i] == "churrasco" &&
-            (i == 0 || antes == "com" || antes == "e" ||
-                (antes == "de" && w.getOrNull(i - 2) in PRATOS_DE_CHURRASCO)) &&
+            (i == 0 || antes == "com" || antes == "e" || antes == "x" || antes == "xis" ||
+                ((antes == "de" || antes == "do") && ehPorcaoDeChurrasco(w, i - 2))) &&
             !(w.getOrNull(i + 1) == "de" && w.getOrNull(i + 2) in CHURRASCO_SEM_CARNE)
+    }
+
+    // "Espetinhos de", "200g de" ou "prato feito de" churrasco.
+    private fun ehPorcaoDeChurrasco(w: List<String>, j: Int): Boolean {
+        val p = w.getOrNull(j) ?: return false
+        return p in PRATOS_DE_CHURRASCO || Acucar.noSingular(p) in PRATOS_DE_CHURRASCO || p.matches(PESO_NO_NOME) ||
+            (p == "feito" && w.getOrNull(j - 1) == "prato")
     }
 
     // "Quibe de abóbora" (ou de berinjela, quinoa...) é sem carne.
@@ -2875,9 +2899,13 @@ object Jornada {
         // bacon há a carne e o embutido.
         val oProprioEmbutido = w.firstOrNull() in EMBUTIDOS ||
             ("lombo" in w && ("canadense" in w || "defumado" in w))
-        // "Quibe recheado com ricota" e "quibe de carne com abóbora" têm carne.
-        val quibeVegetal = "carne" !in w && w.any { it.startsWith("quibe") || it.startsWith("kibe") } &&
-            w.indices.any { w[it] == "de" && w.getOrNull(it + 1) in QUIBE_SEM_CARNE }
+        // "Quibe de abóbora" e "quibe sem carne" não têm carne; "quibe de carne com abóbora" e "quibe
+        // recheado de ricota" têm.
+        val quibeVegetal = w.any { it.startsWith("quibe") || it.startsWith("kibe") } &&
+            (w.temSeguidas("sem", "carne") || ("carne" !in w && w.indices.any { i ->
+                (w[i] == "abobora" || (w.getOrNull(i - 1) == "de" && w[i] in QUIBE_SEM_CARNE)) &&
+                    w.take(i).none { it == "recheio" || it.startsWith("rechead") }
+            }))
         if (w.any { it in NAO_E_VERMELHA } || oProprioEmbutido || quibeVegetal) return false
         return w.any { it != "churrasco" && it in CARNES || it in SANDUICHES } || ehChurrasco(w) ||
             PARES_DE_CARNE.any { (x, y) -> x in w && y in w } ||

@@ -2723,10 +2723,15 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
     fun pingaSoContaQuandoEABebida() {
         confere(
             Jornada::ehBebidaAlcoolica,
-            nomes("Pinga", "Dose de pinga", "Copo americano de pinga", "2 pingas", "Pinga com limão", "Café com pinga"),
+            // Depois de "com" é drink, mesmo num prato (DECISOES.md, 25/10).
             nomes(
-                "Frango pinga e frita", "Pinga e frita de porco", "Rosquinha de pinga", "Sequilho de pinga",
-                "Caldinho de feijão com pinga", "Pingado",
+                "Pinga", "Dose de pinga", "Copo americano de pinga", "2 pingas", "Pinga com limão", "Café com pinga",
+                "Mel com pinga", "Caldinho de feijão com pinga", "Velho Barreiro pinga", "Dose pinga",
+                "100 ml de pinga", "1 dose de 50ml de pinga",
+            ),
+            nomes(
+                "Frango pinga e frita", "Frango pinga-pinga", "Pinga e frita de porco", "Rosquinha de pinga",
+                "Sequilho de pinga", "Pingado",
             ),
         )
         assertFalse(Bebidas.ehBebida("Biscoito de pinga"))
@@ -2784,12 +2789,16 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
             nomes(
                 "Churrasco com farofa", "Churrasco com vinagrete", "Churrasco com pão de alho", "Arroz com churrasco",
                 "Prato de churrasco", "Farofa e churrasco", "Quibe de carne com abóbora",
-                "Quibe de abóbora recheado com carne seca", "Quibe recheado com ricota",
+                "Quibe de abóbora recheado com carne seca", "Quibe recheado com ricota", "Quibe recheado de ricota",
+                "Quibe com recheio de ricota", "Espetinhos de churrasco", "200g de churrasco", "200 g de churrasco",
+                "Marmitex de churrasco", "X-churrasco", "Prato feito de churrasco", "Porções de churrasco",
+                "Sobras do churrasco",
             ),
             nomes(
                 "Ruffles Churrasco", "Salgadinho de churrasco", "Fandangos Churrasco", "Molho de churrasco",
                 "Queijo para churrasco", "Maionese de churrasco", "Quibe de berinjela", "Quibe de quinoa",
-                "Quibe de grão de bico", "Churrasco de queijo coalho", "Churrasco de legumes",
+                "Quibe de grão de bico", "Churrasco de queijo coalho", "Churrasco de legumes", "Quibe abóbora",
+                "Quibe sem carne", "Lanche natural com molho de churrasco", "Pão de alho de churrasco",
             ),
         )
         val h = item("Hambúrguer de carne sem pão", 250.0, 2.0)
@@ -2801,9 +2810,23 @@ Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e al
     fun batataDoceNoPluralEOPeixeMariaMole() {
         confere(
             Jornada::ehDoce,
-            nomes("Maria mole", "Doces de leite"),
-            nomes("Batatas doces em cubos", "Batatas doces em palitos", "Milhos doces em conserva", "Filé de maria mole", "Maria mole frita"),
+            nomes("Maria mole", "Maria mole de coco", "Doces de leite"),
+            nomes(
+                "Batatas doces em cubos", "Batatas doces em palitos", "Milhos doces em conserva", "Filé de maria mole",
+                "Maria mole frita", "Pescada maria mole", "Maria mole assada", "Moqueca de maria mole",
+            ),
         )
+    }
+
+    @Test
+    fun oDoceComChocolateOuIogurteNaFrenteNaoViraBebida() {
+        listOf("Chocolate trufa de café", "Chocolate wafer Nescau", "Iogurte com wafer Nescau").forEach {
+            val a = item(it, 500.0, 55.0, acucar = 40.0)
+            assertTrue(it, Jornada.ehDoce(a))
+            assertFalse(it, Jornada.bebidaComAcucar(a))
+            assertFalse(it, Jornada.ehCafeOuChaAdocado(a))
+        }
+        assertTrue(Jornada.bebidaComAcucar(item("Chocolate quente com wafer", 90.0, 12.0, acucar = 10.0)))
     }
 
     @Test
