@@ -14,6 +14,9 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import javax.net.ssl.SSLException
 
 class NutricaoTeste {
@@ -522,6 +525,21 @@ class NutricaoTeste {
     }
 
     @Test
+    fun jejumMuitoAlemDaMetaEEsquecido() {
+        val hora = 3_600_000L
+        assertFalse(jejumEsquecido(0, 16, 20 * hora))
+        assertTrue(jejumEsquecido(0, 16, 20 * hora + 1))
+    }
+
+    @Test
+    fun lembreteDeComidaSemNadaLancadoPedeParaRegistrar() {
+        val vazio = Lembretes.textoComida(Objetivo.PERDER, algoLancado = false, falta = "2.000")
+        assertTrue(vazio, vazio.contains("Se já comeu, registre"))
+        assertFalse(vazio, vazio.contains("comendo menos"))
+        assertTrue(Lembretes.textoComida(Objetivo.PERDER, algoLancado = true, falta = "800").contains("comendo menos"))
+    }
+
+    @Test
     fun pedidoDosItensPedeOOleoAParte() {
         var corpo = ""
         val original = Gemini.enviar
@@ -547,6 +565,20 @@ class NutricaoTeste {
         }
         assertFalse(corpo, corpo.contains("para a pessoa tirar o que"))
         assertTrue(corpo, corpo.contains("já estão na lista"))
+    }
+
+    @Test
+    fun fimDoJejumNoDiaEscolhidoEDentroDoJejum() {
+        val zona = ZoneId.of("America/Sao_Paulo")
+        fun instante(texto: String) = LocalDateTime.parse(texto).atZone(zona).toInstant().toEpochMilli()
+        val inicio = instante("2026-12-21T20:00")
+        val agora = instante("2026-12-23T09:00")
+        fun fim(dia: String, hora: String) =
+            fimDoJejum(inicio, LocalDate.parse(dia), LocalTime.parse(hora), agora, zona)
+        // Voltou a comer na manhã seguinte, mesmo abrindo o app só dois dias depois.
+        assertEquals(instante("2026-12-22T08:00"), fim("2026-12-22", "08:00"))
+        assertNull(fim("2026-12-21", "19:00"))
+        assertNull(fim("2026-12-23", "10:00"))
     }
 
     // --- Respostas da IA ---

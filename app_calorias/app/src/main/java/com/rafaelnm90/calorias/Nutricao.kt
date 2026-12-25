@@ -4,6 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -418,7 +421,37 @@ object Lembretes {
         return horasDesdeUltimo >= espera
     }
 
+    /**
+     * O texto do lembrete de comida. Sem nada lançado no dia, pode ser só o registro que
+     * falta, e o aviso de comer pouco não cabe. [falta]: as kcal já escritas como na tela.
+     */
+    fun textoComida(objetivo: Objetivo, algoLancado: Boolean, falta: String): String {
+        if (!algoLancado) {
+            return "Ainda não há nada lançado hoje. Se já comeu, registre no app; se não, é hora de comer: " +
+                "faltam $falta kcal. 🍽️"
+        }
+        val alerta = when (objetivo) {
+            Objetivo.GANHAR -> "Você está atrasado no superávit para este horário. Lembre-se: precisa comer para construir músculos."
+            Objetivo.PERDER -> "Você está comendo menos do que o planejado para este horário. Cuidado com intervalos grandes: eles trazem fome e exagero mais tarde."
+            Objetivo.MANTER -> "Você está um pouco atrasado na energia do dia."
+        }
+        return "$alerta Ainda faltam $falta kcal hoje. Depois, registre no app. 🍽️"
+    }
 }
+
+/** Folga depois da meta do jejum antes de o app achar que ele ficou aberto por esquecimento. */
+const val FOLGA_DO_JEJUM_HORAS = 4
+
+/**
+ * Jejum que passou muito da meta: quase sempre a pessoa comeu e não encerrou. Aí os
+ * lembretes de comida voltam e o cartão pergunta quando ela voltou a comer.
+ */
+fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
+    agora - inicio > (metaHoras + FOLGA_DO_JEJUM_HORAS) * 3_600_000L
+
+/** O instante em que a pessoa voltou a comer; null se for antes do início do jejum ou ainda não chegou. */
+fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =
+    LocalDateTime.of(dia, hora).atZone(zona).toInstant().toEpochMilli().takeIf { it > inicio && it <= agora }
 
 object Busca {
     private val acentos = Regex("\\p{M}+")

@@ -636,6 +636,7 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
     val ultimo = remember(versao) { banco.ultimoJejumEncerrado() }
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pedindoHora by remember { mutableStateOf(false) }
+    var pedindoFim by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
@@ -648,6 +649,7 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             val passou = agora - atual.inicio
             val metaMs = metaHoras * 3_600_000L
             val fim = LocalDateTime.ofInstant(Instant.ofEpochMilli(atual.inicio + metaMs), ZoneId.systemDefault())
+            val esquecido = jejumEsquecido(atual.inicio, metaHoras, agora)
             Text("⏳ Em jejum", fontWeight = FontWeight.Bold)
             Text(duracao(passou), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
@@ -660,16 +662,24 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (passou >= metaMs) {
+                if (esquecido) {
+                    "Passou bem da meta. Se você já comeu, diga a que horas, para o jejum não ficar errado."
+                } else if (passou >= metaMs) {
                     "Meta de $metaHoras h cumprida! 🎉"
                 } else {
                     "Meta de $metaHoras h: termina às ${fim.format(HORA)}"
                 },
                 style = MaterialTheme.typography.bodyMedium,
+                color = if (esquecido) COR_AVISO else Color.Unspecified,
             )
             Spacer(Modifier.height(8.dp))
+            if (esquecido) Button(onClick = { pedindoFim = true }) { Text("Comi às…") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { banco.encerrarJejum() }) { Text("Encerrar jejum") }
+                if (esquecido) {
+                    OutlinedButton(onClick = { banco.encerrarJejum() }) { Text("Encerrar agora") }
+                } else {
+                    Button(onClick = { banco.encerrarJejum() }) { Text("Encerrar jejum") }
+                }
                 OutlinedButton(onClick = { pedindoHora = true }) { Text("Mudar início") }
             }
         } else {
@@ -695,6 +705,69 @@ private fun JejumCartao(banco: Banco, metaHoras: Int, versao: Int) {
             aoFechar = { pedindoHora = false },
         )
     }
+    if (pedindoFim && atual != null) {
+        PedirFimDoJejum(
+            inicio = atual.inicio,
+            aoConfirmar = { fim -> banco.encerrarJejum(fim) },
+            aoFechar = { pedindoFim = false },
+        )
+    }
+}
+
+/** Dia e hora em que a pessoa voltou a comer, num jejum que ficou aberto. */
+@Composable
+private fun PedirFimDoJejum(inicio: Long, aoConfirmar: (Long) -> Unit, aoFechar: () -> Unit) {
+    val zona = ZoneId.systemDefault()
+    val primeiroDia = Instant.ofEpochMilli(inicio).atZone(zona).toLocalDate()
+    val hoje = LocalDate.now()
+    // O mais comum: parou de comer à noite e voltou no dia seguinte.
+    var dia by remember { mutableStateOf(if (primeiroDia < hoje) primeiroDia.plusDays(1) else hoje) }
+    var texto by remember { mutableStateOf("") }
+    val hora = lerHora(texto)
+    val fim = hora?.let { fimDoJejum(inicio, dia, it, System.currentTimeMillis(), zona) }
+    AlertDialog(
+        onDismissRequest = aoFechar,
+        title = { Text("Quando você voltou a comer?") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { dia = dia.minusDays(1) }, enabled = dia > primeiroDia) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Dia anterior")
+                    }
+                    Text(tituloDoDia(dia.toString()), Modifier.weight(1f), textAlign = TextAlign.Center)
+                    IconButton(onClick = { dia = dia.plusDays(1) }, enabled = dia < hoje) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo dia")
+                    }
+                }
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    label = { Text("Horário (ex.: 12:30)") },
+                    isError = texto.isNotBlank() && fim == null,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when {
+                        fim != null -> "Jejum de ${duracao(fim - inicio)}"
+                        hora != null -> "Esse horário é antes do início do jejum ou ainda não chegou."
+                        else -> "Escolha o dia e escreva o horário."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = fim != null,
+                onClick = {
+                    fim?.let(aoConfirmar)
+                    aoFechar()
+                },
+            ) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
+    )
 }
 
 /** Pede um horário (ex.: 20:30). Horário depois de agora vale como de ontem. */

@@ -97,16 +97,13 @@ class LembreteWorker(contexto: Context, parametros: WorkerParameters) : Coroutin
 
         val metaKcal = Calculos.metaKcal(perfil, LocalDate.now().year)
         val consumidas = registros.somar().kcal
-        val emJejum = banco.jejumAtual() != null
+        val jejum = banco.jejumAtual()
+        // Jejum aberto muito além da meta é esquecimento: os lembretes voltam.
+        val emJejum = jejum != null && !jejumEsquecido(jejum.inicio, perfil.metaJejumHoras, System.currentTimeMillis())
         if (Lembretes.comidaAtrasada(metaKcal, consumidas, fracao, horasDesde("comida"), emJejum)) {
-            val alerta = when (perfil.objetivo) {
-                Objetivo.GANHAR -> "Você está atrasado no superávit para este horário. Lembre-se: precisa comer para construir músculos."
-                Objetivo.PERDER -> "Você está comendo menos do que o planejado para este horário. Cuidado com intervalos grandes: eles trazem fome e exagero mais tarde."
-                Objetivo.MANTER -> "Você está um pouco atrasado na energia do dia."
-            }
             Lembrete.notificar(
                 ctx, 2, "🔔 Hora de comer",
-                "$alerta Ainda faltam ${inteiro(metaKcal - consumidas)} kcal hoje. Depois, registre no app. 🍽️",
+                Lembretes.textoComida(perfil.objetivo, registros.isNotEmpty(), inteiro(metaKcal - consumidas)),
             )
             marcar("comida")
         }
