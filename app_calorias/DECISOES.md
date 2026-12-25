@@ -242,3 +242,15 @@ Pedido do Rafael: "Add no aplicativo uma forma de atualizar sozinho pelo própri
 - Risco: o Play Protect pode reclamar de um app de fora da loja que instala apps. Se barrar, o plano é tirar a permissão e voltar a baixar pelo navegador. Antes de instalar a primeira versão com isso, Ajustes > Salvar cópia.
 - O APK baixado é conferido pelo tamanho e pelo SHA-256 que o GitHub informa; o Android só instala com a mesma assinatura e número maior.
 - Só publica versão o que muda o APK: mudança só de documento, ferramenta ou teste não pede atualização.
+
+### Medidas caseiras (ponto 3, 25/12/2026)
+
+Do ponto 3 da lista ("Não há medida caseira... um pão francês vira 300 kcal, em vez de uns 150"). Escolhas do Claude, a confirmar.
+
+- Os gramas de cada medida vêm só da Tabela de Medidas Referidas para os Alimentos Consumidos no Brasil (IBGE, POF 2008-2009), nunca escritos à mão. 366 dos 593 alimentos da TACO têm medida; o casamento está em `ferramentas/medidas_mapa.tsv`.
+- Até 4 medidas por alimento, embaixo da quantidade ao adicionar (também o ingrediente da receita) e ao editar no Diário, com − e + de meia em meia. Digitar o número vale por cima.
+- Abrem em 1 unidade ou fatia, e não em 100 g: pão francês e de forma, ovo, bolo pronto, acarajé, empada, a maioria das frutas inteiras ou em fatia (banana, laranja, maçã, mamão, melancia) e o leite fermentado. Os outros continuam em 100 g, e o alimento já usado abre na última quantidade.
+- Coxinha e quibe fritos não abrem em 1 unidade: a do IBGE tem 50 g, e a de lanchonete pesa bem mais.
+- Alimento cru que se come cozido (arroz, feijão, carne) não tem medida. Na dúvida, a medida ficou de fora.
+- Ponto fraco da tabela: 8 g por colher de sopa de óleo ou azeite (uma colher bem cheia passa disso) e 32 g de manteiga ou margarina (colher cheia).
+

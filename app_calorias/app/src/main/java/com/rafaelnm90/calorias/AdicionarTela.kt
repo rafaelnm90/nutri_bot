@@ -664,13 +664,14 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
         ) {
             Column(Modifier.weight(1f)) {
                 Text(a.nome, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val porcao = a.porcaoG
+                val contexto = LocalContext.current
+                val medidas = remember(a.nome) { MedidasNoApp.de(contexto)[a.nome].orEmpty() }
+                // A linha mostra o que a quantidade abre: "1 unidade (50 g)" ou os gramas.
+                val gramas = Medidas.inicial(a.porcaoG, medidas)
+                val quanto = "${paraCampo(gramas)} ${unidade(a)}"
+                val emMedidas = Medidas.marcada(gramas, medidas)?.let { "${Medidas.descrever(it)} ($quanto)" }
                 Text(
-                    if (porcao != null) {
-                        "${paraCampo(porcao)} ${unidade(a)} · ${inteiro(a.kcal(porcao))} kcal · ${descricaoOrigem(a)}"
-                    } else {
-                        "100 ${unidade(a)} · ${inteiro(a.kcal100)} kcal · ${descricaoOrigem(a)}"
-                    },
+                    "${emMedidas ?: quanto} · ${inteiro(a.kcal(gramas))} kcal · ${descricaoOrigem(a)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -738,7 +739,10 @@ internal fun Quantidade(
     aoCorrigir: (() -> Unit)? = null,
     botao: String = "Adicionar",
 ) {
-    var texto by remember { mutableStateOf(paraCampo(alimento.porcaoG ?: 100.0)) }
+    val contexto = LocalContext.current
+    val medidas = remember(alimento.nome) { MedidasNoApp.de(contexto)[alimento.nome].orEmpty() }
+    var texto by remember { mutableStateOf(paraCampo(Medidas.inicial(alimento.porcaoG, medidas))) }
+    var marcada by remember { mutableStateOf(Medidas.marcada(Medidas.inicial(alimento.porcaoG, medidas), medidas)) }
     val gramas = lerNumero(texto)
     val valido = gramas != null && gramas > 0
     AlertDialog(
@@ -750,12 +754,20 @@ internal fun Quantidade(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 CampoQuantidade(
                     texto,
-                    { texto = it },
+                    {
+                        // Número digitado à mão não é mais a medida marcada.
+                        if (it != texto) marcada = null
+                        texto = it
+                    },
                     sufixo = unidade(alimento),
                     ajuda = alimento.porcaoNome?.let {
                         if (alimento.origem == ORIGEM_OFF) "Porção do rótulo: $it" else "Porção: $it"
                     },
                 )
+                MedidasCaseiras(medidas, marcada, unidade(alimento)) {
+                    marcada = it
+                    texto = paraCampo(it.gramas)
+                }
                 if (gramas != null && valido) LinhaValores(alimento, gramas)
                 if (aviso != null) Text(aviso, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
                 avisoDasCalorias(alimento)?.let {

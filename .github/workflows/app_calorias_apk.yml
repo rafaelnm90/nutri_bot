@@ -53,6 +53,9 @@ jobs:
       - name: Testes
         run: ./gradlew testReleaseUnitTest --stacktrace
 
+      - name: Testes do gerador das medidas caseiras
+        run: python3 ferramentas/teste_gerar_medidas.py
+
       - name: Recriar a chave de assinatura
         # A chave fica no segredo ASSINATURA_JKS (o arquivo em base64), nunca no repositório público.
         # Fora da main (num PR ou disparado à mão), sem os segredos ainda cadastrados, o APK

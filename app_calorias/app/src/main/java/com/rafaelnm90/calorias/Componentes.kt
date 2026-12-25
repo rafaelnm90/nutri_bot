@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +30,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -48,8 +51,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -327,6 +333,8 @@ fun CampoNumero(
 @Composable
 fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, ajuda: String? = null) {
     var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(0, valor.length))) }
+    // Quem muda o número de fora (a medida caseira) manda: o campo acompanha, com o cursor no fim.
+    val mostrado = if (campo.text == valor) campo else TextFieldValue(valor, TextRange(valor.length))
     val foco = remember { FocusRequester() }
     val janela = LocalWindowInfo.current
     LaunchedEffect(Unit) {
@@ -335,7 +343,7 @@ fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, aj
         foco.requestFocus()
     }
     OutlinedTextField(
-        value = campo,
+        value = mostrado,
         onValueChange = { novo ->
             campo = novo.copy(text = soNumero(novo.text))
             aoMudar(campo.text)
@@ -353,6 +361,45 @@ fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, aj
             .fillMaxWidth()
             .focusRequester(foco),
     )
+}
+
+/**
+ * As medidas caseiras do alimento: um toque marca uma, e o − e o + ajustam de meia em meia. O
+ * teclado se fecha para o botão de adicionar ficar à vista.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MedidasCaseiras(medidas: List<Medida>, marcada: Porcoes?, sufixo: String, aoMarcar: (Porcoes) -> Unit) {
+    if (medidas.isEmpty()) return
+    val teclado = LocalSoftwareKeyboardController.current
+    Column {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            medidas.forEach { m ->
+                FilterChip(
+                    selected = marcada?.medida == m,
+                    onClick = {
+                        teclado?.hide()
+                        aoMarcar(marcada?.takeIf { it.medida == m } ?: Porcoes(m, 1.0))
+                    },
+                    label = { Text("${m.nome} · ${paraCampo(m.gramas)} $sufixo") },
+                )
+            }
+        }
+        if (marcada != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { aoMarcar(Medidas.menos(marcada)) },
+                    enabled = Medidas.menos(marcada) != marcada,
+                    modifier = Modifier.semantics { contentDescription = "Menos meia medida" },
+                ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                Text(Medidas.descrever(marcada), fontWeight = FontWeight.Bold)
+                TextButton(
+                    onClick = { aoMarcar(Medidas.mais(marcada)) },
+                    modifier = Modifier.semantics { contentDescription = "Mais meia medida" },
+                ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+            }
+        }
+    }
 }
 
 /** As gramas na lista da IA: ao tocar, o número todo já fica selecionado. */
@@ -416,6 +463,24 @@ object Imagens {
             saida.toByteArray()
         }
     }
+}
+
+object MedidasNoApp {
+    @Volatile
+    private var mapa: Map<String, List<Medida>>? = null
+
+    /** As medidas caseiras do assets/medidas.json, por nome do alimento, lidas uma vez. */
+    fun de(contexto: Context): Map<String, List<Medida>> =
+        mapa ?: synchronized(this) {
+            mapa ?: carregar(contexto).also { mapa = it }
+        }
+
+    private fun carregar(contexto: Context): Map<String, List<Medida>> =
+        try {
+            Medidas.ler(contexto.assets.open("medidas.json").bufferedReader().use { it.readText() })
+        } catch (e: FileNotFoundException) {
+            emptyMap()
+        }
 }
 
 object TacoNoApp {

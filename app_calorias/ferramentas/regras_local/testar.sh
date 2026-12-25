@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila as regras do app (Nutricao.kt, Internet.kt, Copia.kt, Atualizacao.kt e
+# Compila as regras do app (Nutricao.kt, Internet.kt, Copia.kt, Atualizacao.kt, Medidas.kt e
 # as funções de texto do Componentes.kt) e roda os testes sem o Android SDK, com o compilador
 # Kotlin que vem dentro do Gradle. Serve para a sessão na nuvem, que não baixa o
 # SDK nem o Maven Central; as telas (Compose) só compilam no workflow APK.
@@ -47,6 +47,7 @@ kotlinc -cp "$CP_APP" -d "$SAIDA/main" \
   "$APP/main/java/com/rafaelnm90/calorias/Internet.kt" \
   "$APP/main/java/com/rafaelnm90/calorias/Copia.kt" \
   "$APP/main/java/com/rafaelnm90/calorias/Atualizacao.kt" \
+  "$APP/main/java/com/rafaelnm90/calorias/Medidas.kt" \
   "$SAIDA/fonte/ComponentesPuros.kt"
 echo "== compilando os testes"
 # Como no Gradle, o teste enxerga o que é interno das regras.

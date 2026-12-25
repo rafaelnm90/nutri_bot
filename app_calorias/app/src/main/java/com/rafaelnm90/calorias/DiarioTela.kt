@@ -1269,7 +1269,10 @@ private fun EditarRegistro(
     aoApagar: () -> Unit,
     aoFechar: () -> Unit,
 ) {
+    val contexto = LocalContext.current
+    val medidas = remember(registro.alimento.nome) { MedidasNoApp.de(contexto)[registro.alimento.nome].orEmpty() }
     var gramas by remember { mutableStateOf(paraCampo(registro.gramas)) }
+    var marcada by remember { mutableStateOf(Medidas.marcada(registro.gramas, medidas)) }
     var refeicao by remember { mutableStateOf(registro.refeicao) }
     var escolhendoRefeicao by remember { mutableStateOf(false) }
     val valor = lerNumero(gramas)
@@ -1279,7 +1282,18 @@ private fun EditarRegistro(
         title = { Text(registro.alimento.nome) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                CampoQuantidade(gramas, { gramas = it }, sufixo = unidade(registro.alimento))
+                CampoQuantidade(
+                    gramas,
+                    {
+                        if (it != gramas) marcada = null
+                        gramas = it
+                    },
+                    sufixo = unidade(registro.alimento),
+                )
+                MedidasCaseiras(medidas, marcada, unidade(registro.alimento)) {
+                    marcada = it
+                    gramas = paraCampo(it.gramas)
+                }
                 if (valor != null) {
                     Text("${inteiro(registro.alimento.kcal(valor))} kcal")
                 }

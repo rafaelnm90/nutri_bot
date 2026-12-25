@@ -136,11 +136,37 @@ def adicionar_da_busca(pasta, nome, foto_da_quantidade=None):
     tocar("Adicionar", so_texto=True)
 
 
+def conferir_a_medida_caseira(pasta):
+    """O pão francês abre em 1 unidade (50 g), e o + leva a 1½ e a 2. Sai sem lançar."""
+    buscar_alimento("frances")
+    foto(pasta, "05b-busca-pao")
+    tocar("Pão, trigo, francês")
+    fechar_teclado()
+
+    def quadro():
+        nos = list(tela().iter("node"))
+        textos = [n.get("text") or "" for n in nos]
+        campo = " ".join(n.get("text") or "" for n in nos if n.get("class") == "android.widget.EditText")
+        return textos, campo
+
+    textos, campo = quadro()
+    if "1 unidade" not in textos or "50" not in campo:
+        raise SystemExit(f"o pão francês não abriu em 1 unidade de 50 g: {campo!r} {textos}")
+    tocar("Mais meia medida")
+    tocar("Mais meia medida")
+    textos, campo = quadro()
+    if "2 unidades" not in textos or "100" not in campo:
+        raise SystemExit(f"o + da medida não chegou a 2 unidades: {campo!r} {textos}")
+    foto(pasta, "05c-medida-caseira")
+    tocar("Cancelar")
+
+
 def fotografar_contagem(pasta):
     """A busca com o cozido na frente, o aviso do peso cru, o óleo e o resumo com o que foi lançado."""
     tocar("Diário")
     tocar("Adicionar ao Almoço")
     foto(pasta, "05-adicionar")
+    conferir_a_medida_caseira(pasta)
     buscar_alimento("arroz")
     foto(pasta, "06-busca-arroz")
     adicionar_da_busca(pasta, "Arroz, tipo 1, cru", "07-quantidade-cru")
