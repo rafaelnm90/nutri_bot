@@ -188,5 +188,5 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Sódio nas receitas: só pede o sal a receita com comida que se cozinha e sem sal entre os ingredientes (vitamina e salada de frutas não pedem). Com sal já lançado no dia, o aviso deixa de pedir para lançar de novo.
 - Receita: leite condensado "zero lactose" ou "light", achocolatado light e outros adoçantes continuam contando como açúcar; zero, diet e sem açúcar tiram.
 - Um nome antigo que já serviu a dois alimentos salvos não troca nada ao repetir: fica o que foi lançado.
-- Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem falar em "amanhã".
+- Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem dizer que só volta de madrugada.
 - No aviso com "Tentar de novo", um toque fora não fecha (a foto ou o texto continuam guardados).
