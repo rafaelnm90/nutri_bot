@@ -293,6 +293,32 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
+/** Quantas kcal passaram da meta (negativo: faltam). A bola e a frase do resumo mostram este número. */
+fun passouDaMeta(consumidas: Double, meta: Int): Int = (consumidas - meta).roundToInt()
+
+/**
+ * A frase do resumo, comparando com a meta como a bola: com o teto da faixa, os dois mostravam
+ * números diferentes. A faixa só diz se está dentro ou fora.
+ */
+fun fraseDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String {
+    val faixa = Calculos.faixaKcal(meta)
+    val passou = passouDaMeta(consumidas, meta)
+    return when {
+        consumidas > faixa.max -> "Acima da faixa: passou ${escrever(passou)} kcal da meta."
+        consumidas >= faixa.min -> "Na faixa ideal! Excelente controle."
+        // Meta digitada abaixo do mínimo de 1.200: já passou dela e ainda está abaixo da faixa.
+        passou >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
+        diaEmCurso -> "Abaixo da faixa: faltam ${escrever(-passou)} kcal para a meta."
+        else -> "Abaixo da faixa: ficou ${escrever(-passou)} kcal abaixo da meta."
+    }
+}
+
+/** A linha que explica o "Gastas" do resumo: o basal e o exercício. */
+fun textoDoGasto(basal: Int, basalDoDia: Int, exercicio: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
+    "🔥 Gastas: ${escrever(basal)} kcal do basal" +
+        (if (diaEmCurso) " até agora (${escrever(basalDoDia)} no dia)" else "") +
+        " + ${escrever(exercicio)} de exercício."
+
 /**
  * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
  * dia em curso e ❌ nos que passaram; acima, ✅. [comTeto]: no modo seguro da jornada,
@@ -314,6 +340,18 @@ object Calculos {
         val base = 10 * p.pesoKg + 6.25 * p.alturaCm - 5 * p.idade(anoAtual)
         return if (p.sexo == Sexo.MASCULINO) base + 5 else base - 161
     }
+
+    /**
+     * O basal de [dia] para o "Gastas" do resumo: hoje, pelo peso do perfil; num dia passado, pelo
+     * peso que valia nele, como a água.
+     */
+    fun basalDoDia(p: Perfil, pesos: List<Pair<String, Double>>, dia: String, hoje: String, anoAtual: Int): Double {
+        val kg = if (dia == hoje) null else (pesos.lastOrNull { it.first <= dia } ?: pesos.firstOrNull())?.second
+        return gastoBasal(p.copy(pesoKg = kg ?: p.pesoKg), anoAtual)
+    }
+
+    /** O basal gasto até [minutos] depois da meia-noite: o corpo gasta o dia todo, por igual. */
+    fun basalAteAgora(basalDoDia: Double, minutos: Int): Double = basalDoDia * minutos / (24 * 60)
 
     /** Gasto do dia: o de repouso vezes o fator de atividade. */
     fun gastoDiario(p: Perfil, anoAtual: Int) = gastoBasal(p, anoAtual) * p.atividade.fator

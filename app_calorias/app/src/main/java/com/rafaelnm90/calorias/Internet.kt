@@ -272,7 +272,7 @@ $TEXTO_SIMPLES""",
         val abertura = if (pelaMetade) "Comece com um cumprimento curto." else "Comece com um cumprimento de fim de dia."
         // Antes das 20h não há o que julgar: o saldo e a conversa de amanhã ficam para o dia fechado.
         val fecho = if (pelaMetade) {
-            "Diga quanto ainda falta (ou quanto já passou) da faixa de calorias, quanto falta de proteína e de " +
+            "Diga quanto ainda falta (ou quanto já passou) da meta de calorias, quanto falta de proteína e de " +
                 "água, e dê um conselho para o resto do dia. Evite jargões."
         } else {
             "Avalie o saldo de calorias (se cumpriu o déficit ou superávit planejado), se a proteína foi " +

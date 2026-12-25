@@ -60,7 +60,7 @@ riscar o antigo com "substituída em DD/MM/AAAA" e registrar o novo abaixo.
 
 ## Acompanhamento (escolha de 11/10/2026: as quatro funções)
 
-- Exercícios: o treino descrito em texto; a IA estima as calorias pelo peso da pessoa. Aparecem como "Gastas" no resumo, sem mudar a meta. Resposta do Rafael em 11/10/2026: "só mostrar" (não somar na meta, como no Yazio; a IA costuma superestimar o gasto).
+- Exercícios: o treino descrito em texto; a IA estima as calorias pelo peso da pessoa. ~~Aparecem como "Gastas" no resumo, sem mudar a meta.~~ (substituída em 25/12/2026) Entram em "Gastas" no resumo junto do basal, sem mudar a meta. Resposta do Rafael em 11/10/2026: "só mostrar" (não somar na meta, como no Yazio; a IA costuma superestimar o gasto).
 - Lembretes no celular, das 8h às 22h, com as regras do bot: água atrasada 600 ml ou mais (de novo em 2,5 h se passa de 1 L, senão 4 h); comida atrasada mais de 35% do dia (de novo em 3 h se passa de 50%, senão 5 h). ~~Diferença do bot: nenhum lembrete de comida durante o jejum.~~ (substituída em 25/12/2026: ver "Melhorias") Também avisam o check-in semanal e, às 21 h, o relatório do dia.
 
 ## Jornada de hábitos (03/11/2026 a 05/11/2026)
@@ -225,3 +225,10 @@ Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
 - Em Ajustes, embaixo da versão, "Baixar a versão mais nova" abre a página de versões no GitHub.
 - Sódio: o alimento feito à mão ou lido pelo código de barras sem o sódio aparece como "pelo menos isso", com o nome; o 0 digitado ou do rótulo vale zero. A receita com um ingrediente assim (ou sem o sal do preparo) avisa "falta sal ou sódio na receita".
 - Número digitado como "0.500" vale meio: o ponto só separa milhar depois de um número de 1 a 9.
+
+### Resumo: um número só e o basal (25/12/2026)
+
+Pedido do Rafael, com um print (a bola "294 Acima" e a frase "passou 194 kcal do teto"): "Um fala q eu passei 294 o outro fala q eu passei 194, padronize isso e outra os gastos calóricos coloque o gasto basal não foi zero msm".
+
+- A bola e a frase comparam com a meta (a bola diz "Acima da meta" quando passa); a faixa decide só o ✅ ou ❌ e a cor. Escolha do Claude, a confirmar (a outra era comparar com o teto).
+- "Gastas" soma o metabolismo basal (Mifflin-St Jeor) e o exercício: hoje, o basal até a hora; num dia passado, o do dia inteiro, pelo peso que valia nele. Uma linha embaixo mostra as duas partes. A meta não muda. Escolha do Claude, a confirmar.

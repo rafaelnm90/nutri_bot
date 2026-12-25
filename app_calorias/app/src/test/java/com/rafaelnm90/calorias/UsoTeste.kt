@@ -321,6 +321,37 @@ class UsoTeste {
     }
 
     @Test
+    fun aBolaEAFraseMostramOMesmoNumero() {
+        val kcal = { v: Int -> v.toString() }
+        assertEquals(294, passouDaMeta(2172.0, 1878))
+        assertEquals("Acima da faixa: passou 294 kcal da meta.", fraseDaFaixa(2172.0, 1878, true, kcal))
+        assertEquals("Abaixo da faixa: faltam 878 kcal para a meta.", fraseDaFaixa(1000.0, 1878, true, kcal))
+        assertEquals("Abaixo da faixa: ficou 878 kcal abaixo da meta.", fraseDaFaixa(1000.0, 1878, false, kcal))
+        assertEquals("Na faixa ideal! Excelente controle.", fraseDaFaixa(1900.0, 1878, true, kcal))
+        // Meta digitada abaixo do piso: sem número negativo.
+        assertEquals("Abaixo do mínimo de 1200 kcal.", fraseDaFaixa(1100.0, 1000, true, kcal))
+    }
+
+    @Test
+    fun asGastasContamOBasal() {
+        val p = Perfil(sexo = Sexo.MASCULINO, anoNascimento = 1990, alturaCm = 175.0, pesoKg = 80.0)
+        // Mifflin-St Jeor: 10 x 80 + 6,25 x 175 - 5 x 36 + 5 = 1.718,75.
+        val doDia = Calculos.basalDoDia(p, emptyList(), "2026-12-25", "2026-12-25", 2026)
+        assertEquals(1718.75, doDia, 0.001)
+        assertEquals(859.375, Calculos.basalAteAgora(doDia, 12 * 60), 0.001)
+        // Num dia passado vale o peso daquele dia: 90 kg são 100 kcal a mais.
+        val pesos = listOf("2026-12-01" to 90.0, "2026-12-20" to 80.0)
+        assertEquals(1818.75, Calculos.basalDoDia(p, pesos, "2026-12-10", "2026-12-25", 2026), 0.001)
+        assertEquals(1718.75, Calculos.basalDoDia(p, pesos, "2026-12-25", "2026-12-25", 2026), 0.001)
+        val kcal = { v: Int -> v.toString() }
+        assertEquals(
+            "🔥 Gastas: 859 kcal do basal até agora (1719 no dia) + 200 de exercício.",
+            textoDoGasto(859, 1719, 200, true, kcal),
+        )
+        assertEquals("🔥 Gastas: 1719 kcal do basal + 0 de exercício.", textoDoGasto(1719, 1719, 0, false, kcal))
+    }
+
+    @Test
     fun relatorioCedoEParcial() {
         fun pedido(hora: Int) = Gemini.textoRelatorio(
             Objetivo.PERDER, 2000, Macros(900.0, 40.0, 90.0, 30.0), 800, 2800, 0, hora = hora,

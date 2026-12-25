@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -81,6 +82,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /*
  * A aba Diário: o resumo do dia (calorias na faixa, macros, nutrientes), o
@@ -92,6 +94,8 @@ import kotlin.math.abs
 
 private val COR_OK = Color(0xFF1B7F5C)
 private val COR_AGUA = Color(0xFF2B8CC4)
+
+private fun minutosDoDia() = LocalTime.now().let { it.hour * 60 + it.minute }
 
 @Composable
 fun DiarioTela(
@@ -139,6 +143,19 @@ fun DiarioTela(
     // No modo seguro (que inclui doença nos rins), proteína demais continua fora.
     val proteinaComTeto = jornada.montada && jornada.seguro
     val gastas = exercicios.sumOf { it.kcal }
+    // O basal entra no "Gastas" do resumo (o relatório da IA segue só com o exercício). Hoje ele
+    // cresce com a hora, e o resumo se atualiza sozinho com o app aberto.
+    var minutos by remember { mutableIntStateOf(minutosDoDia()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            minutos = minutosDoDia()
+        }
+    }
+    val basalDoDia = remember(versao, dia, perfil) {
+        if (perfil.preenchido) Calculos.basalDoDia(perfil, banco.pesos(), dia, hoje(), ano) else null
+    }
+    val basal = basalDoDia?.let { if (dia == hoje()) Calculos.basalAteAgora(it, minutos) else it }
     val aguaExtra = registros.aguaExtraMl()
     // A meta de um dia passado é a que valeu nele; a de hoje, a de agora.
     val metaAguaBase = remember(versao, dia, perfil) {
@@ -271,7 +288,8 @@ fun DiarioTela(
             item(key = "jornada") { JornadaCartao(jornada, versao, aoMontarJornada, hojeTexto = dia) }
         }
         item(key = "resumo") {
-            Resumo(total, metaDoDia, Calculos.metaMacros(metaDoDia), gastas, ehHoje, proteinaComTeto) {
+            val doBasal = basal?.let { it.roundToInt() to basalDoDia!!.roundToInt() }
+            Resumo(total, metaDoDia, Calculos.metaMacros(metaDoDia), gastas, doBasal, ehHoje, proteinaComTeto) {
                 // A água à vista junto do resumo; o quadro dela continua no fim.
                 if (ehHoje) AguaNoResumo(agua, metaAgua, perfil.copoMl) { banco.somarAgua(dia, it) }
             }
@@ -570,12 +588,14 @@ private fun Resumo(
     total: Macros,
     metaKcal: Int,
     meta: Macros,
-    gastas: Int,
+    exercicio: Int,
+    /** O basal gasto e o do dia inteiro; null sem o perfil preenchido. */
+    basal: Pair<Int, Int>?,
     ehHoje: Boolean,
     proteinaComTeto: Boolean,
     rodape: @Composable () -> Unit = {},
 ) {
-    val restantes = metaKcal - total.kcal
+    val passou = passouDaMeta(total.kcal, metaKcal)
     val faixa = Calculos.faixaKcal(metaKcal)
     Cartao {
         Row(
@@ -595,24 +615,22 @@ private fun Resumo(
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        inteiro(kotlin.math.abs(restantes)),
+                        inteiro(abs(passou).toDouble()),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(if (restantes < 0) "Acima" else "Restantes", style = MaterialTheme.typography.bodySmall)
+                    Text(if (passou > 0) "Acima da meta" else "Restantes", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Numero(inteiro(gastas.toDouble()), "Gastas")
+            Numero(inteiro((exercicio + (basal?.first ?: 0)).toDouble()), "Gastas")
         }
         Spacer(Modifier.height(8.dp))
         val icone = sinalDaFaixa(total.kcal, faixa, diaEmCurso = ehHoje)
-        val (frase, cor) = when {
-            total.kcal > faixa.max ->
-                "Acima da faixa: passou ${inteiro(total.kcal - faixa.max)} kcal do teto." to MaterialTheme.colorScheme.error
-            total.kcal < faixa.min ->
-                "Faltam pelo menos ${inteiro(faixa.min - total.kcal)} kcal para entrar na faixa." to
-                    MaterialTheme.colorScheme.onSurfaceVariant
-            else -> "Na faixa ideal! Excelente controle." to COR_OK
+        val frase = fraseDaFaixa(total.kcal, metaKcal, ehHoje) { inteiro(it.toDouble()) }
+        val cor = when {
+            total.kcal > faixa.max -> MaterialTheme.colorScheme.error
+            total.kcal < faixa.min -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> COR_OK
         }
         Text(
             "🎯 Faixa do dia: ${inteiro(faixa.min)} a ${inteiro(faixa.max)} kcal (meta ${inteiro(metaKcal.toDouble())})",
@@ -620,6 +638,13 @@ private fun Resumo(
             fontWeight = FontWeight.Bold,
         )
         Text("$icone $frase", style = MaterialTheme.typography.bodyMedium, color = cor)
+        if (basal != null) {
+            Text(
+                textoDoGasto(basal.first, basal.second, exercicio, ehHoje) { inteiro(it.toDouble()) },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val proteina = Calculos.faixaProt(meta)
