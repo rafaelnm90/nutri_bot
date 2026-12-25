@@ -142,6 +142,28 @@ def fotografar_contagem(pasta):
         foto(pasta, f"{i}-diario-refeicoes")
 
 
+def registrar_peso(kg, dias_antes=0):
+    """Na aba Peso: volta os dias pedidos e salva o peso."""
+    for _ in range(dias_antes):
+        tocar("Dia anterior do peso")
+    campos = [n for n in tela().iter("node") if n.get("class") == "android.widget.EditText"]
+    if not campos:
+        raise SystemExit("não achei o campo do peso")
+    tocar_no(campos[0])
+    adb("shell", "input", "text", kg)
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Salvar", so_texto=True)
+
+
+def fotografar_peso(pasta):
+    """Dois pesos em dias diferentes, para a semana, o gráfico e o histórico aparecerem."""
+    tocar("Peso", so_texto=True)
+    registrar_peso("82.4", dias_antes=3)
+    registrar_peso("81.6")
+    fotografar_rolando(pasta, "13-peso")
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
@@ -218,6 +240,7 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
     fotografar_contagem(pasta)
+    fotografar_peso(pasta)
 
     conferir_que_nao_fechou()
 
