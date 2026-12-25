@@ -12,7 +12,8 @@ riscar o antigo com "substituída em DD/MM/AAAA" e registrar o novo abaixo.
 - 25/10/2026: o Rafael liberou o nutri_bot ("Pode levar agora"). O app mora na pasta `app_calorias/`, com o histórico, e os workflows dele (App Calorias: APK e App Calorias: TACO) só rodam quando essa pasta muda. O código do bot não muda; o `deploy.yml` do bot ganhou um filtro para que mudança só no app não reinicie o bot no servidor. O filtro também ignora o próprio `deploy.yml` (assim o merge do app não reiniciou o bot); por isso ele ganhou o botão de rodar à mão (Actions → Deploy NutriBot → Run workflow), para quando só ele mudar.
 - 11/10/2026: o APK novo é baixado do GitHub (Releases), não mandado pelo Telegram.
 - 11/10/2026: até o código ir para o nutri_bot, uma cópia de segurança fica no Google Drive dele (pasta "App Calorias (cópia de segurança)"), um arquivo por arquivo do projeto.
-- 25/10/2026: o app e os robôs da Shopee são projetos separados e independentes. Nada do app vai para o Telegram dos robôs (ele é só da Shopee). Avisos e conferências do app ficam na conversa do app, e uma rotina confere sozinha o que ficou pela metade (pedido do Rafael: "sempre avisa aqui, e sempre tenta resolver automaticamente").
+- 25/10/2026: o app e os robôs da Shopee são projetos separados e independentes. Nada do app vai para o Telegram dos robôs (ele é só da Shopee). Avisos e conferências do app ficam na conversa do app~~, e uma rotina confere sozinha o que ficou pela metade~~ (a rotina: substituída em 25/12/2026) (pedido do Rafael: "sempre avisa aqui, e sempre tenta resolver automaticamente").
+- 25/12/2026: a conversa do app não é ativada sozinha (o Rafael: "Tentar gastando crédito à toa meu. Só que é apenas para essa conversa. Quando eu quiser ativar alguma coisa do aplicativo, eu aviso aqui."). A rotina "Calorias: retomar trabalho pela metade" ficou desligada.
 - 11/10/2026: o app adapta o que o nutri_bot já fazia (pedido do Rafael: "pegar alguns detalhes do original e adaptar"). Tudo o que ele marcou entrou; as seções abaixo dizem como.
 - 25/12/2026: opção de escolha única em quadro separado, a marcada destacada (pedido do Rafael, com print das fases da dieta: "não ficou bem separado"). O nome em negrito e a explicação embaixo, menor.
 
@@ -60,7 +61,7 @@ riscar o antigo com "substituída em DD/MM/AAAA" e registrar o novo abaixo.
 ## Acompanhamento (escolha de 11/10/2026: as quatro funções)
 
 - Exercícios: o treino descrito em texto; a IA estima as calorias pelo peso da pessoa. Aparecem como "Gastas" no resumo, sem mudar a meta. Resposta do Rafael em 11/10/2026: "só mostrar" (não somar na meta, como no Yazio; a IA costuma superestimar o gasto).
-- Lembretes no celular, das 8h às 22h, com as regras do bot: água atrasada 600 ml ou mais (de novo em 2,5 h se passa de 1 L, senão 4 h); comida atrasada mais de 35% do dia (de novo em 3 h se passa de 50%, senão 5 h). Diferença do bot: nenhum lembrete de comida durante o jejum. Também avisam o check-in semanal e, às 21 h, o relatório do dia.
+- Lembretes no celular, das 8h às 22h, com as regras do bot: água atrasada 600 ml ou mais (de novo em 2,5 h se passa de 1 L, senão 4 h); comida atrasada mais de 35% do dia (de novo em 3 h se passa de 50%, senão 5 h). ~~Diferença do bot: nenhum lembrete de comida durante o jejum.~~ (substituída em 25/12/2026: ver "Melhorias") Também avisam o check-in semanal e, às 21 h, o relatório do dia.
 
 ## Jornada de hábitos (03/11/2026 a 05/11/2026)
 
@@ -99,3 +100,28 @@ riscar o antigo com "substituída em DD/MM/AAAA" e registrar o novo abaixo.
 - 05/11/2026: a linha da gordura trans fica no fim do cartão "O que sai da rotina", depois do álcool e antes do cartão do cigarro (resposta do Rafael: "Depois do álcool").
 - 05/11/2026: "Onde quer chegar" usa o peso, o peso meta e o objetivo do perfil, sem campos novos: o que mudar ali muda o perfil, e a meta de calorias calculada acompanha (resposta do Rafael: "Os do perfil"). A primeira parada aparece com o peso meta mais de 10% abaixo do peso de hoje (resposta do Rafael: "Meta mais de 10% abaixo").
 - 05/11/2026: o Sugerir refeição evita tudo o que saiu da rotina: o que está em Eliminar ou em "Já não faço", nos obrigatórios, na lista do reduzir e em "Outro hábito" (resposta do Rafael: "Tudo o que saiu").
+
+## Melhorias (25/12/2026)
+
+O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de emagrecimento. Respondi com 16 pontos e ele pediu: "Pode começar pelo q vc quiser e inserir todos esses pontos". Os detalhes abaixo foram escolhidos pelo Claude, a confirmar com o Rafael.
+
+### Contagem e sinais (pontos 1, 2, 8 e 10)
+
+- Busca: primeiro quem começa pela palavra digitada, com a palavra inteira antes do começo dela ("maçã" antes de "macarrão"); o pronto antes do cru que se come cozido e do pó; depois o que já foi usado, os mais comuns do prato, os preparados e o nome mais curto. Palavras de ligação não contam ("pão de forma"), e há sinônimos (mussarela, macaxeira, aipim, bolacha, peixe).
+- Na TACO, o cru de cereal, leguminosa, carne e peixe aparece com "Peso cru, antes de cozinhar", e o pó com "Peso do pó, antes de misturar": na busca, na quantidade e no diário (vale para o que já foi lançado).
+- A busca avisa que o leite de vaca da TACO é em pó e que o macarrão é só cru.
+- Atalho "Óleo, azeite ou manteiga do preparo" na tela de adicionar, começando em 10 g (número escolhido pelo app, sem fonte oficial). A IA passa a listar o óleo, o molho e o açúcar do preparo como itens à parte, na foto e na descrição (na correção de um item, não, para não contar duas vezes).
+- Proteína é um mínimo: abaixo, ⏳ hoje e ❌ nos outros dias; acima, ✅. Com o sim na pergunta de saúde da jornada (que inclui doença nos rins), o teto da faixa continua.
+- Açúcar: a TACO não traz. Conta o açúcar livre, como na recomendação da OMS: o das frutas inteiras, das verduras e do leite não entra. O carboidrato do açúcar, mel, melado, rapadura, suco, caldo de cana, isotônico e refrigerante dela conta como açúcar; os doces e adoçados (paçoca, curau, bebida láctea...) aparecem como ❔, com o nome. Nos alimentos criados à mão e do código de barras sem o açúcar, o doce e a bebida adoçada também ficam ❔. Nada muda no que a IA estimou.
+- A frase embaixo da faixa passa a ser "A faixa é o alvo do dia. O que muda o peso é a média das semanas: um dia fora não estraga nada." (a de antes falava como se um dia já mudasse o peso).
+
+### Jejum, lembretes e relatório
+
+- Jejum aberto há mais de 4 h além da meta é tratado como esquecido: o cartão oferece "Comi às…", que pede o dia e a hora em que voltou a comer (o "Mudar início" continua), e os lembretes de comida voltam.
+- Lembrete de comida sem nada lançado no dia pede para registrar, em vez de dizer que você comeu pouco.
+- O relatório do dia manda para a IA a faixa de calorias, a proteína mínima (no modo seguro, com o teto) e o aviso de não descontar o exercício de novo.
+
+### Tabela TACO
+
+- A planilha oficial traz a feijoada com o nome "L" na aba principal, e ela não aparecia na busca. O gerador passou a usar o nome de outra aba quando o principal vem quebrado.
+
