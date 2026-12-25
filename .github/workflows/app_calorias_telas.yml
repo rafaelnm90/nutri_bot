@@ -46,18 +46,26 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Ligar o emulador
+        timeout-minutes: 15
         run: |
+          # O avdmanager e o emulador precisam procurar o aparelho virtual na mesma pasta.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          ADB="$ANDROID_HOME/platform-tools/adb"
           IMAGEM="system-images;android-34;google_apis;x86_64"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$IMAGEM" > /dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tela -k "$IMAGEM" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd tela -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > /tmp/emulador.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-          "$ANDROID_HOME/platform-tools/adb" shell settings put global window_animation_scale 0
-          "$ANDROID_HOME/platform-tools/adb" shell settings put global transition_animation_scale 0
+          # Se o emulador não subir, o adb esperaria para sempre: limite e o registro dele.
+          if ! timeout 600 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'; then
+            tail -60 /tmp/emulador.log
+            exit 1
+          fi
+          "$ADB" shell settings put global window_animation_scale 0
+          "$ADB" shell settings put global transition_animation_scale 0
 
       - name: Fotografar as telas
         run: python3 ferramentas/telas.py app/build/outputs/apk/debug/app-debug.apk telas
