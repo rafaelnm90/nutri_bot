@@ -205,6 +205,8 @@ fun DiarioTela(
             proteinaComTeto,
             micros.fibra,
             MetasNutrientes.FIBRA_MINIMA,
+            total,
+            Calculos.metaMacros(metaKcal),
         )
         pedirTexto("💡 Sugestões para o ${alvo.periodo}", "Pensando em sugestões…") {
             Gemini.sugerirRefeicao(perfil.chaveGemini, alvo, perfil.objetivo, consumido, evitar, situacao)

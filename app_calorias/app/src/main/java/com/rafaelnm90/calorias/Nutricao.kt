@@ -1023,7 +1023,15 @@ object Sugestao {
 }
 
 /** O que já entrou de proteína e fibra, para a sugestão da IA mirar no que falta. */
-fun situacaoDaSugestao(proteina: Double, faixa: Faixa, comTeto: Boolean, fibra: Double, minimoFibra: Double): String {
+fun situacaoDaSugestao(
+    proteina: Double,
+    faixa: Faixa,
+    comTeto: Boolean,
+    fibra: Double,
+    minimoFibra: Double,
+    consumido: Macros? = null,
+    meta: Macros? = null,
+): String {
     val falaProteina = if (proteina < faixa.min) {
         "Proteína: ${proteina.roundToInt()} g de um mínimo de ${faixa.min.roundToInt()} g " +
             "(faltam ${(faixa.min - proteina).roundToInt()} g)."
@@ -1036,7 +1044,13 @@ fun situacaoDaSugestao(proteina: Double, faixa: Faixa, comTeto: Boolean, fibra: 
     } else {
         "Fibras: o mínimo do dia já foi atingido."
     }
-    return "$falaProteina$teto $falaFibra"
+    val falaResto = if (consumido != null && meta != null) {
+        " Gorduras: ${consumido.gord.roundToInt()} g de uma meta de ${meta.gord.roundToInt()} g. " +
+            "Carboidratos: ${consumido.carb.roundToInt()} g de ${meta.carb.roundToInt()} g."
+    } else {
+        ""
+    }
+    return "$falaProteina$teto $falaFibra$falaResto"
 }
 
 object Lembretes {

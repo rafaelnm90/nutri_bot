@@ -305,6 +305,10 @@ class UsoTeste {
         assertTrue(situacao, situacao.contains("Não passe de 165 g"))
         assertTrue(situacao, situacao.contains("10 g de 25 g"))
         assertTrue(situacaoDaSugestao(140.0, faixa, false, 30.0, 25.0).contains("já foi atingido"))
+        val comMacros = situacaoDaSugestao(
+            90.0, faixa, false, 10.0, 25.0, Macros(1200.0, 90.0, 120.0, 40.0), Calculos.metaMacros(2000),
+        )
+        assertTrue(comMacros.contains("Gorduras: 40 g de uma meta de 67 g. Carboidratos: 120 g de 200 g."))
         val alvo = AlvoRefeicao("jantar", 600)
         assertTrue(Gemini.textoSugestao(alvo, Objetivo.PERDER, "x", situacao = situacao).contains(situacao))
     }
