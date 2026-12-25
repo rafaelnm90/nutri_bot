@@ -132,6 +132,8 @@ class UsoTeste {
         assertEquals(1250.5, lerNumero("1.250,5")!!, 0.001)
         assertEquals(1.5, lerNumero("1.5")!!, 0.001)
         assertEquals(82.5, lerNumero("82,5")!!, 0.001)
+        // "0.500" é meio, e não quinhentos.
+        assertEquals(0.5, lerNumero("0.500")!!, 0.001)
     }
 
     @Test

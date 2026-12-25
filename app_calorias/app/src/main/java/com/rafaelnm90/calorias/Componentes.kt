@@ -101,7 +101,7 @@ fun lerNumero(texto: String): Double? {
     return semMilhar.replace(",", ".").toDoubleOrNull()
 }
 
-private val MILHAR = Regex("""\d{1,3}(\.\d{3})+(,\d*)?""")
+private val MILHAR = Regex("""[1-9]\d{0,2}(\.\d{3})+(,\d*)?""")
 
 /** Inteiro digitado: "1.800" e "1800" valem 1800 (em pt-BR o ponto separa milhar). */
 fun lerInteiro(texto: String): Int? = texto.substringBefore(',').filter { it.isDigit() }.toIntOrNull()
