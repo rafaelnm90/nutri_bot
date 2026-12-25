@@ -385,6 +385,17 @@ class UsoTeste {
     }
 
     @Test
+    fun receitaComIngredienteSemSodioAvisa() {
+        val caldo = alimentoFeitoAMao("Caldo em cubo", 250.0, 10.0, 20.0, 12.0, null, null)
+        val batata = Alimento("Batata", 80.0, 2.0, 18.0, 0.0, Micros(sodio = 1.0), origem = ORIGEM_MEU)
+        val sopa = Receita.montar("Sopa", listOf(caldo to 10.0, batata to 300.0), null, 2)
+        assertTrue(sopa.faltaSal)
+        val registros = listOf(Registro(1, "2026-12-25", Refeicao.JANTAR, sopa, 150.0))
+        assertEquals(listOf("Sopa"), Sodio.receitasSemSodioNoDia(registros))
+        assertTrue(Sodio.semSalNoDia(registros).isEmpty())
+    }
+
+    @Test
     fun sodioQueFaltaNaoContaComoZero() {
         val bolo = alimentoFeitoAMao("Bolo da casa", 300.0, 5.0, 40.0, 12.0, null, null)
         val azeite = alimentoFeitoAMao("Azeite da casa", 884.0, 0.0, 0.0, 100.0, null, null, sodio100 = 0.0)

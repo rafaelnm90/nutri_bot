@@ -1641,9 +1641,15 @@ object Sodio {
         ingredientes.none { (a, _) -> ehSal(a) } &&
             ingredientes.any { (a, _) -> semSal(a) || Preparo.aviso(a) == Preparo.AVISO_CRU }
 
-    /** Os nomes do dia com o sódio menor do que o de verdade. */
+    private fun ehReceita(a: Alimento) = a.origem == ORIGEM_RECEITA || a.origem == ORIGEM_RECEITA_INCOMPLETA
+
+    /** A comida do dia preparada sem o sal (fora as receitas, que têm o próprio aviso). */
     fun semSalNoDia(registros: List<Registro>): List<String> =
-        registros.filter { semSal(it.alimento) }.map { it.alimento.nome }.distinct()
+        registros.filter { !ehReceita(it.alimento) && semSal(it.alimento) }.map { it.alimento.nome }.distinct()
+
+    /** As receitas do dia sem o sal do preparo ou com um ingrediente sem o sódio. */
+    fun receitasSemSodioNoDia(registros: List<Registro>): List<String> =
+        registros.filter { ehReceita(it.alimento) && semSal(it.alimento) }.map { it.alimento.nome }.distinct()
 
     /** Feito à mão ou lido pelo código de barras sem o sódio: ele falta na conta, não é zero. */
     fun semDado(a: Alimento): Boolean =
@@ -4031,7 +4037,7 @@ object Receita {
             porcaoNome = if (porcoes == 1) "a receita toda" else "1 porção de $porcoes",
             origem = if (acucares.any { it == null }) ORIGEM_RECEITA_INCOMPLETA else ORIGEM_RECEITA,
             adocado = ingredientes.any { (a, _) -> Jornada.adoca(a) },
-            faltaSal = Sodio.receitaSemSal(ingredientes),
+            faltaSal = Sodio.receitaSemSal(ingredientes) || ingredientes.any { (a, _) -> Sodio.semDado(a) },
         )
     }
 }

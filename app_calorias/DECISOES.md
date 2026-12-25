@@ -223,5 +223,5 @@ Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
 - No modo seguro, o cartão do jejum manda fazer jejum só com orientação médica, sem bloquear. Os lembretes não mudam.
 - Produto do código de barras sem calorias: o quadro se chama "Produto sem calorias".
 - Em Ajustes, embaixo da versão, "Baixar a versão mais nova" abre a página de versões no GitHub.
-- Sódio: o alimento feito à mão ou lido pelo código de barras sem o sódio aparece como "pelo menos isso", com o nome; o 0 digitado ou do rótulo vale zero.
+- Sódio: o alimento feito à mão ou lido pelo código de barras sem o sódio aparece como "pelo menos isso", com o nome; o 0 digitado ou do rótulo vale zero. A receita com um ingrediente assim (ou sem o sal do preparo) avisa "falta sal ou sódio na receita".
 - Número digitado como "0.500" vale meio: o ponto só separa milhar depois de um número de 1 a 9.

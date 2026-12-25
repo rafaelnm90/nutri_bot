@@ -279,7 +279,8 @@ fun DiarioTela(
         item(key = "nutrientes") {
             NutrientesCartao(
                 micros, MetasNutrientes.de(perfil, ano), acucar,
-                Sodio.semSalNoDia(registros), Sodio.semDadoNoDia(registros), Sodio.salLancado(registros), ehHoje,
+                Sodio.semSalNoDia(registros), Sodio.semDadoNoDia(registros), Sodio.receitasSemSodioNoDia(registros),
+                Sodio.salLancado(registros), ehHoje,
             )
         }
         if (ehHoje) {
@@ -724,13 +725,14 @@ private fun NutrientesCartao(
     acucar: AcucarDoDia,
     semSal: List<String>,
     semSodio: List<String>,
+    receitas: List<String>,
     salLancado: Boolean,
     ehHoje: Boolean,
 ) {
     var aberto by rememberSaveable { mutableStateOf(false) }
     fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
     val semAcucar = acucar.semDado.isNotEmpty()
-    val faltaSodio = semSal.isNotEmpty() || semSodio.isNotEmpty()
+    val faltaSodio = semSal.isNotEmpty() || semSodio.isNotEmpty() || receitas.isNotEmpty()
     val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { faltaSodio })
     fun nomes(lista: List<String>) =
         lista.take(3).joinToString("; ") + if (lista.size > 3) " e mais ${lista.size - 3}" else ""
@@ -814,6 +816,10 @@ private fun NutrientesCartao(
                             if (semSodio.isNotEmpty()) {
                                 val comeco = if (semSal.isEmpty()) "Pelo menos isso: falta" else "Falta também"
                                 add("$comeco o sódio de ${nomes(semSodio)}.")
+                            }
+                            if (receitas.isNotEmpty()) {
+                                val comeco = if (isEmpty()) "Pelo menos isso: falta" else "Falta também"
+                                add("$comeco sal ou sódio na receita ${nomes(receitas)}.")
                             }
                         }
                     }
