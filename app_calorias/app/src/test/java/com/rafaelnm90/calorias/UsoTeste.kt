@@ -376,7 +376,12 @@ class UsoTeste {
         // Na frente de outra coisa, o nome fica como veio.
         assertEquals("Coca-Cola Original", produto("Coca-Cola Original", "Coca-Cola", 10.6).nome)
         // Marca que só começa parecida não é cortada no meio da palavra.
-        assertEquals("Italactose Leite", produto("Italactose Leite", "Italac", 4.8).nome)
+        assertEquals("Italqueijo Minas", produto("Italqueijo Minas", "Ital", 1.0).nome)
+        // Fruta na frente não: o iogurte de morango passaria na frente da fruta na busca.
+        assertEquals("Activia Morango", produto("Activia Morango", "Activia", 11.0).nome)
+        // A Danone faz iogurte natural: a marca no fim não o torna doce.
+        assertEquals(0.0, Acucar.por100(produto("Danone Iogurte Natural", "Danone", 5.5))!!, 0.001)
+        assertEquals(12.0, Acucar.por100(produto("Danone Iogurte Sabor Morango", "Danone", 12.0))!!, 0.001)
     }
 
     @Test

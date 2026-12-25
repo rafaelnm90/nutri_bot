@@ -218,7 +218,7 @@ Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
 - O aviso de água tem o botão "+ 1 copo": anota o copo sem abrir o app e tira o aviso.
 - Jejum: com os lembretes ligados, das 8h às 22h, um aviso quando a meta é atingida, uma vez por jejum; no esquecido, não.
 - A resposta da IA (sugestão, rótulo, relatório) só fecha no "Fechar" ou no voltar. Sair da montagem da jornada ou da aba Ajustes com algo não salvo pergunta "Sair sem salvar?"; em Ajustes, a meta diz "(depois de salvar)" quando o que está nos campos a muda.
-- A marca escrita na frente do nome do produto ("Italac Leite Integral") vai para o fim quando o resto é leite, iogurte, queijo ou fruta: o açúcar natural deles continua sem contar.
+- A marca escrita na frente do nome do produto ("Italac Leite Integral") vai para o fim quando o resto é leite, iogurte, queijo ou creme de leite: o açúcar natural deles continua sem contar. "Danone" no nome não faz o iogurte natural virar doce.
 - A sugestão de refeição recebe também a gordura e o carboidrato do dia contra a meta.
 - No modo seguro, o cartão do jejum manda fazer jejum só com orientação médica, sem bloquear. Os lembretes não mudam.
 - Produto do código de barras sem calorias: o quadro se chama "Produto sem calorias".

@@ -470,7 +470,8 @@ object OpenFoodFacts {
 
     /**
      * O nome com a marca. A marca escrita na frente ("Italac Leite Integral") escondia o leite da
-     * conta do açúcar: quando o que sobra começa por leite, iogurte, queijo ou fruta, ela vai para o fim.
+     * conta do açúcar: quando o que sobra começa por leite, iogurte, queijo ou creme de leite, ela vai
+     * para o fim.
      */
     private fun nomeComMarca(nome: String, marcas: String): String {
         val lista = marcas.split(",").map { it.trim() }.filter { it.isNotEmpty() }

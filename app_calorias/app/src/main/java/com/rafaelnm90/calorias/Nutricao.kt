@@ -1480,11 +1480,14 @@ object Acucar {
 
     private val LATICINIOS = setOf("leite", "queijo", "requeijao")
 
-    /** O nome começa por um alimento cujo açúcar pode ser o natural dele (leite, iogurte, queijo ou fruta). */
+    /**
+     * O nome começa por leite, iogurte, queijo ou creme de leite, cujo açúcar pode ser o natural. Fruta
+     * não: "Activia Morango" viraria "Morango (Activia)" e passaria na frente da fruta na busca.
+     */
     internal fun comecaNatural(nome: String): Boolean {
         val palavras = Busca.palavras(nome)
         val primeira = noSingular(palavras.firstOrNull() ?: return false)
-        return primeira in LATICINIOS || primeira in FRUTAS || primeira == "iogurte" ||
+        return primeira in LATICINIOS || primeira == "iogurte" ||
             (primeira == "creme" && palavras.getOrNull(1) == "de" && palavras.getOrNull(2) == "leite")
     }
 
@@ -1549,8 +1552,9 @@ object Acucar {
         if (a.micros100.acucar > LACTOSE_MAXIMA && !concentrado) return false
         val todas = palavras + palavras.map { noSingular(it) }
         if (DOCES_EM_PAR.any { (x, y) -> x in todas && y in todas }) return false
+        // "Danone" é marca de iogurte natural também: os adoçados dela dizem sabor, fruta ou mel.
         return resto.flatMap { listOf(it, noSingular(it)) }.none {
-            (it in MUDA_O_LEITE || it in DOCES_PELO_NOME) && !(it == "acucar" && semAcucar)
+            (it in MUDA_O_LEITE || (it in DOCES_PELO_NOME && it != "danone")) && !(it == "acucar" && semAcucar)
         }
     }
 
