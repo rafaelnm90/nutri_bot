@@ -20,8 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,14 +38,22 @@ import java.time.LocalDate
 
 /*
  * A aba Ajustes: o perfil que calcula a meta de calorias, a fase da dieta, as
- * metas de água e de jejum, os lembretes, a chave do Gemini e a jornada de
- * hábitos. Nada é gravado até tocar em Salvar, menos o interruptor da jornada,
- * que vale na hora.
+ * metas de água e de jejum, os lembretes, a chave do Gemini, a jornada de
+ * hábitos e a cópia de segurança. Nada é gravado até tocar em Salvar, menos o
+ * interruptor da jornada, que vale na hora, e a restauração de uma cópia.
  */
 
 /** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia. */
 @Composable
 fun AjustesTela(aoMontarJornada: () -> Unit) {
+    // Depois de restaurar uma cópia, os campos recomeçam do que voltou: senão o Salvar
+    // gravaria por cima o que estava digitado antes.
+    var restauracoes by rememberSaveable { mutableIntStateOf(0) }
+    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoRestaurar = { restauracoes++ }) }
+}
+
+@Composable
+private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> Unit) {
     val contexto = LocalContext.current
     val ajustes = remember { Ajustes.de(contexto) }
     val salvo by ajustes.perfil.collectAsStateWithLifecycle()
@@ -271,6 +282,8 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
                 }
             }
         }
+
+        CopiaCartao(aoRestaurar)
 
         Text(
             "Alimentos: Tabela Brasileira de Composição de Alimentos (TACO, NEPA/UNICAMP) e " +

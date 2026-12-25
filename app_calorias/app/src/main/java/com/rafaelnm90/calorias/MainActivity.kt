@@ -14,10 +14,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -36,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.LocalTime
 
 /*
  * A única Activity do app: o tema, a troca entre as abas (Diário, Peso, Ajustes),
@@ -98,6 +102,8 @@ fun App() {
     var diaDaAdicao by rememberSaveable { mutableStateOf(dia) }
     // A tela Montar a jornada, aberta pelo Diário ou por Ajustes; saveable, como a de adicionar.
     var montandoJornada by rememberSaveable { mutableStateOf(false) }
+    // Guardada aqui para o Diário não voltar ao topo depois de adicionar.
+    val listaDoDiario = rememberLazyListState()
 
     // Voltou ao app num dia novo: quem estava vendo "hoje" passa para o dia novo,
     // senão a comida seria gravada no dia de ontem.
@@ -130,6 +136,7 @@ fun App() {
             hojeAgora = ultimoHoje,
             refeicao = refeicao,
             aoVoltar = { adicionandoEm = null },
+            aoTrocarRefeicao = { adicionandoEm = it },
         )
         return
     }
@@ -149,6 +156,19 @@ fun App() {
     }
 
     Scaffold(
+        floatingActionButton = {
+            // Um toque lança na refeição da hora; dá para trocar no alto da tela seguinte.
+            if (aba == Aba.DIARIO) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        diaDaAdicao = dia
+                        adicionandoEm = Refeicao.daHora(LocalTime.now().hour)
+                    },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("Comida") },
+                )
+            }
+        },
         bottomBar = {
             NavigationBar {
                 Aba.entries.forEach { a ->
@@ -182,6 +202,7 @@ fun App() {
                     },
                     aoAbrirAjustes = { aba = Aba.AJUSTES },
                     aoMontarJornada = { montandoJornada = true },
+                    lista = listaDoDiario,
                 )
                 Aba.PESO -> PesoTela(hojeTexto = ultimoHoje)
                 Aba.AJUSTES -> AjustesTela(aoMontarJornada = { montandoJornada = true })

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Compila as regras do app (Nutricao.kt, Internet.kt e as funções de texto do
-# Componentes.kt) e roda o NutricaoTeste sem o Android SDK, com o compilador
+# Compila as regras do app (Nutricao.kt, Internet.kt, Copia.kt e as funções de
+# texto do Componentes.kt) e roda os testes sem o Android SDK, com o compilador
 # Kotlin que vem dentro do Gradle. Serve para a sessão na nuvem, que não baixa o
 # SDK nem o Maven Central; as telas (Compose) só compilam no workflow APK.
 #
@@ -45,12 +45,13 @@ echo "== compilando as regras"
 kotlinc -cp "$CP_APP" -d "$SAIDA/main" \
   "$APP/main/java/com/rafaelnm90/calorias/Nutricao.kt" \
   "$APP/main/java/com/rafaelnm90/calorias/Internet.kt" \
+  "$APP/main/java/com/rafaelnm90/calorias/Copia.kt" \
   "$SAIDA/fonte/ComponentesPuros.kt"
 echo "== compilando os testes"
 # Como no Gradle, o teste enxerga o que é interno das regras.
 kotlinc -cp "$CP_APP:$SAIDA/main:$JUNIT" -Xfriend-paths="$SAIDA/main" -d "$SAIDA/test" \
-  "$APP/test/java/com/rafaelnm90/calorias/NutricaoTeste.kt"
+  "$APP"/test/java/com/rafaelnm90/calorias/*.kt
 echo "== rodando os testes"
 # Como no Gradle, os testes rodam na pasta do módulo (leem o src/main/assets/taco.json).
 cd "$RAIZ/app"
-java -cp "$CP_APP:$SAIDA/main:$SAIDA/test:$JUNIT" org.junit.runner.JUnitCore com.rafaelnm90.calorias.NutricaoTeste
+java -cp "$CP_APP:$SAIDA/main:$SAIDA/test:$JUNIT" org.junit.runner.JUnitCore $(cd "$APP/test/java" && ls com/rafaelnm90/calorias/*Teste.kt | sed 's/\.kt$//; s#/#.#g')

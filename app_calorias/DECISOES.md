@@ -137,3 +137,14 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 - Meta de calorias à mão abaixo do mínimo seguro: aviso em Ajustes.
 - Força e caminhada: a meta da OMS (2 dias de força e 150 minutos de aeróbico por semana, o puxado em dobro), contada pelas descrições dos exercícios dos últimos 7 dias; aparece no cartão de exercícios e em "Sua semana". Remada, rosca, leg press e prancha contam como força; "corda" só como aeróbico quando é pular corda (tríceps na corda é musculação).
 
+### Uso do dia a dia (pontos 11 a 15)
+
+- Botão "+ Comida" fixo embaixo no Diário: abre a tela de adicionar na refeição da hora (café das 5h às 10h59, almoço das 11h às 14h59, jantar das 18h às 22h59, lanche no resto). O nome no alto da tela troca a refeição. Na volta, o Diário fica onde estava.
+- Refeição vazia com a do dia anterior anotada: "Repetir de ontem" (vendo um dia passado, "Repetir do dia anterior") lança os mesmos itens com um toque.
+- "⭐ Salvar refeição" guarda os itens da refeição com um nome; as salvas aparecem na tela de adicionar e entram com um toque. Salvar com um nome que já existe troca; apagar uma salva não mexe no diário.
+- "+ Criar receita": nome, ingredientes com a quantidade, peso pronto (opcional; sem ele vale a soma) e porções. A receita vira um alimento de "Meus alimentos", com a porção; se algum ingrediente não tem o açúcar sabido, a receita mostra ❔.
+- Corrigir um alimento salvo: o lápis em "Meus alimentos", ou "✏️ Corrigir os valores" no produto lido pelo código de barras. Dá para apagar. Os recentes passam a usar os valores corrigidos (e os da TACO de agora); o que já está no diário não muda.
+- Aviso quando as calorias não batem com os carboidratos, as proteínas e as gorduras (bebidas ficam de fora).
+- Criar alimento aceita o açúcar (opcional; 0 digitado vale zero, vazio é "não sei").
+- Um toque fora não apaga o que foi digitado nem a análise da IA (a análise também não fecha com o voltar). Girar o celular não recria a tela.
+- Cópia de segurança em Ajustes: "Salvar cópia" grava um arquivo com o diário, o peso, os alimentos, as refeições salvas, os ajustes e a jornada, sem a chave do Gemini; "Restaurar uma cópia" troca o que está no app pela cópia, depois de confirmar.

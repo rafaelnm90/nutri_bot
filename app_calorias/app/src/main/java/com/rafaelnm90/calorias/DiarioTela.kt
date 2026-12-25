@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -59,6 +62,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +96,7 @@ fun DiarioTela(
     aoAdicionar: (Refeicao) -> Unit,
     aoAbrirAjustes: () -> Unit,
     aoMontarJornada: () -> Unit,
+    lista: LazyListState = rememberLazyListState(),
 ) {
     val contexto = LocalContext.current
     val banco = remember { Banco.de(contexto) }
@@ -103,6 +108,9 @@ fun DiarioTela(
     val escopo = rememberCoroutineScope()
 
     val registros = remember(versao, dia) { banco.registrosDoDia(dia) }
+    // Para o "Repetir de ontem": o mesmo que se comeu em cada refeição no dia anterior.
+    val anteriores = remember(versao, dia) { banco.registrosDoDia(LocalDate.parse(dia).minusDays(1).toString()) }
+    var salvandoRefeicao by remember { mutableStateOf<Refeicao?>(null) }
     val exercicios = remember(versao, dia) { banco.exerciciosDoDia(dia) }
     val agua = remember(versao, dia) { banco.aguaMl(dia) }
     val ano = LocalDate.now().year
@@ -231,7 +239,9 @@ fun DiarioTela(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        state = lista,
+        // A folga no fim deixa a água visível acima do botão "+ Comida".
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { CabecalhoDia(dia, aoMudarDia) }
@@ -276,6 +286,10 @@ fun DiarioTela(
                 aoAdicionar = { aoAdicionar(r) },
                 aoTocar = { editando = it },
                 aviso = { Preparo.aviso(it, it.categoria ?: categorias[it.nome]) },
+                anterior = anteriores.filter { it.refeicao == r },
+                rotuloDeRepetir = if (ehHoje) "Repetir de ontem" else "Repetir do dia anterior",
+                aoRepetir = { itens -> banco.adicionarVarios(dia, r, itens.map { it.alimento to it.gramas }) },
+                aoSalvar = { salvandoRefeicao = r },
             )
         }
         item {
@@ -289,6 +303,18 @@ fun DiarioTela(
         item { AguaCartao(agua, metaAgua, aguaExtra, perfil.copoMl, aoSomar = { banco.somarAgua(dia, it) }) }
     }
 
+    salvandoRefeicao?.let { r ->
+        PedirTexto(
+            titulo = "Salvar como…",
+            exemplo = "Ex.: Meu café de sempre",
+            botao = "Salvar",
+            aoEnviar = { nome ->
+                banco.salvarRefeicao(nome, registros.filter { it.refeicao == r }.map { it.alimento to it.gramas })
+                Toast.makeText(contexto, "Salva: aparece em Refeições salvas, no +.", Toast.LENGTH_LONG).show()
+            },
+            aoFechar = { salvandoRefeicao = null },
+        )
+    }
     editando?.let { r ->
         EditarRegistro(
             registro = r,
@@ -945,6 +971,10 @@ private fun RefeicaoCartao(
     aoAdicionar: () -> Unit,
     aoTocar: (Registro) -> Unit,
     aviso: (Alimento) -> String?,
+    anterior: List<Registro>,
+    rotuloDeRepetir: String,
+    aoRepetir: (List<Registro>) -> Unit,
+    aoSalvar: () -> Unit,
 ) {
     val soma = registros.somar()
     Cartao {
@@ -983,6 +1013,11 @@ private fun RefeicaoCartao(
                     }
                     Text("${inteiro(r.kcal)} kcal", style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+            TextButton(onClick = aoSalvar, modifier = Modifier.align(Alignment.End)) { Text("⭐ Salvar refeição") }
+        } else if (anterior.isNotEmpty()) {
+            TextButton(onClick = { aoRepetir(anterior) }) {
+                Text("↺ $rotuloDeRepetir · ${resumoDosItens(anterior.size, anterior.somar().kcal)}")
             }
         }
     }
@@ -1119,6 +1154,8 @@ fun PedirTexto(titulo: String, exemplo: String, botao: String, aoEnviar: (String
     var texto by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = aoFechar,
+        // Um toque fora não joga fora o que foi digitado.
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(titulo) },
         text = {
             OutlinedTextField(
