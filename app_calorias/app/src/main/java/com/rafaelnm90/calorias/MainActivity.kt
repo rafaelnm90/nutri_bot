@@ -164,6 +164,9 @@ fun App() {
         return
     }
 
+    // O voltar do sistema nos Ajustes também pergunta antes de perder o que não foi salvo.
+    BackHandler(enabled = aba == Aba.AJUSTES && ajustesPendentes) { saindoPara = Aba.DIARIO }
+
     Scaffold(
         floatingActionButton = {
             // Um toque lança na refeição da hora; dá para trocar no alto da tela seguinte.

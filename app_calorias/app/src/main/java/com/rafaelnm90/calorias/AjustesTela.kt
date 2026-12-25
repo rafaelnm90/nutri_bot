@@ -188,7 +188,8 @@ private fun FormularioDeAjustes(
 
         Cartao {
             // A meta mostrada já é a do que está nos campos: diz que só vale depois de salvar.
-            val aindaNaoVale = metaKcal != Calculos.metaKcal(salvo, anoAtual)
+            // Sem mudança não há o que salvar; o peso salvo (Float) é arredondado como nos campos.
+            val aindaNaoVale = temMudanca && metaKcal != Calculos.metaKcal(salvo.comoNosCampos(), anoAtual)
             Text(
                 "Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia" + if (aindaNaoVale) " (depois de salvar)" else "",
                 fontWeight = FontWeight.Bold,
