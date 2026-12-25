@@ -1,7 +1,9 @@
 package com.rafaelnm90.calorias
 
 import android.util.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -23,6 +25,21 @@ import java.net.UnknownHostException
 
 /** Falha que a tela mostra como está: o texto já vem pronto para a pessoa. */
 class ErroParaMostrar(mensagem: String) : Exception(mensagem)
+
+/**
+ * Roda um pedido e devolve a mensagem da falha, ou null se deu certo. Cancelado (o botão
+ * Cancelar), o erro que a rede solta depois não vira aviso: o pedido termina como cancelado.
+ */
+suspend fun falhaDoPedido(bloco: suspend () -> Unit): String? =
+    try {
+        bloco()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        if (e is ErroParaMostrar) e.message.orEmpty() else "Algo deu errado: ${e.message}"
+    }
 
 /**
  * O texto de uma falha de conexão, sempre com o motivo técnico no fim: é por ele que um print
@@ -253,6 +270,15 @@ $TEXTO_SIMPLES""",
             "Avalie o dia do seu paciente."
         }
         val abertura = if (pelaMetade) "Comece com um cumprimento curto." else "Comece com um cumprimento de fim de dia."
+        // Antes das 20h não há o que julgar: o saldo e a conversa de amanhã ficam para o dia fechado.
+        val fecho = if (pelaMetade) {
+            "Diga quanto ainda falta (ou quanto já passou) da meta de calorias, quanto falta de proteína e de " +
+                "água, e dê um conselho para o resto do dia. Evite jargões."
+        } else {
+            "Avalie o saldo de calorias (se cumpriu o déficit ou superávit planejado), se a proteína foi " +
+                "suficiente para manter a massa magra, o equilíbrio dos outros macros e a hidratação. Termine com " +
+                "um conselho prático ou uma palavra de motivação para amanhã. Evite jargões."
+        }
         return """Aja como um nutricionista clínico analítico e encorajador. $pedidoDoDia
 
 DADOS DO DIA:
@@ -264,9 +290,7 @@ DADOS DO DIA:
 - Exercícios: $exercicioKcal kcal gastas. A meta de calorias já conta a atividade física da pessoa:
   não desconte o exercício do consumo de novo.
 
-$abertura Avalie o saldo de calorias (se cumpriu o déficit ou superávit
-planejado), se a proteína foi suficiente para manter a massa magra, o equilíbrio dos outros macros e a
-hidratação. Termine com um conselho prático ou uma palavra de motivação para amanhã. Evite jargões.
+$abertura $fecho
 $TEXTO_SIMPLES"""
     }
 
@@ -444,9 +468,27 @@ object OpenFoodFacts {
         return nomeComMarca(nome, produto.optString("brands"))
     }
 
+    /**
+     * O nome com a marca. A marca escrita na frente ("Italac Leite Integral") escondia o leite da
+     * conta do açúcar: quando o que sobra começa por leite, iogurte, queijo ou creme de leite, ela vai
+     * para o fim.
+     */
     private fun nomeComMarca(nome: String, marcas: String): String {
-        val marca = marcas.substringBefore(",").trim()
-        return if (marca.isNotEmpty() && !nome.contains(marca, ignoreCase = true)) "$nome ($marca)" else nome
+        val lista = marcas.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val marca = lista.firstOrNull() ?: return nome
+        var resto = nome.trim()
+        val naFrente = mutableListOf<String>()
+        while (true) {
+            val achada = lista.firstNotNullOfOrNull { m ->
+                Regex("^" + Regex.escape(m) + """(?=[\s,:\-–—])""", RegexOption.IGNORE_CASE).find(resto)
+            } ?: break
+            naFrente += achada.value
+            resto = resto.substring(achada.value.length).trimStart(' ', ',', ':', '-', '–', '—')
+        }
+        if (naFrente.isNotEmpty() && Acucar.comecaNatural(resto)) {
+            return "${resto.replaceFirstChar { it.uppercase() }} (${naFrente.joinToString(" ")})"
+        }
+        return if (nome.contains(marca, ignoreCase = true)) nome else "$nome ($marca)"
     }
 
     fun lerProduto(codigo: String, json: String): Alimento? {
@@ -464,6 +506,8 @@ object OpenFoodFacts {
         val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
             .ifBlank { "Produto $codigo" }
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
+        // Sódio 0 na base é informado; sem o campo, ele é desconhecido.
+        val sodioG = n.optDouble("sodium_100g", Double.NaN)
         val categorias = produto.optJSONArray("categories_tags")
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
@@ -477,7 +521,7 @@ object OpenFoodFacts {
             micros100 = Micros(
                 fibra = n.zeroSeFaltar("fiber_100g"),
                 acucar = n.zeroSeFaltar("sugars_100g"),
-                sodio = n.zeroSeFaltar("sodium_100g") * 1000,
+                sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
                 calcio = n.zeroSeFaltar("calcium_100g") * 1000,
                 ferro = n.zeroSeFaltar("iron_100g") * 1000,
                 zinco = n.zeroSeFaltar("zinc_100g") * 1000,

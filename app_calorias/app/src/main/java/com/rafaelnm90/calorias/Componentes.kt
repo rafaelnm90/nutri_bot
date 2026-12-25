@@ -63,7 +63,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -102,7 +101,7 @@ fun lerNumero(texto: String): Double? {
     return semMilhar.replace(",", ".").toDoubleOrNull()
 }
 
-private val MILHAR = Regex("""\d{1,3}(\.\d{3})+(,\d*)?""")
+private val MILHAR = Regex("""[1-9]\d{0,2}(\.\d{3})+(,\d*)?""")
 
 /** Inteiro digitado: "1.800" e "1800" valem 1800 (em pt-BR o ponto separa milhar). */
 fun lerInteiro(texto: String): Int? = texto.substringBefore(',').filter { it.isDigit() }.toIntOrNull()
@@ -242,13 +241,8 @@ class Pedidos(private val escopo: CoroutineScope) {
         esperando = mensagem
         atual = escopo.launch {
             try {
-                bloco()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ErroParaMostrar) {
-                falha = PedidoQueFalhou(e.message.orEmpty()) { fazer(mensagem, bloco) }
-            } catch (e: Exception) {
-                falha = PedidoQueFalhou("Algo deu errado: ${e.message}") { fazer(mensagem, bloco) }
+                val motivo = falhaDoPedido(bloco)
+                if (motivo != null) falha = PedidoQueFalhou(motivo) { fazer(mensagem, bloco) }
             } finally {
                 // Cancelado ou trocado por outro pedido, a espera na tela já não é deste.
                 if (atual === coroutineContext[Job]) esperando = null
@@ -281,6 +275,8 @@ fun JanelasDosPedidos(pedidos: Pedidos) {
 fun TextoDaIa(titulo: String, texto: String, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
+        // Um toque fora jogaria fora a resposta da IA: só o Fechar ou o voltar.
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(titulo) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

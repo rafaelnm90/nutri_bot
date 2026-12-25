@@ -27,6 +27,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -54,17 +57,24 @@ import java.time.LocalDate
  * vale na hora, e a restauração de uma cópia.
  */
 
-/** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia. */
+/** Onde o workflow do APK publica cada versão. */
+private const val VERSAO_MAIS_NOVA = "https://github.com/rafaelnm90/nutri_bot/releases/latest"
+
+/** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia; [aoPendencia] diz se há algo não salvo. */
 @Composable
-fun AjustesTela(aoMontarJornada: () -> Unit) {
+fun AjustesTela(aoMontarJornada: () -> Unit, aoPendencia: (Boolean) -> Unit) {
     // Depois de restaurar uma cópia, os campos recomeçam do que voltou: senão o Salvar
     // gravaria por cima o que estava digitado antes.
     var restauracoes by rememberSaveable { mutableIntStateOf(0) }
-    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoRestaurar = { restauracoes++ }) }
+    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoPendencia, aoRestaurar = { restauracoes++ }) }
 }
 
 @Composable
-private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> Unit) {
+private fun FormularioDeAjustes(
+    aoMontarJornada: () -> Unit,
+    aoPendencia: (Boolean) -> Unit,
+    aoRestaurar: () -> Unit,
+) {
     val contexto = LocalContext.current
     val ajustes = remember { Ajustes.de(contexto) }
     val salvo by ajustes.perfil.collectAsStateWithLifecycle()
@@ -73,6 +83,7 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
     val versao = remember {
         runCatching { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName }.getOrNull()
     }
+    val navegador = LocalUriHandler.current
 
     var sexo by rememberSaveable { mutableStateOf(salvo.sexo) }
     var ano by rememberSaveable { mutableStateOf(salvo.anoNascimento.toString()) }
@@ -127,6 +138,8 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
     // salvo. Os dois lados com uma casa, como os campos mostram: senão um peso salvo com duas
     // casas (80,35) contaria como mudança mesmo depois do Salvar.
     val temMudanca = novo.comoNosCampos() != salvo.comoNosCampos()
+    SideEffect { aoPendencia(temMudanca) }
+    DisposableEffect(Unit) { onDispose { aoPendencia(false) } }
     val anoAtual = LocalDate.now().year
     val metaKcal = Calculos.metaKcal(novo, anoAtual)
     val faixa = Calculos.faixaKcal(metaKcal)
@@ -174,7 +187,13 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
         Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Cartao {
-            Text("Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia", fontWeight = FontWeight.Bold)
+            // A meta mostrada já é a do que está nos campos: diz que só vale depois de salvar.
+            // Sem mudança não há o que salvar; o peso salvo (Float) é arredondado como nos campos.
+            val aindaNaoVale = temMudanca && metaKcal != Calculos.metaKcal(salvo.comoNosCampos(), anoAtual)
+            Text(
+                "Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia" + if (aindaNaoVale) " (depois de salvar)" else "",
+                fontWeight = FontWeight.Bold,
+            )
             Text("Faixa aceita: ${inteiro(faixa.min)} a ${inteiro(faixa.max)} kcal", style = MaterialTheme.typography.bodyMedium)
             Text(
                 when {
@@ -286,8 +305,8 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                 Column(Modifier.weight(1f)) {
                     Text("Lembretes", fontWeight = FontWeight.Bold)
                     Text(
-                        "Avisa quando a água ou a comida estão atrasadas para a hora (das 8h às 22h), " +
-                            "o check-in semanal e o relatório do dia. Nada de comida durante o jejum.",
+                        "Avisa da água e da comida atrasadas para a hora, do jejum cumprido, do check-in " +
+                            "semanal e do relatório do dia, das 8h às 22h. Nada de comida durante o jejum.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -383,6 +402,10 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // O app não se atualiza sozinho: o botão leva à página da versão mais nova.
+        TextButton(onClick = { runCatching { navegador.openUri(VERSAO_MAIS_NOVA) } }) {
+            Text("Baixar a versão mais nova")
         }
     }
     if (temMudanca) {

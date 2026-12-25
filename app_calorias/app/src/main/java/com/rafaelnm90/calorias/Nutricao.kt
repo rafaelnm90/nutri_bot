@@ -183,10 +183,13 @@ fun comValoresDeAgora(
         .zip(itens) { a, (_, gramas) -> a to gramas }
 
 /**
- * "0 g" de açúcar digitado não é o mesmo que campo vazio (desconhecido): fica guardado como
- * um valor que arredonda para zero, para as contas saberem que a pessoa informou.
+ * "0" de açúcar ou de sódio informado não é o mesmo que campo vazio (desconhecido): fica
+ * guardado como um valor que arredonda para zero, para as contas saberem que foi informado.
  */
-const val ACUCAR_ZERO_INFORMADO = 0.001
+const val ZERO_INFORMADO = 0.001
+
+/** O valor digitado ou lido do rótulo, com o zero marcado como informado. */
+internal fun zeroInformado(v: Double): Double = if (v <= 0) ZERO_INFORMADO else v
 
 /** Uma refeição guardada com um nome, para lançar de novo com um toque. */
 data class RefeicaoSalva(val nome: String, val itens: List<Pair<Alimento, Double>>) {
@@ -290,6 +293,32 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
+/** Quantas kcal passaram da meta (negativo: faltam). A bola e a frase do resumo mostram este número. */
+fun passouDaMeta(consumidas: Double, meta: Int): Int = (consumidas - meta).roundToInt()
+
+/**
+ * A frase do resumo, comparando com a meta como a bola: com o teto da faixa, os dois mostravam
+ * números diferentes. A faixa só diz se está dentro ou fora.
+ */
+fun fraseDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String {
+    val faixa = Calculos.faixaKcal(meta)
+    val passou = passouDaMeta(consumidas, meta)
+    return when {
+        consumidas > faixa.max -> "Acima da faixa: passou ${escrever(passou)} kcal da meta."
+        consumidas >= faixa.min -> "Na faixa ideal! Excelente controle."
+        // Meta digitada abaixo do mínimo de 1.200: já passou dela e ainda está abaixo da faixa.
+        passou >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
+        diaEmCurso -> "Abaixo da faixa: faltam ${escrever(-passou)} kcal para a meta."
+        else -> "Abaixo da faixa: ficou ${escrever(-passou)} kcal abaixo da meta."
+    }
+}
+
+/** A linha que explica o "Gastas" do resumo: o basal e o exercício. */
+fun textoDoGasto(basal: Int, basalDoDia: Int, exercicio: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
+    "🔥 Gastas: ${escrever(basal)} kcal do basal" +
+        (if (diaEmCurso) " até agora (${escrever(basalDoDia)} no dia)" else "") +
+        " + ${escrever(exercicio)} de exercício."
+
 /**
  * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
  * dia em curso e ❌ nos que passaram; acima, ✅. [comTeto]: no modo seguro da jornada,
@@ -311,6 +340,18 @@ object Calculos {
         val base = 10 * p.pesoKg + 6.25 * p.alturaCm - 5 * p.idade(anoAtual)
         return if (p.sexo == Sexo.MASCULINO) base + 5 else base - 161
     }
+
+    /**
+     * O basal de [dia] para o "Gastas" do resumo: hoje, pelo peso do perfil; num dia passado, pelo
+     * peso que valia nele, como a água.
+     */
+    fun basalDoDia(p: Perfil, pesos: List<Pair<String, Double>>, dia: String, hoje: String, anoAtual: Int): Double {
+        val kg = if (dia == hoje) null else (pesos.lastOrNull { it.first <= dia } ?: pesos.firstOrNull())?.second
+        return gastoBasal(p.copy(pesoKg = kg ?: p.pesoKg), anoAtual)
+    }
+
+    /** O basal gasto até [minutos] depois da meia-noite: o corpo gasta o dia todo, por igual. */
+    fun basalAteAgora(basalDoDia: Double, minutos: Int): Double = basalDoDia * minutos / (24 * 60)
 
     /** Gasto do dia: o de repouso vezes o fator de atividade. */
     fun gastoDiario(p: Perfil, anoAtual: Int) = gastoBasal(p, anoAtual) * p.atividade.fator
@@ -1023,7 +1064,15 @@ object Sugestao {
 }
 
 /** O que já entrou de proteína e fibra, para a sugestão da IA mirar no que falta. */
-fun situacaoDaSugestao(proteina: Double, faixa: Faixa, comTeto: Boolean, fibra: Double, minimoFibra: Double): String {
+fun situacaoDaSugestao(
+    proteina: Double,
+    faixa: Faixa,
+    comTeto: Boolean,
+    fibra: Double,
+    minimoFibra: Double,
+    consumido: Macros? = null,
+    meta: Macros? = null,
+): String {
     val falaProteina = if (proteina < faixa.min) {
         "Proteína: ${proteina.roundToInt()} g de um mínimo de ${faixa.min.roundToInt()} g " +
             "(faltam ${(faixa.min - proteina).roundToInt()} g)."
@@ -1036,7 +1085,13 @@ fun situacaoDaSugestao(proteina: Double, faixa: Faixa, comTeto: Boolean, fibra: 
     } else {
         "Fibras: o mínimo do dia já foi atingido."
     }
-    return "$falaProteina$teto $falaFibra"
+    val falaResto = if (consumido != null && meta != null) {
+        " Gorduras: ${consumido.gord.roundToInt()} g de uma meta de ${meta.gord.roundToInt()} g. " +
+            "Carboidratos: ${consumido.carb.roundToInt()} g de ${meta.carb.roundToInt()} g."
+    } else {
+        ""
+    }
+    return "$falaProteina$teto $falaFibra$falaResto"
 }
 
 object Lembretes {
@@ -1107,6 +1162,16 @@ const val FOLGA_DO_JEJUM_HORAS = 4
  */
 fun jejumEsquecido(inicio: Long, metaHoras: Int, agora: Long): Boolean =
     agora - inicio > (metaHoras + FOLGA_DO_JEJUM_HORAS) * 3_600_000L
+
+/**
+ * O aviso de jejum cumprido sai uma vez por jejum ([avisadoId] e [avisadoEm] são o jejum e a hora do
+ * último aviso). Mudar o início não o repete, a não ser que a meta passe para depois do aviso. No
+ * esquecido, bem depois da meta, ele já não vale.
+ */
+fun avisarJejumCumprido(id: Long, inicio: Long, metaHoras: Int, agora: Long, avisadoId: Long, avisadoEm: Long): Boolean {
+    val naMeta = inicio + metaHoras * 3_600_000L
+    return (id != avisadoId || naMeta > avisadoEm) && agora >= naMeta && !jejumEsquecido(inicio, metaHoras, agora)
+}
 
 /** O instante em que a pessoa voltou a comer; null se for antes do início do jejum ou ainda não chegou. */
 fun fimDoJejum(inicio: Long, dia: LocalDate, hora: LocalTime, agora: Long, zona: ZoneId): Long? =
@@ -1456,6 +1521,17 @@ object Acucar {
 
     private val LATICINIOS = setOf("leite", "queijo", "requeijao")
 
+    /**
+     * O nome começa por leite, iogurte, queijo ou creme de leite, cujo açúcar pode ser o natural. Fruta
+     * não: "Activia Morango" viraria "Morango (Activia)" e passaria na frente da fruta na busca.
+     */
+    internal fun comecaNatural(nome: String): Boolean {
+        val palavras = Busca.palavras(nome)
+        val primeira = noSingular(palavras.firstOrNull() ?: return false)
+        return primeira in LATICINIOS || primeira == "iogurte" ||
+            (primeira == "creme" && palavras.getOrNull(1) == "de" && palavras.getOrNull(2) == "leite")
+    }
+
     /** Sozinha, o açúcar dela é o da própria fruta, que não conta. */
     internal val FRUTAS = setOf(
         "banana", "maca", "pera", "mamao", "melancia", "melao", "manga", "uva", "laranja", "tangerina",
@@ -1517,8 +1593,9 @@ object Acucar {
         if (a.micros100.acucar > LACTOSE_MAXIMA && !concentrado) return false
         val todas = palavras + palavras.map { noSingular(it) }
         if (DOCES_EM_PAR.any { (x, y) -> x in todas && y in todas }) return false
+        // "Danone" é marca de iogurte natural também: os adoçados dela dizem sabor, fruta ou mel.
         return resto.flatMap { listOf(it, noSingular(it)) }.none {
-            (it in MUDA_O_LEITE || it in DOCES_PELO_NOME) && !(it == "acucar" && semAcucar)
+            (it in MUDA_O_LEITE || (it in DOCES_PELO_NOME && it != "danone")) && !(it == "acucar" && semAcucar)
         }
     }
 
@@ -1605,9 +1682,22 @@ object Sodio {
         ingredientes.none { (a, _) -> ehSal(a) } &&
             ingredientes.any { (a, _) -> semSal(a) || Preparo.aviso(a) == Preparo.AVISO_CRU }
 
-    /** Os nomes do dia com o sódio menor do que o de verdade. */
+    private fun ehReceita(a: Alimento) = a.origem == ORIGEM_RECEITA || a.origem == ORIGEM_RECEITA_INCOMPLETA
+
+    /** A comida do dia preparada sem o sal (fora as receitas, que têm o próprio aviso). */
     fun semSalNoDia(registros: List<Registro>): List<String> =
-        registros.filter { semSal(it.alimento) }.map { it.alimento.nome }.distinct()
+        registros.filter { !ehReceita(it.alimento) && semSal(it.alimento) }.map { it.alimento.nome }.distinct()
+
+    /** As receitas do dia sem o sal do preparo ou com um ingrediente sem o sódio. */
+    fun receitasSemSodioNoDia(registros: List<Registro>): List<String> =
+        registros.filter { ehReceita(it.alimento) && semSal(it.alimento) }.map { it.alimento.nome }.distinct()
+
+    /** Feito à mão ou lido pelo código de barras sem o sódio: ele falta na conta, não é zero. */
+    fun semDado(a: Alimento): Boolean =
+        (a.origem == ORIGEM_MEU || a.origem == ORIGEM_OFF) && a.micros100.sodio == 0.0
+
+    fun semDadoNoDia(registros: List<Registro>): List<String> =
+        registros.filter { semDado(it.alimento) }.map { it.alimento.nome }.distinct()
 
     /** O sal já foi lançado no dia: o aviso deixa de pedir para lançar de novo. */
     fun salLancado(registros: List<Registro>): Boolean = registros.any { ehSal(it.alimento) }
@@ -1738,14 +1828,16 @@ fun alimentoFeitoAMao(
     prot100 = prot100,
     carb100 = carb100,
     gord100 = gord100,
-    micros100 = Micros(acucar = acucarDigitado(acucar100) ?: 0.0, fibra = fibra100 ?: 0.0, sodio = sodio100 ?: 0.0),
+    micros100 = Micros(
+        acucar = acucar100?.let(::zeroInformado) ?: 0.0,
+        fibra = fibra100 ?: 0.0,
+        sodio = sodio100?.let(::zeroInformado) ?: 0.0,
+    ),
     pedeAgua = Bebidas.pedeAgua(nome),
     porcaoG = porcaoG,
     origem = ORIGEM_MEU,
     codigoBarras = codigoBarras,
 )
-
-private fun acucarDigitado(g: Double?): Double? = g?.let { if (it <= 0) ACUCAR_ZERO_INFORMADO else it }
 
 /**
  * O açúcar que já vem no campo ao corrigir: o da receita incompleta é só uma parte, e salvar sem
@@ -1770,13 +1862,13 @@ fun corrigirAlimento(
     fibra100: Double? = null,
     sodio100: Double? = null,
 ): Alimento {
-    val acucar = acucarDigitado(acucar100)
+    val acucar = acucar100?.let(::zeroInformado)
     // O campo mostra uma casa decimal: 266,666... volta como 266,7 e continua a mesma porção.
     val mesmaPorcao = porcaoG != null && antes.porcaoG != null && abs(porcaoG - antes.porcaoG) < 0.05
     val micros = antes.micros100.copy(
         acucar = acucar ?: antes.micros100.acucar,
         fibra = fibra100 ?: antes.micros100.fibra,
-        sodio = sodio100 ?: antes.micros100.sodio,
+        sodio = sodio100?.let(::zeroInformado) ?: antes.micros100.sodio,
     )
     return antes.copy(
         nome = nome.trim(),
@@ -3986,7 +4078,7 @@ object Receita {
             porcaoNome = if (porcoes == 1) "a receita toda" else "1 porção de $porcoes",
             origem = if (acucares.any { it == null }) ORIGEM_RECEITA_INCOMPLETA else ORIGEM_RECEITA,
             adocado = ingredientes.any { (a, _) -> Jornada.adoca(a) },
-            faltaSal = Sodio.receitaSemSal(ingredientes),
+            faltaSal = Sodio.receitaSemSal(ingredientes) || ingredientes.any { (a, _) -> Sodio.semDado(a) },
         )
     }
 }

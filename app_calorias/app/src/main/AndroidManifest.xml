@@ -29,6 +29,9 @@
             </intent-filter>
         </activity>
 
+        <!-- O "+ 1 copo" do aviso de água. -->
+        <receiver android:name=".CopoDeAgua" android:exported="false" />
+
         <!-- Onde a câmera grava a foto do prato antes de ir para a IA. -->
         <provider
             android:name="androidx.core.content.FileProvider"

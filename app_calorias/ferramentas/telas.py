@@ -155,6 +155,97 @@ def fotografar_contagem(pasta):
         foto(pasta, f"{i}-diario-refeicoes")
 
 
+def registrar_peso(kg, dias_antes=0):
+    """Na aba Peso: volta os dias pedidos e salva o peso."""
+    for _ in range(dias_antes):
+        tocar("Dia anterior do peso")
+    campos = [n for n in tela().iter("node") if n.get("class") == "android.widget.EditText"]
+    if not campos:
+        raise SystemExit("não achei o campo do peso")
+    tocar_no(campos[0])
+    adb("shell", "input", "text", kg)
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Salvar", so_texto=True)
+
+
+def fotografar_peso(pasta):
+    """Dois pesos em dias diferentes, para a semana, o gráfico e o histórico aparecerem."""
+    tocar("Peso", so_texto=True)
+    registrar_peso("82.4", dias_antes=3)
+    registrar_peso("81.6")
+    fotografar_rolando(pasta, "13-peso")
+
+
+def exigir_o_aviso_de_sair(pasta, nome, onde):
+    if achar(tela(), "Sair sem salvar?") is None:
+        raise SystemExit(f"{onde} com mudança não salva não perguntou antes")
+    foto(pasta, nome)
+    tocar("Sair sem salvar")
+
+
+def conferir_que_pergunta_antes_de_sair(pasta):
+    """Montagem da jornada ou Ajustes com algo não salvo: sair pergunta antes."""
+    tocar("Ajustes")
+    tocar("Montar a jornada")
+    tocar("Manter o peso")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    exigir_o_aviso_de_sair(pasta, "14-sair-da-montagem", "o voltar na montagem")
+    tocar("Chave")
+    adb("shell", "input", "text", "x")
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Diário", rolagens=0)
+    exigir_o_aviso_de_sair(pasta, "15-sair-dos-ajustes", "trocar de aba nos Ajustes")
+
+
+def agua_no_resumo(rolagens=8):
+    """O "X / Y ml" do resumo, que o cartão da jornada empurra para baixo da primeira tela."""
+    for _ in range(rolagens + 1):
+        for no in tela().iter("node"):
+            if re.match(r"\S+ [\d.]+ / [\d.]+ ml", no.get("text") or ""):
+                return no.get("text")
+        rolar()
+    raise SystemExit("não achei a água no resumo")
+
+
+def anotar_copo_pelo_aviso(pasta):
+    """O "+ 1 copo" do aviso de água: o receptor anota o copo sem passar pela tela."""
+    # O receptor não é exportado: só o root do emulador o chama por fora.
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(5)
+    antes = agua_no_resumo()
+    adb("shell", "am", "broadcast", "-n", f"{PACOTE}/.CopoDeAgua")
+    time.sleep(3)
+    depois = agua_no_resumo()
+    print("água:", antes, "->", depois)
+    if antes == depois:
+        raise SystemExit("o + 1 copo do aviso não anotou a água")
+    foto(pasta, "16-copo-pelo-aviso")
+
+
+def fotografar_resumo_com_perfil(pasta):
+    """Com a altura (o peso vem da aba Peso), o resumo mostra o basal nas Gastas."""
+    tocar("Ajustes")
+    tocar("Altura")
+    adb("shell", "input", "text", "175")
+    time.sleep(1)
+    fechar_teclado()
+    tocar("Salvar", so_texto=True)
+    tocar("Diário")
+    for _ in range(9):
+        textos = [n.get("text") or "" for n in tela().iter("node")]
+        if any(t.startswith("🔥 Gastas: ") for t in textos):
+            break
+        rolar()
+    else:
+        raise SystemExit("o resumo com o perfil preenchido não mostrou o basal")
+    print(next(t for t in textos if t.startswith("🔥 Gastas: ")))
+    foto(pasta, "17-resumo-com-basal")
+
+
 def pedir_ao_gemini_com_chave_falsa(pasta):
     """O Gemini de verdade recusa a chave: se vier outro erro, o pedido do app não chegou nele."""
     tocar("Ajustes")
@@ -233,12 +324,28 @@ def main():
     adb("shell", "am", "force-stop", PACOTE)
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
+    conferir_que_pergunta_antes_de_sair(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
     pedir_ao_gemini_com_chave_falsa(pasta)
 
     adb("shell", "am", "force-stop", PACOTE)
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
     time.sleep(5)
     fotografar_contagem(pasta)
+    fotografar_peso(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
+    anotar_copo_pelo_aviso(pasta)
+
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(5)
+    fotografar_resumo_com_perfil(pasta)
 
     conferir_que_nao_fechou()
 

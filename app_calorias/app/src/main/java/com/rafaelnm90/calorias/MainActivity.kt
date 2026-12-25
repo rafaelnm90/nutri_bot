@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,11 +30,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 
 /*
@@ -107,15 +111,29 @@ fun App() {
     var montandoJornada by rememberSaveable { mutableStateOf(false) }
     // Guardada aqui para o Diário não voltar ao topo depois de adicionar.
     val listaDoDiario = rememberLazyListState()
+    // Ajustes com algo não salvo: trocar de aba pergunta antes de jogar fora.
+    var ajustesPendentes by remember { mutableStateOf(false) }
+    var saindoPara by remember { mutableStateOf<Aba?>(null) }
 
     // Voltou ao app num dia novo: quem estava vendo "hoje" passa para o dia novo,
     // senão a comida seria gravada no dia de ontem.
     var ultimoHoje by rememberSaveable { mutableStateOf(hoje()) }
-    LifecycleResumeEffect(Unit) {
+    fun conferirODia() {
         val agora = hoje()
         dia = diaAoVoltar(dia, ultimoHoje, agora)
         ultimoHoje = agora
+    }
+    LifecycleResumeEffect(Unit) {
+        conferirODia()
         onPauseOrDispose { }
+    }
+    // Com o app aberto na virada da meia-noite também: o basal do resumo muda com a hora, e a
+    // tela ficaria com o título "Hoje" e o conteúdo de um dia passado.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            conferirODia()
+        }
     }
 
     // Android 13 em diante: os lembretes só aparecem com a permissão de notificação.
@@ -158,6 +176,9 @@ fun App() {
         return
     }
 
+    // O voltar do sistema nos Ajustes também pergunta antes de perder o que não foi salvo.
+    BackHandler(enabled = aba == Aba.AJUSTES && ajustesPendentes) { saindoPara = Aba.DIARIO }
+
     Scaffold(
         floatingActionButton = {
             // Um toque lança na refeição da hora; dá para trocar no alto da tela seguinte.
@@ -177,7 +198,7 @@ fun App() {
                 Aba.entries.forEach { a ->
                     NavigationBarItem(
                         selected = aba == a,
-                        onClick = { aba = a },
+                        onClick = { if (aba == Aba.AJUSTES && a != aba && ajustesPendentes) saindoPara = a else aba = a },
                         icon = {
                             Icon(
                                 when (a) {
@@ -210,8 +231,26 @@ fun App() {
                     lista = listaDoDiario,
                 )
                 Aba.PESO -> PesoTela(hojeTexto = ultimoHoje)
-                Aba.AJUSTES -> AjustesTela(aoMontarJornada = { montandoJornada = true })
+                Aba.AJUSTES -> AjustesTela(
+                    aoMontarJornada = { montandoJornada = true },
+                    aoPendencia = { ajustesPendentes = it },
+                )
             }
         }
+    }
+
+    saindoPara?.let { destino ->
+        AlertDialog(
+            onDismissRequest = { saindoPara = null },
+            title = { Text("Sair sem salvar?") },
+            text = { Text("As mudanças nos Ajustes ainda não foram salvas.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    saindoPara = null
+                    aba = destino
+                }) { Text("Sair sem salvar") }
+            },
+            dismissButton = { TextButton(onClick = { saindoPara = null }) { Text("Ficar") } },
+        )
     }
 }

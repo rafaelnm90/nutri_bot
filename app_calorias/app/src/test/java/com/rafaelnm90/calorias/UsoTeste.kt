@@ -1,7 +1,12 @@
 package com.rafaelnm90.calorias
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.net.SocketTimeoutException
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -127,6 +132,8 @@ class UsoTeste {
         assertEquals(1250.5, lerNumero("1.250,5")!!, 0.001)
         assertEquals(1.5, lerNumero("1.5")!!, 0.001)
         assertEquals(82.5, lerNumero("82,5")!!, 0.001)
+        // "0.500" é meio, e não quinhentos.
+        assertEquals(0.5, lerNumero("0.500")!!, 0.001)
     }
 
     @Test
@@ -305,8 +312,44 @@ class UsoTeste {
         assertTrue(situacao, situacao.contains("Não passe de 165 g"))
         assertTrue(situacao, situacao.contains("10 g de 25 g"))
         assertTrue(situacaoDaSugestao(140.0, faixa, false, 30.0, 25.0).contains("já foi atingido"))
+        val comMacros = situacaoDaSugestao(
+            90.0, faixa, false, 10.0, 25.0, Macros(1200.0, 90.0, 120.0, 40.0), Calculos.metaMacros(2000),
+        )
+        assertTrue(comMacros.contains("Gorduras: 40 g de uma meta de 67 g. Carboidratos: 120 g de 200 g."))
         val alvo = AlvoRefeicao("jantar", 600)
         assertTrue(Gemini.textoSugestao(alvo, Objetivo.PERDER, "x", situacao = situacao).contains(situacao))
+    }
+
+    @Test
+    fun aBolaEAFraseMostramOMesmoNumero() {
+        val kcal = { v: Int -> v.toString() }
+        assertEquals(294, passouDaMeta(2172.0, 1878))
+        assertEquals("Acima da faixa: passou 294 kcal da meta.", fraseDaFaixa(2172.0, 1878, true, kcal))
+        assertEquals("Abaixo da faixa: faltam 878 kcal para a meta.", fraseDaFaixa(1000.0, 1878, true, kcal))
+        assertEquals("Abaixo da faixa: ficou 878 kcal abaixo da meta.", fraseDaFaixa(1000.0, 1878, false, kcal))
+        assertEquals("Na faixa ideal! Excelente controle.", fraseDaFaixa(1900.0, 1878, true, kcal))
+        // Meta digitada abaixo do piso: sem número negativo.
+        assertEquals("Abaixo do mínimo de 1200 kcal.", fraseDaFaixa(1100.0, 1000, true, kcal))
+    }
+
+    @Test
+    fun asGastasContamOBasal() {
+        val p = Perfil(sexo = Sexo.MASCULINO, anoNascimento = 1990, alturaCm = 175.0, pesoKg = 80.0)
+        // Mifflin-St Jeor: 10 x 80 + 6,25 x 175 - 5 x 36 + 5 = 1.718,75.
+        val doDia = Calculos.basalDoDia(p, emptyList(), "2026-12-25", "2026-12-25", 2026)
+        assertEquals(1718.75, doDia, 0.001)
+        assertEquals(859.375, Calculos.basalAteAgora(doDia, 12 * 60), 0.001)
+        // Num dia passado vale o peso daquele dia: 90 kg são 100 kcal a mais.
+        // A última pesagem difere do perfil: hoje vale o peso do perfil.
+        val pesos = listOf("2026-12-01" to 90.0, "2026-12-20" to 85.0)
+        assertEquals(1818.75, Calculos.basalDoDia(p, pesos, "2026-12-10", "2026-12-25", 2026), 0.001)
+        assertEquals(1718.75, Calculos.basalDoDia(p, pesos, "2026-12-25", "2026-12-25", 2026), 0.001)
+        val kcal = { v: Int -> v.toString() }
+        assertEquals(
+            "🔥 Gastas: 859 kcal do basal até agora (1719 no dia) + 200 de exercício.",
+            textoDoGasto(859, 1719, 200, true, kcal),
+        )
+        assertEquals("🔥 Gastas: 1719 kcal do basal + 0 de exercício.", textoDoGasto(1719, 1719, 0, false, kcal))
     }
 
     @Test
@@ -317,6 +360,94 @@ class UsoTeste {
         assertTrue(pedido(12).contains("balanço parcial"))
         assertFalse(pedido(21).contains("balanço parcial"))
         assertTrue(pedido(21).contains("cumprimento de fim de dia"))
+        // No meio do dia, sem julgar o déficit nem falar de amanhã; o dia fechado continua igual.
+        assertFalse(pedido(12).contains("cumpriu o déficit"))
+        assertFalse(pedido(12).contains("amanhã"))
+        assertTrue(pedido(12).contains("resto do dia"))
+        assertTrue(pedido(21).contains("cumpriu o déficit"))
+        assertTrue(pedido(21).contains("motivação para amanhã"))
+    }
+
+    @Test
+    fun oAvisoDeJejumCumpridoSaiUmaVezSo() {
+        val hora = 3_600_000L
+        val inicio = 1_700_000_000_000L
+        val avisadoEm = inicio + 16 * hora
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 16 * hora - 1, 0L, 0L))
+        assertTrue(avisarJejumCumprido(7, inicio, 16, avisadoEm, 0L, 0L))
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 17 * hora, 7, avisadoEm))
+        // Pôr o início mais cedo não repete o aviso; pôr mais tarde, só quando a meta nova chegar.
+        assertFalse(avisarJejumCumprido(7, inicio - hora, 16, inicio + 17 * hora, 7, avisadoEm))
+        assertFalse(avisarJejumCumprido(7, inicio + 2 * hora, 16, inicio + 17 * hora, 7, avisadoEm))
+        assertTrue(avisarJejumCumprido(7, inicio + 2 * hora, 16, inicio + 18 * hora, 7, avisadoEm))
+        // Outro jejum avisa de novo.
+        assertTrue(avisarJejumCumprido(8, inicio + 24 * hora, 16, inicio + 40 * hora, 7, avisadoEm))
+        // Bem depois da meta é jejum esquecido: o cartão pergunta quando voltou a comer.
+        assertFalse(avisarJejumCumprido(7, inicio, 16, inicio + 21 * hora, 0L, 0L))
+    }
+
+    @Test
+    fun pedidoCanceladoNaoMostraOErroQueVemDepois() = runBlocking {
+        var rede: Continuation<Unit>? = null
+        var aviso: String? = "nenhum"
+        // Como um pedido preso na rede: cancelar não o interrompe, e o erro chega depois.
+        val pedido = launch(start = CoroutineStart.UNDISPATCHED) {
+            aviso = falhaDoPedido { suspendCoroutine { rede = it } }
+        }
+        pedido.cancel()
+        rede!!.resumeWithException(ErroParaMostrar("Sem internet"))
+        pedido.join()
+        assertEquals("nenhum", aviso)
+        assertEquals("Sem internet", falhaDoPedido { throw ErroParaMostrar("Sem internet") })
+        assertNull(falhaDoPedido { })
+    }
+
+    @Test
+    fun marcaNaFrenteNaoEscondeOLeite() {
+        fun produto(nome: String, marca: String, acucar: Double) = OpenFoodFacts.lerProduto(
+            "789",
+            """{"status":1,"product":{"product_name":"$nome","brands":"$marca",
+               "nutriments":{"energy-kcal_100g":61,"sugars_100g":$acucar}}}""",
+        )!!
+        val leite = produto("Italac Leite Integral", "Italac", 4.8)
+        assertEquals("Leite Integral (Italac)", leite.nome)
+        assertEquals(0.0, Acucar.por100(leite)!!, 0.001)
+        // Na frente de outra coisa, o nome fica como veio.
+        assertEquals("Coca-Cola Original", produto("Coca-Cola Original", "Coca-Cola", 10.6).nome)
+        // Marca que só começa parecida não é cortada no meio da palavra.
+        assertEquals("Italqueijo Minas", produto("Italqueijo Minas", "Ital", 1.0).nome)
+        // Fruta na frente não: o iogurte de morango passaria na frente da fruta na busca.
+        assertEquals("Activia Morango", produto("Activia Morango", "Activia", 11.0).nome)
+        // A Danone faz iogurte natural: a marca no fim não o torna doce.
+        assertEquals(0.0, Acucar.por100(produto("Danone Iogurte Natural", "Danone", 5.5))!!, 0.001)
+        assertEquals(12.0, Acucar.por100(produto("Danone Iogurte Sabor Morango", "Danone", 12.0))!!, 0.001)
+    }
+
+    @Test
+    fun receitaComIngredienteSemSodioAvisa() {
+        val caldo = alimentoFeitoAMao("Caldo em cubo", 250.0, 10.0, 20.0, 12.0, null, null)
+        val batata = Alimento("Batata", 80.0, 2.0, 18.0, 0.0, Micros(sodio = 1.0), origem = ORIGEM_MEU)
+        val sopa = Receita.montar("Sopa", listOf(caldo to 10.0, batata to 300.0), null, 2)
+        assertTrue(sopa.faltaSal)
+        val registros = listOf(Registro(1, "2026-12-25", Refeicao.JANTAR, sopa, 150.0))
+        assertEquals(listOf("Sopa"), Sodio.receitasSemSodioNoDia(registros))
+        assertTrue(Sodio.semSalNoDia(registros).isEmpty())
+    }
+
+    @Test
+    fun sodioQueFaltaNaoContaComoZero() {
+        val bolo = alimentoFeitoAMao("Bolo da casa", 300.0, 5.0, 40.0, 12.0, null, null)
+        val azeite = alimentoFeitoAMao("Azeite da casa", 884.0, 0.0, 0.0, 100.0, null, null, sodio100 = 0.0)
+        val registros = listOf(bolo, azeite).map { Registro(1, "2026-12-25", Refeicao.ALMOCO, it, 100.0) }
+        assertEquals(listOf("Bolo da casa"), Sodio.semDadoNoDia(registros))
+        fun produto(nutrientes: String) = OpenFoodFacts.lerProduto(
+            "789", """{"status":1,"product":{"product_name":"Produto","nutriments":{$nutrientes}}}""",
+        )!!
+        assertFalse(Sodio.semDado(produto(""" "energy-kcal_100g":884,"sodium_100g":0 """)))
+        assertTrue(Sodio.semDado(produto(""" "energy-kcal_100g":300 """)))
+        // Corrigir o alimento digitando 0 também informa.
+        val corrigido = corrigirAlimento(bolo, "Bolo da casa", 300.0, 5.0, 40.0, 12.0, null, null, sodio100 = 0.0)
+        assertFalse(Sodio.semDado(corrigido))
     }
 
     @Test
