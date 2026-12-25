@@ -318,6 +318,8 @@ Responda só com JSON:
             var ultimoErro = "nenhum modelo respondeu"
             var esperaCota: String? = null
             var cotaDoDia = false
+            // Um 5xx, uma demora ou uma resposta vazia passam: aí não se promete só amanhã.
+            var passageiro = false
             var demoras = 0
             var fila = MODELOS
             while (fila.isNotEmpty()) {
@@ -331,6 +333,7 @@ Responda só com JSON:
                 } catch (e: SocketTimeoutException) {
                     // Só a resposta demorada chega aqui (ver conectar): o próximo modelo pode responder.
                     ultimoErro = "demora no $modelo"
+                    passageiro = true
                     if (++demoras == MAX_DEMORAS) break
                     // Depois de uma demora, o leve vem antes: responde mais rápido.
                     fila = fila.sortedBy { !it.endsWith("flash-lite") }
@@ -343,6 +346,7 @@ Responda só com JSON:
                         val textoIa = textoDaResposta(resposta.corpo)
                         if (textoIa.isNotBlank()) return@withContext textoIa.trim()
                         ultimoErro = "resposta vazia"
+                        passageiro = true
                     }
                     resposta.codigo == 400 && "API key" in resposta.corpo ->
                         throw ErroParaMostrar("O Gemini recusou a chave. Confira a chave em Ajustes.")
@@ -355,6 +359,7 @@ Responda só com JSON:
                     // Modelo que não existe (404), sem cota (429) ou fora do ar (5xx): tenta o próximo.
                     else -> {
                         ultimoErro = "erro ${resposta.codigo} no $modelo"
+                        if (resposta.codigo >= 500) passageiro = true
                         if (resposta.codigo == 429) {
                             // A cota do dia também manda retryDelay, mas só volta de madrugada.
                             if ("PerDay" in resposta.corpo) {
@@ -369,7 +374,7 @@ Responda só com JSON:
             if (esperaCota != null) {
                 throw ErroParaMostrar("A cota grátis do Gemini acabou por agora. Ela volta em $esperaCota segundos: tente de novo depois.")
             }
-            if (cotaDoDia) {
+            if (cotaDoDia && !passageiro) {
                 throw ErroParaMostrar("A cota grátis de hoje do Gemini acabou. Ela volta de madrugada.")
             }
             throw ErroParaMostrar("O Gemini não respondeu agora ($ultimoErro). Tente daqui a pouco.")

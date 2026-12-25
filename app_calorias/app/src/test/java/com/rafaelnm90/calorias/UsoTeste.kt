@@ -205,6 +205,24 @@ class UsoTeste {
         )) {
             assertEquals(nome, 9.0, por100(nome, 9.0), 0.0)
         }
+        // Seca, a fruta continua fruta; o leite em pó concentra a lactose.
+        for (nome in listOf("Uva passa", "Banana passa", "Maçã fuji", "Mamão papaia", "Uva sem semente")) {
+            assertEquals(nome, 0.0, por100(nome, 40.0), 0.0)
+        }
+        assertEquals(0.0, por100("Leite em pó integral", 38.0), 0.0)
+        // Doce e marca que começam com nome de leite ou de fruta contam o rótulo.
+        for ((nome, rotulo) in listOf(
+            "Leite Moça" to 55.0, "Leite com Nescau" to 12.0, "Morango do amor" to 30.0, "Maçã do amor" to 40.0,
+            "Laranja Caseira (Del Valle)" to 10.0, "Queijo petit suisse (Chambinho)" to 9.0,
+            "Iogurte natural (marca X)" to 14.0,
+        )) {
+            assertEquals(nome, rotulo, por100(nome, rotulo), 0.0)
+        }
+        // Sem o rótulo, o doce fica como "não dá para saber".
+        fun semRotulo(nome: String) =
+            Acucar.por100(Alimento(nome, 300.0, 5.0, 60.0, 5.0, origem = ORIGEM_MEU))
+        assertNull(semRotulo("Leite Moça"))
+        assertNull(semRotulo("Maçã do amor"))
     }
 
     @Test
@@ -216,7 +234,47 @@ class UsoTeste {
         assertFalse(Sodio.semSal(item("Linguiça, porco, frita", 1432.0)))
         assertFalse(Sodio.semSal(item("Banana, prata, crua", 0.0)))
         assertFalse(Sodio.semSal(item("Arroz cozido", 5.0, ORIGEM_IA)))
-        assertTrue(Sodio.semSal(item("Arroz de panela", 20.0, ORIGEM_RECEITA)))
+        // A receita só entra quando ficou sem o sal (Sodio.receitaSemSal), por menos sódio que tenha.
+        assertFalse(Sodio.semSal(item("Arroz de panela", 20.0, ORIGEM_RECEITA)))
+        assertTrue(Sodio.semSal(item("Arroz de panela", 20.0, ORIGEM_RECEITA).copy(faltaSal = true)))
+    }
+
+    @Test
+    fun receitaSoPedeOSalQuandoLevaComidaQueSeCozinhaSemSal() {
+        fun taco(nome: String, categoria: String, sodio: Double = 1.0) =
+            Alimento(nome, 100.0, 5.0, 10.0, 1.0, Micros(sodio = sodio), categoria = categoria)
+        val arroz = taco("Arroz, tipo 1, cru", "Cereais e derivados")
+        val banana = taco("Banana, nanica, crua", "Frutas e derivados", 0.0)
+        val leite = Alimento("Leite de vaca", 60.0, 3.0, 5.0, 3.0, Micros(sodio = 50.0), origem = ORIGEM_MEU)
+        val sal = taco("Sal, grosso", "Miscelâneas", 39943.0)
+        // Vitamina e salada de frutas não pedem sal; o arroz cru cozido sem sal pede.
+        assertFalse(Sodio.receitaSemSal(listOf(leite to 200.0, banana to 100.0)))
+        assertFalse(Receita.montar("Vitamina de banana", listOf(leite to 200.0, banana to 100.0), null, 1).faltaSal)
+        assertTrue(Receita.montar("Arroz de panela", listOf(arroz to 100.0), 250.0, 2).faltaSal)
+        // Com sal entre os ingredientes, mesmo diluído, nunca.
+        assertFalse(Sodio.receitaSemSal(listOf(arroz to 200.0, sal to 10.0)))
+        // Uma receita dessas dentro de outra continua pedindo o sal.
+        val panela = Receita.montar("Arroz de panela", listOf(arroz to 100.0), 250.0, 2)
+        assertTrue(Sodio.receitaSemSal(listOf(panela to 100.0, banana to 50.0)))
+        assertTrue(Rascunho.deJson(Rascunho.paraJson(panela)).faltaSal)
+    }
+
+    @Test
+    fun sodioDigitadoNaCorrecaoTiraOPedidoDoSal() {
+        val panela = Alimento("Arroz", 130.0, 3.0, 28.0, 0.3, Micros(sodio = 1.0), origem = ORIGEM_RECEITA, faltaSal = true)
+        fun corrigir(sodio: Double?) =
+            corrigirAlimento(panela, "Arroz", 130.0, 3.0, 28.0, 0.3, null, null, sodio100 = sodio).faltaSal
+        assertTrue(corrigir(null))
+        assertTrue(corrigir(1.0))
+        assertFalse(corrigir(300.0))
+    }
+
+    @Test
+    fun salLancadoNoDiaDeixaDeSerPedidoDeNovo() {
+        fun reg(nome: String) = Registro(1, "2026-12-25", Refeicao.ALMOCO, Alimento(nome, 1.0, 0.0, 0.0, 0.0), 1.0)
+        assertTrue(Sodio.salLancado(listOf(reg("Arroz, tipo 1, cozido"), reg("Sal, grosso"))))
+        assertTrue(Sodio.salLancado(listOf(reg("Sal"))))
+        assertFalse(Sodio.salLancado(listOf(reg("Salada de alface"), reg("Salsicha"), reg("Salame"))))
     }
 
     @Test
@@ -326,6 +384,11 @@ class UsoTeste {
             Resposta(429, if (modelo == "gemini-3.8-flash") """{"error":{"details":[{"retryDelay":"7s"}]}}""" else doDia)
         }
         assertTrue(misto, misto.contains("7 segundos"))
+        // Um modelo sem cota do dia e os outros fora do ar por um momento: é caso de tentar daqui a pouco.
+        val (passageiro, _) = sugestaoCom { modelo ->
+            if (modelo == "gemini-3.8-flash") Resposta(429, doDia) else Resposta(503, "")
+        }
+        assertTrue(passageiro, passageiro.contains("daqui a pouco") && !passageiro.contains("de hoje"))
     }
 
     @Test
@@ -363,6 +426,27 @@ class UsoTeste {
         )
         val lancado = doisIogurtes[0].alimento to 100.0
         assertEquals(50.0, comValoresDeAgora(listOf(lancado), doisIogurtes).single().first.kcal100, 0.001)
+    }
+
+    @Test
+    fun nomeAntigoQueServiuADoisAlimentosNaoTrocaNada() {
+        fun iogurte(nome: String, kcal: Double) = Alimento(nome, kcal, 4.0, 5.0, 2.0, origem = ORIGEM_OFF)
+        // Dois produtos lidos com o mesmo nome, renomeados depois para se distinguirem.
+        val salvos = listOf(
+            MeuAlimento(1, iogurte("Iogurte natural", 50.0), listOf("Iogurte (Nestlé)")),
+            MeuAlimento(2, iogurte("Iogurte de morango", 110.0), listOf("Iogurte (Nestlé)")),
+        )
+        val lancado = iogurte("Iogurte (Nestlé)", 50.0) to 170.0
+        val repetido = comValoresDeAgora(listOf(lancado), salvos).single().first
+        assertEquals("Iogurte (Nestlé)", repetido.nome)
+        assertEquals(50.0, repetido.kcal100, 0.001)
+        assertEquals("Iogurte (Nestlé)", comCorrecoes(listOf(lancado.first), salvos).single().nome)
+        // O nome antigo que virou o nome de agora de outro produto também é ambíguo ao repetir.
+        val outro = listOf(
+            MeuAlimento(1, iogurte("Iogurte natural", 50.0), listOf("Iogurte (Nestlé)")),
+            MeuAlimento(3, iogurte("Iogurte (Nestlé)", 90.0)),
+        )
+        assertEquals(50.0, comValoresDeAgora(listOf(lancado), outro).single().first.kcal100, 0.001)
     }
 
     @Test

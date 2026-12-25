@@ -267,7 +267,10 @@ fun DiarioTela(
             }
         }
         item(key = "nutrientes") {
-            NutrientesCartao(micros, MetasNutrientes.de(perfil, ano), acucar, Sodio.semSalNoDia(registros), ehHoje)
+            NutrientesCartao(
+                micros, MetasNutrientes.de(perfil, ano), acucar,
+                Sodio.semSalNoDia(registros), Sodio.salLancado(registros), ehHoje,
+            )
         }
         if (ehHoje) {
             item(key = "ferramentas") {
@@ -708,6 +711,7 @@ private fun NutrientesCartao(
     metas: List<MetaNutriente>,
     acucar: AcucarDoDia,
     semSal: List<String>,
+    salLancado: Boolean,
     ehHoje: Boolean,
 ) {
     var aberto by rememberSaveable { mutableStateOf(false) }
@@ -778,10 +782,11 @@ private fun NutrientesCartao(
                 )
                 if (faltaDado) {
                     Text(
-                        if (m.nome == MetasNutrientes.ACUCAR) {
-                            "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
-                        } else {
-                            "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal no " +
+                        when {
+                            m.nome == MetasNutrientes.ACUCAR ->
+                                "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
+                            salLancado -> "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
+                            else -> "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal no " +
                                 "atalho do preparo."
                         },
                         style = MaterialTheme.typography.bodySmall,
