@@ -1,9 +1,9 @@
 """
 Instala o app num emulador já ligado, percorre as telas e tira fotos delas, para
-conferir o visual (a sessão na nuvem não roda Android), e pede uma sugestão ao
-Gemini com uma chave falsa, para conferir que o pedido chega lá. Falha se o app
-fechar sozinho ou se o pedido nem chegar ao Gemini. Usado pelo workflow App
-Calorias: Telas.
+conferir o visual (a sessão na nuvem não roda Android): monta a jornada e fotografa
+o cartão dela, e pede uma sugestão ao Gemini com uma chave falsa, para conferir que o
+pedido chega lá. Falha se o app fechar sozinho ou se o pedido nem chegar ao Gemini.
+Usado pelo workflow App Calorias: Telas.
 
     python ferramentas/telas.py APK PASTA
 """
@@ -60,9 +60,21 @@ def tocar(texto, rolagens=8, so_texto=False):
     raise SystemExit(f"não achei {texto!r} na tela")
 
 
-def rolar():
-    adb("shell", "input", "swipe", "540", "1700", "540", "700", "800")
+def rolar(para_cima=False):
+    de, ate = ("700", "1700") if para_cima else ("1700", "700")
+    adb("shell", "input", "swipe", "540", de, "540", ate, "800")
     time.sleep(1.5)
+
+
+def tocar_subindo(texto, rolagens=30):
+    """Para o que ficou acima depois de fotografar a tela inteira."""
+    for _ in range(rolagens + 1):
+        no = achar(tela(), texto)
+        if no is not None:
+            tocar_no(no)
+            return
+        rolar(para_cima=True)
+    raise SystemExit(f"não achei {texto!r} subindo a tela")
 
 
 def foto(pasta, nome):
@@ -208,6 +220,13 @@ def main():
         raise SystemExit("não achei o interruptor da jornada")
     tocar("Montar a jornada")
     fotografar_rolando(pasta, "03-jornada")
+    # Responde o que falta, começa e fotografa o cartão da jornada no Diário.
+    tocar_subindo("Não, nenhum desses")
+    tocar("Vou parar")
+    tocar("Começar a jornada")
+    foto(pasta, "03b-cartao-jornada-01")
+    rolar()
+    foto(pasta, "03b-cartao-jornada-02")
 
     adb("shell", "am", "force-stop", PACOTE)
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")

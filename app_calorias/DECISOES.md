@@ -190,3 +190,14 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Um nome antigo que já serviu a dois alimentos salvos não troca nada ao repetir: fica o que foi lançado.
 - Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem dizer que só volta de madrugada.
 - No aviso com "Tentar de novo", um toque fora não fecha (a foto ou o texto continuam guardados).
+
+### Jornada: as próximas etapas (ponto 16, 25/12/2026)
+
+Pedido dele: "Na jornada, as próximas etapas, sem deixar de conferir o refrigerante." Escolhas do Claude, a confirmar.
+
+- Ordem das etapas: bebida com açúcar, embutidos, álcool, cigarro, água, proteína e os hábitos do reduzir, na ordem da lista. A próxima começa no "Começar a próxima", e o cartão mostra "Etapa N de M".
+- Água e proteína: fora do modo seguro, entram como "Incluir" ("Não é meu caso" tira). Vale bater a meta em pelo menos 5 dias da semana: a de água do app e o mínimo de proteína do Resumo. Hoje abaixo da meta ainda não conta.
+- Reduzir, com os tetos que a montagem já mostrava: bebida com açúcar até 1 copo de 200 ml por dia; café ou chá adoçado, 1 colher rasa por xícara; suco até 150 ml por dia; cafeína até 400 mg por dia; embutidos e fritura, 1 dia na semana; ultraprocessados, delivery, beliscar e comer depois do jantar, 2 dias; doces e refri zero, 3 dias; álcool, 2 doses; carne vermelha, 500 g. Eliminar: 1 deslize na semana é perdoado.
+- O app acha cada hábito pelo nome do que foi lançado; um toque no dia vale mais que a conta. Cigarro, beliscar e comer depois do jantar o diário não vê: são dois botões no cartão.
+- Os mantidos ("Já não faço" e os vencidos) seguem numa linha no cartão, conferidos nos últimos 7 dias; o toque abre os dias de cada um, para corrigir.
+- "Outro hábito" fica anotado, mas ainda não vira etapa. A pausa, o mapa da jornada e os lembretes novos ainda não foram feitos.
