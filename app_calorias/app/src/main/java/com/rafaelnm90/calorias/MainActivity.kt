@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,11 +30,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -107,6 +110,9 @@ fun App() {
     var montandoJornada by rememberSaveable { mutableStateOf(false) }
     // Guardada aqui para o Diário não voltar ao topo depois de adicionar.
     val listaDoDiario = rememberLazyListState()
+    // Ajustes com algo não salvo: trocar de aba pergunta antes de jogar fora.
+    var ajustesPendentes by remember { mutableStateOf(false) }
+    var saindoPara by remember { mutableStateOf<Aba?>(null) }
 
     // Voltou ao app num dia novo: quem estava vendo "hoje" passa para o dia novo,
     // senão a comida seria gravada no dia de ontem.
@@ -177,7 +183,7 @@ fun App() {
                 Aba.entries.forEach { a ->
                     NavigationBarItem(
                         selected = aba == a,
-                        onClick = { aba = a },
+                        onClick = { if (aba == Aba.AJUSTES && a != aba && ajustesPendentes) saindoPara = a else aba = a },
                         icon = {
                             Icon(
                                 when (a) {
@@ -210,8 +216,26 @@ fun App() {
                     lista = listaDoDiario,
                 )
                 Aba.PESO -> PesoTela(hojeTexto = ultimoHoje)
-                Aba.AJUSTES -> AjustesTela(aoMontarJornada = { montandoJornada = true })
+                Aba.AJUSTES -> AjustesTela(
+                    aoMontarJornada = { montandoJornada = true },
+                    aoPendencia = { ajustesPendentes = it },
+                )
             }
         }
+    }
+
+    saindoPara?.let { destino ->
+        AlertDialog(
+            onDismissRequest = { saindoPara = null },
+            title = { Text("Sair sem salvar?") },
+            text = { Text("As mudanças nos Ajustes ainda não foram salvas.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    saindoPara = null
+                    aba = destino
+                }) { Text("Sair sem salvar") }
+            },
+            dismissButton = { TextButton(onClick = { saindoPara = null }) { Text("Ficar") } },
+        )
     }
 }

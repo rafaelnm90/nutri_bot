@@ -27,6 +27,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,17 +56,21 @@ import java.time.LocalDate
  * vale na hora, e a restauração de uma cópia.
  */
 
-/** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia. */
+/** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia; [aoPendencia] diz se há algo não salvo. */
 @Composable
-fun AjustesTela(aoMontarJornada: () -> Unit) {
+fun AjustesTela(aoMontarJornada: () -> Unit, aoPendencia: (Boolean) -> Unit) {
     // Depois de restaurar uma cópia, os campos recomeçam do que voltou: senão o Salvar
     // gravaria por cima o que estava digitado antes.
     var restauracoes by rememberSaveable { mutableIntStateOf(0) }
-    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoRestaurar = { restauracoes++ }) }
+    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoPendencia, aoRestaurar = { restauracoes++ }) }
 }
 
 @Composable
-private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> Unit) {
+private fun FormularioDeAjustes(
+    aoMontarJornada: () -> Unit,
+    aoPendencia: (Boolean) -> Unit,
+    aoRestaurar: () -> Unit,
+) {
     val contexto = LocalContext.current
     val ajustes = remember { Ajustes.de(contexto) }
     val salvo by ajustes.perfil.collectAsStateWithLifecycle()
@@ -127,6 +133,8 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
     // salvo. Os dois lados com uma casa, como os campos mostram: senão um peso salvo com duas
     // casas (80,35) contaria como mudança mesmo depois do Salvar.
     val temMudanca = novo.comoNosCampos() != salvo.comoNosCampos()
+    SideEffect { aoPendencia(temMudanca) }
+    DisposableEffect(Unit) { onDispose { aoPendencia(false) } }
     val anoAtual = LocalDate.now().year
     val metaKcal = Calculos.metaKcal(novo, anoAtual)
     val faixa = Calculos.faixaKcal(metaKcal)
@@ -174,7 +182,12 @@ private fun FormularioDeAjustes(aoMontarJornada: () -> Unit, aoRestaurar: () -> 
         Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Cartao {
-            Text("Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia", fontWeight = FontWeight.Bold)
+            // A meta mostrada já é a do que está nos campos: diz que só vale depois de salvar.
+            val aindaNaoVale = metaKcal != Calculos.metaKcal(salvo, anoAtual)
+            Text(
+                "Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia" + if (aindaNaoVale) " (depois de salvar)" else "",
+                fontWeight = FontWeight.Bold,
+            )
             Text("Faixa aceita: ${inteiro(faixa.min)} a ${inteiro(faixa.max)} kcal", style = MaterialTheme.typography.bodyMedium)
             Text(
                 when {

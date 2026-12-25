@@ -1,5 +1,6 @@
 package com.rafaelnm90.calorias
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -76,19 +78,23 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
     // montagem não pode apagar as escolhas.
     var peso by rememberSaveable { mutableStateOf(pesoInicial) }
     var pesoMeta by rememberSaveable { mutableStateOf(metaInicial) }
-    var objetivo by rememberSaveable { mutableStateOf(perfil.objetivo) }
-    // null: a pergunta de saúde ainda sem resposta; true: modo seguro.
-    var saude by rememberSaveable { mutableStateOf<Boolean?>(if (salva.montada) salva.seguro else null) }
-    // As escolhas e os outros hábitos no mesmo texto das preferências da jornada.
-    var escolhasTexto by rememberSaveable {
-        mutableStateOf(
-            Jornada.escolhasParaTexto(
-                if (salva.montada) Jornada.escolhasValidas(salva.escolhas, salva.seguro) else Jornada.escolhasIniciais(false)
-            )
+    // Como a montagem abriu: sair com algo diferente disso pede confirmação.
+    val objetivoAoAbrir = remember { perfil.objetivo }
+    val saudeAoAbrir = remember { if (salva.montada) salva.seguro else null }
+    val escolhasAoAbrir = remember {
+        Jornada.escolhasParaTexto(
+            if (salva.montada) Jornada.escolhasValidas(salva.escolhas, salva.seguro) else Jornada.escolhasIniciais(false)
         )
     }
-    var outrosTexto by rememberSaveable { mutableStateOf(Jornada.outrosParaTexto(salva.outros)) }
+    val outrosAoAbrir = remember { Jornada.outrosParaTexto(salva.outros) }
+    var objetivo by rememberSaveable { mutableStateOf(objetivoAoAbrir) }
+    // null: a pergunta de saúde ainda sem resposta; true: modo seguro.
+    var saude by rememberSaveable { mutableStateOf<Boolean?>(saudeAoAbrir) }
+    // As escolhas e os outros hábitos no mesmo texto das preferências da jornada.
+    var escolhasTexto by rememberSaveable { mutableStateOf(escolhasAoAbrir) }
+    var outrosTexto by rememberSaveable { mutableStateOf(outrosAoAbrir) }
     var outroNome by rememberSaveable { mutableStateOf("") }
+    var perguntandoSair by rememberSaveable { mutableStateOf(false) }
     var bloqueio by remember { mutableStateOf<Bloqueio?>(null) }
 
     val escolhas = remember(escolhasTexto) { Jornada.escolhasDeTexto(escolhasTexto) }
@@ -102,6 +108,19 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
     // Só o impossível trava (um zero a mais, outra unidade); o IMC baixo é aviso, não trava.
     val erroPeso = Conferir.peso(peso, lerNumero(peso))
     val erroPesoMeta = Conferir.peso(pesoMeta, lerNumero(pesoMeta))
+    val mudou = peso != pesoInicial || pesoMeta != metaInicial || objetivo != objetivoAoAbrir ||
+        saude != saudeAoAbrir || escolhasTexto != escolhasAoAbrir || outrosTexto != outrosAoAbrir ||
+        outroNome.isNotBlank()
+    BackHandler(enabled = mudou) { perguntandoSair = true }
+    if (perguntandoSair) {
+        AlertDialog(
+            onDismissRequest = { perguntandoSair = false },
+            title = { Text("Sair sem salvar?") },
+            text = { Text("O que você escolheu nesta montagem se perde.") },
+            confirmButton = { TextButton(onClick = aoVoltar) { Text("Sair sem salvar") } },
+            dismissButton = { TextButton(onClick = { perguntandoSair = false }) { Text("Ficar") } },
+        )
+    }
 
     fun escolher(h: Habito, e: Escolha) {
         escolhasTexto = Jornada.escolhasParaTexto(escolhas + (h to e))
@@ -154,7 +173,7 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
             TopAppBar(
                 title = { Text("Montar a jornada") },
                 navigationIcon = {
-                    IconButton(onClick = aoVoltar) {
+                    IconButton(onClick = { if (mudou) perguntandoSair = true else aoVoltar() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                     }
                 },

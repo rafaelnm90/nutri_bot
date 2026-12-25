@@ -281,6 +281,8 @@ fun JanelasDosPedidos(pedidos: Pedidos) {
 fun TextoDaIa(titulo: String, texto: String, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
+        // Um toque fora jogaria fora a resposta da IA: só o Fechar ou o voltar.
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(titulo) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
