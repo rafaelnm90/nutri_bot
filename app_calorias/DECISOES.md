@@ -209,3 +209,19 @@ Pedido dele: "Na jornada, as próximas etapas, sem deixar de conferir o refriger
 - A recusa ("Não é meu caso") da água e da proteína continua valendo depois de passar pelo modo seguro.
 - O app passou a achar: cerveja "zero" e "0,0" como sem álcool; cachorro-quente, misto quente e salsichinha como embutido; chá gelado, mate Leão, guaraná natural e milk shake como bebida com açúcar; quibe, churrasco, X-tudo e Big Mac como carne vermelha (sanduíche conta 1/3); arroz doce, maria mole e fruta em calda como doce, sem pegar batata e milho doce; caipirinha e outros drinks como 1 copo. "Frango pinga e frita" e "rosquinha de pinga" não contam como bebida, e quibe de abóbora, berinjela ou quinoa não conta como carne.
 - "Outro hábito" fica anotado, mas ainda não vira etapa. A pausa, o mapa da jornada e os lembretes novos ainda não foram feitos.
+
+### Segunda rodada de consertos (25/12/2026)
+
+Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
+
+- O relatório antes das 20h pede o que falta de calorias, proteína e água e um conselho para o resto do dia, sem julgar o déficit nem falar de amanhã.
+- O aviso de água tem o botão "+ 1 copo": anota o copo sem abrir o app e tira o aviso.
+- Jejum: com os lembretes ligados, das 8h às 22h, um aviso quando a meta é atingida, uma vez por jejum; no esquecido, não.
+- A resposta da IA (sugestão, rótulo, relatório) só fecha no "Fechar" ou no voltar. Sair da montagem da jornada ou da aba Ajustes com algo não salvo pergunta "Sair sem salvar?"; em Ajustes, a meta diz "(depois de salvar)" quando o que está nos campos a muda.
+- A marca escrita na frente do nome do produto ("Italac Leite Integral") vai para o fim quando o resto é leite, iogurte, queijo ou fruta: o açúcar natural deles continua sem contar.
+- A sugestão de refeição recebe também a gordura e o carboidrato do dia contra a meta.
+- No modo seguro, o cartão do jejum manda fazer jejum só com orientação médica, sem bloquear. Os lembretes não mudam.
+- Produto do código de barras sem calorias: o quadro se chama "Produto sem calorias".
+- Em Ajustes, embaixo da versão, "Baixar a versão mais nova" abre a página de versões no GitHub.
+- Sódio: o alimento feito à mão ou lido pelo código de barras sem o sódio aparece como "pelo menos isso", com o nome; o 0 digitado ou do rótulo vale zero.
+- Número digitado como "0.500" vale meio: o ponto só separa milhar depois de um número de 1 a 9.
