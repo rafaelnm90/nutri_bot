@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -51,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -437,10 +442,11 @@ private fun Resumo(total: Macros, metaKcal: Int, meta: Macros, gastas: Int, ehHo
 }
 
 @Composable
-private fun Numero(valor: String, rotulo: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp)) {
+private fun RowScope.Numero(valor: String, rotulo: String) {
+    // Divide a sobra do anel: numa largura fixa, "Consumidas" quebrava no meio com letra grande.
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
         Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(rotulo, style = MaterialTheme.typography.bodySmall)
+        Text(rotulo, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -537,19 +543,26 @@ private fun NutrientesCartao(micros: Micros, metas: List<MetaNutriente>) {
 
 @Composable
 private fun Ferramentas(aoSugerir: () -> Unit, aoLerRotulo: () -> Unit, aoRelatorio: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BotaoFerramenta("💡", "Sugerir refeição", Modifier.weight(1f), aoSugerir)
-        BotaoFerramenta("🛒", "Ler rótulo", Modifier.weight(1f), aoLerRotulo)
-        BotaoFerramenta("📈", "Relatório do dia", Modifier.weight(1f), aoRelatorio)
+    // Os três com a mesma altura, a do rótulo que ocupar mais linhas.
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BotaoFerramenta("💡", "Sugerir refeição", Modifier.weight(1f).fillMaxHeight(), aoSugerir)
+        BotaoFerramenta("🛒", "Ler rótulo", Modifier.weight(1f).fillMaxHeight(), aoLerRotulo)
+        BotaoFerramenta("📈", "Relatório do dia", Modifier.weight(1f).fillMaxHeight(), aoRelatorio)
     }
 }
 
 @Composable
 private fun BotaoFerramenta(emoji: String, rotulo: String, modifier: Modifier, aoTocar: () -> Unit) {
-    OutlinedButton(onClick = aoTocar, modifier = modifier, contentPadding = PaddingValues(6.dp)) {
+    // Cantos menos redondos e texto no meio: o botão em pílula cortava o rótulo de duas linhas.
+    OutlinedButton(
+        onClick = aoTocar,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(6.dp),
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emoji, style = MaterialTheme.typography.titleLarge)
-            Text(rotulo, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            Text(rotulo, style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = TextAlign.Center)
         }
     }
 }

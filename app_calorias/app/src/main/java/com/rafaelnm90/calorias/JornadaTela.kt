@@ -2,16 +2,20 @@ package com.rafaelnm90.calorias
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
@@ -387,26 +392,20 @@ private fun BlocoHabito(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Os botões com a mesma altura; o rótulo de duas linhas fica no meio, sem pílula que o aperte.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val forma = RoundedCornerShape(16.dp)
+            val tamanho = Modifier.weight(1f).fillMaxHeight()
             Jornada.opcoes(h, seguro).forEach { e ->
                 val texto = Jornada.rotulo(h, e, seguro)
+                val rotulo: @Composable RowScope.() -> Unit = {
+                    Text(texto, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = TextAlign.Center)
+                }
                 // O marcado é o botão cheio; os outros, contornados.
                 if (e == marcada) {
-                    Button(
-                        onClick = { aoEscolher(e) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(4.dp),
-                    ) {
-                        Text(texto, style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                    }
+                    Button({ aoEscolher(e) }, tamanho, shape = forma, contentPadding = PaddingValues(4.dp), content = rotulo)
                 } else {
-                    OutlinedButton(
-                        onClick = { aoEscolher(e) },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(4.dp),
-                    ) {
-                        Text(texto, style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                    }
+                    OutlinedButton({ aoEscolher(e) }, tamanho, shape = forma, contentPadding = PaddingValues(4.dp), content = rotulo)
                 }
             }
         }

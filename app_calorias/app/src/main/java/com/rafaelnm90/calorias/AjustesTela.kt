@@ -147,7 +147,8 @@ fun AjustesTela(aoMontarJornada: () -> Unit) {
                 Fase.entries.forEach { f ->
                     val sinal = if (objetivo == Objetivo.PERDER) "−" else "+"
                     Opcao(
-                        "Fase ${f.numero}, ${f.nome} ($sinal${f.ajusteKcal} kcal)",
+                        // O espaço que não quebra deixa o número e o "kcal" na mesma linha.
+                        "Fase ${f.numero}, ${f.nome} ($sinal${f.ajusteKcal}\u00A0kcal)",
                         fase == f,
                         detalhe = f.explicacao,
                     ) { fase = f }
