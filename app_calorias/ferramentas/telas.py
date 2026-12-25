@@ -93,10 +93,15 @@ def fechar_teclado():
         time.sleep(1)
 
 
-def buscar_alimento(termo):
-    """Na tela de adicionar: limpa o campo, digita o termo e esconde o teclado."""
+def limpar_busca():
+    """Depois de lançar um item, a busca já se limpa sozinha e o "Limpar" some."""
     if achar(tela(), "Limpar") is not None:
         tocar("Limpar")
+
+
+def buscar_alimento(termo):
+    """Na tela de adicionar: limpa o campo, digita o termo e esconde o teclado."""
+    limpar_busca()
     campos = [n for n in tela().iter("node") if n.get("class") == "android.widget.EditText"]
     if not campos:
         raise SystemExit("não achei o campo de busca")
@@ -123,7 +128,7 @@ def fotografar_contagem(pasta):
     adicionar_da_busca(pasta, "Arroz, tipo 1, cru", "07-quantidade-cru")
     buscar_alimento("bolo")
     adicionar_da_busca(pasta, "Bolo, pronto, chocolate")
-    tocar("Limpar")
+    limpar_busca()
     tocar("🫒 Óleo, manteiga ou sal do preparo")
     foto(pasta, "08-gordura")
     tocar("Azeite")
@@ -169,7 +174,9 @@ def conferir_que_nao_fechou():
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
     os.makedirs(pasta, exist_ok=True)
-    # Letra grande para achar o que não cabe (o celular do Rafael usa a normal).
+    # A largura do celular do Rafael (uns 379 dp) com letra grande (ele usa a normal): o que
+    # couber aqui cabe no dele.
+    adb("shell", "wm", "density", "456")
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
     adb("install", "-r", apk)
     adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")

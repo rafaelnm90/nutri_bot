@@ -921,6 +921,11 @@ class NutricaoTeste {
             .forEach { assertTrue(it, Jornada.adoca(alimento(it))) }
         listOf("Banana, nanica, crua", "Melão, cru", "Leite, de vaca, integral", "Achocolatado zero açúcar", "Adoçante")
             .forEach { assertFalse(it, Jornada.adoca(alimento(it))) }
+        // "Zero lactose", "zero gordura" e light não tiram o açúcar de quem adoça.
+        listOf("Leite condensado zero lactose", "Leite condensado light", "Achocolatado em pó light")
+            .forEach { assertTrue(it, Jornada.adoca(alimento(it))) }
+        listOf("Achocolatado zero", "Calda diet", "Suco de uva light")
+            .forEach { assertFalse(it, Jornada.adoca(alimento(it))) }
     }
 
     @Test

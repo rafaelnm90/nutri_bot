@@ -184,3 +184,9 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - Jornada: receita que leva açúcar, mel, leite condensado, achocolatado ou outra bebida com açúcar conta como bebida com açúcar, mesmo sendo suco, vitamina ou leite batido; numa receita sem o açúcar completo, o carboidrato ainda diz se conta.
 - Um toque fora não fecha a quantidade, a edição de um item nem a hora do jejum. Toque duplo numa refeição salva lança uma vez só. A receita sendo montada volta se o Android fechar o app.
 - Restaurar uma cópia sem alguma parte (um arquivo editado ou cortado) é recusado, sem mudar nada.
+- Açúcar: a fruta só conta como natural quando o nome fica na própria fruta (variedade, corte, fresca ou seca). Com marca, "caseira" ou "do amor", vale o rótulo. No leite, no iogurte natural e no queijo, um rótulo acima de 10 g em 100 g é açúcar posto (o leite em pó não). "Leite Moça", Nescau e Toddy contam como doce.
+- Sódio nas receitas: só pede o sal a receita com comida que se cozinha e sem sal entre os ingredientes (vitamina e salada de frutas não pedem). Com sal já lançado no dia, o aviso deixa de pedir para lançar de novo.
+- Receita: leite condensado "zero lactose" ou "light", achocolatado light e outros adoçantes continuam contando como açúcar; zero, diet e sem açúcar tiram.
+- Um nome antigo que já serviu a dois alimentos salvos não troca nada ao repetir: fica o que foi lançado.
+- Com um modelo do Gemini sem cota do dia e os outros fora do ar ou demorando, a mensagem manda tentar daqui a pouco, sem dizer que só volta de madrugada.
+- No aviso com "Tentar de novo", um toque fora não fecha (a foto ou o texto continuam guardados).

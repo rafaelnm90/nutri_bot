@@ -218,6 +218,8 @@ fun Aviso(mensagem: String, aoTentarDeNovo: (() -> Unit)? = null, aoFechar: () -
             { TextButton(onClick = aoFechar) { Text("Fechar") } }
         },
         text = { Text(mensagem) },
+        // Com o pedido guardado (a foto ou o texto), um toque fora não pode jogá-lo fora.
+        properties = DialogProperties(dismissOnClickOutside = aoTentarDeNovo == null),
     )
 }
 

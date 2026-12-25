@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -90,6 +92,7 @@ fun TemaCalorias(conteudo: @Composable () -> Unit) {
 
 private enum class Aba(val titulo: String) { DIARIO("Diário"), PESO("Peso"), AJUSTES("Ajustes") }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun App() {
     var aba by rememberSaveable { mutableStateOf(Aba.DIARIO) }
@@ -191,7 +194,9 @@ fun App() {
             }
         },
     ) { margens ->
-        Box(Modifier.padding(margens)) {
+        // Consumir as margens faz o imePadding das telas descontar a barra de baixo, sem vão
+        // entre o teclado e o que fica acima dele.
+        Box(Modifier.padding(margens).consumeWindowInsets(margens)) {
             when (aba) {
                 Aba.DIARIO -> DiarioTela(
                     dia = dia,

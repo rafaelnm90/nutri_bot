@@ -44,7 +44,8 @@ class Banco private constructor(contexto: Context) :
                 $COLUNAS_MICROS,
                 origem TEXT NOT NULL,
                 criado_em INTEGER NOT NULL,
-                $COLUNA_ADOCADO)"""
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
         db.execSQL("CREATE INDEX registros_dia ON registros(dia)")
         db.execSQL(
@@ -61,7 +62,8 @@ class Banco private constructor(contexto: Context) :
                 codigo_barras TEXT,
                 origem TEXT NOT NULL,
                 nomes_antigos TEXT,
-                $COLUNA_ADOCADO)"""
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
         db.execSQL("CREATE TABLE agua (dia TEXT PRIMARY KEY, ml INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE jejum (id INTEGER PRIMARY KEY AUTOINCREMENT, inicio INTEGER NOT NULL, fim INTEGER)")
@@ -92,7 +94,8 @@ class Banco private constructor(contexto: Context) :
                 gord100 REAL NOT NULL,
                 $COLUNAS_MICROS,
                 origem TEXT NOT NULL,
-                $COLUNA_ADOCADO)"""
+                $COLUNA_ADOCADO,
+                $COLUNA_FALTA_SAL)"""
         )
     }
 
@@ -108,7 +111,10 @@ class Banco private constructor(contexto: Context) :
             db.execSQL("ALTER TABLE meus_alimentos ADD COLUMN nomes_antigos TEXT")
             // Antes da versão 3 não havia "salvas": o criarSalvas acima já a fez com a coluna.
             val tabelas = listOfNotNull("registros", "meus_alimentos", "salvas".takeIf { antiga >= 3 })
-            tabelas.forEach { db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_ADOCADO") }
+            tabelas.forEach {
+                db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_ADOCADO")
+                db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_FALTA_SAL")
+            }
         }
     }
 
@@ -548,6 +554,7 @@ class Banco private constructor(contexto: Context) :
         pedeAgua = getInt(getColumnIndexOrThrow("pede_agua")) == 1,
         origem = texto("origem"),
         adocado = getInt(getColumnIndexOrThrow("adocado")) == 1,
+        faltaSal = getInt(getColumnIndexOrThrow("falta_sal")) == 1,
     )
 
     private fun ContentValues.putAlimento(a: Alimento) {
@@ -568,6 +575,7 @@ class Banco private constructor(contexto: Context) :
         put("pede_agua", if (a.pedeAgua) 1 else 0)
         put("origem", a.origem)
         put("adocado", if (a.adocado) 1 else 0)
+        put("falta_sal", if (a.faltaSal) 1 else 0)
     }
 
     private fun nomesDe(texto: String?): List<String> = texto?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
@@ -603,6 +611,9 @@ class Banco private constructor(contexto: Context) :
 
         /** Receita feita com açúcar, mel ou parecidos (ver Jornada.adoca). */
         private const val COLUNA_ADOCADO = "adocado INTEGER NOT NULL DEFAULT 0"
+
+        /** Receita sem o sal do preparo (ver Sodio.receitaSemSal). */
+        private const val COLUNA_FALTA_SAL = "falta_sal INTEGER NOT NULL DEFAULT 0"
 
         @Volatile
         private var unico: Banco? = null
