@@ -7,7 +7,8 @@ na raiz do repositório), que tem acesso ao site da UNICAMP:
 procura a planilha nos endereços conhecidos e nas páginas do NEPA, junta as abas
 pelo número do alimento e grava, por alimento, nome, categoria, kcal, proteína,
 carboidrato, gordura, fibra, sódio, cálcio, ferro, zinco, potássio e vitaminas A
-e C de 100 g (minerais e vitamina C em mg, vitamina A em mcg).
+e C de 100 g (minerais e vitamina C em mg, vitamina A em mcg). O alimento sem a
+energia na tabela ("*", em reavaliação) fica de fora.
 
     python ferramentas/gerar_taco.py SAIDA.json
 """
@@ -123,6 +124,16 @@ COLUNAS = {
 CASAS = {"kcal": 1, "sodio": 1, "calcio": 1, "potassio": 1, "vitamina_a": 1}
 
 
+def titulo(celulas):
+    """Junta as células empilhadas de uma coluna; "Carbo-" continua na de baixo."""
+    texto = ""
+    for parte in (sem_acento(c).strip() for c in celulas):
+        if not parte:
+            continue
+        texto = texto[:-1] + parte if texto.endswith("-") else f"{texto} {parte}".strip()
+    return texto
+
+
 def ler_aba(tabela):
     """
     Alimentos de uma aba, por número do alimento: {numero: {"nome", "categoria",
@@ -133,12 +144,11 @@ def ler_aba(tabela):
     for i, linha in enumerate(linhas[:30]):
         if not any("descri" in sem_acento(c) for c in linha):
             continue
-        # O cabeçalho ocupa até 3 linhas (ex.: "Energia" em cima e "(kcal)" embaixo).
-        largura = max(len(l) for l in linhas[i:i + 3])
-        titulos = [
-            " ".join(sem_acento(l[c]) for l in linhas[i:i + 3] if c < len(l) and str(l[c]).strip())
-            for c in range(largura)
-        ]
+        # O cabeçalho ocupa até 3 linhas e termina na da descrição: os nomes ficam
+        # acima das unidades (ex.: "Energia" em cima e "(kcal)" na linha de baixo).
+        cabecalho = linhas[max(0, i - 2):i + 1]
+        largura = max(len(l) for l in cabecalho)
+        titulos = [titulo(l[c] for l in cabecalho if c < len(l)) for c in range(largura)]
         print(f"    cabeçalho na linha {i}: {titulos}")
 
         def coluna(padroes):
@@ -176,6 +186,10 @@ def ler_aba(tabela):
                 continue
             item = {"nome": nome, "categoria": categoria}
             for campo, c in campos.items():
+                # "*" é valor em reavaliação na TACO. Sem a energia, o alimento fica
+                # de fora: com 0 kcal, o app contaria errado.
+                if campo == "kcal" and str(l[c]).strip() == "*":
+                    continue
                 item[campo] = round(numero(l[c]), CASAS.get(campo, 2))
             alimentos.setdefault(int(ident), item)
         return alimentos
@@ -196,7 +210,17 @@ def ler_planilha(conteudo):
                 if campo not in atual or (campo == "categoria" and not atual[campo]):
                     atual[campo] = valor
     alimentos = [juntos[i] for i in sorted(juntos) if "kcal" in juntos[i]]
-    return alimentos if len(alimentos) >= 300 else []
+    if len(alimentos) < 300:
+        return []
+    # Coluna não reconhecida: melhor falhar que gravar a tabela sem ela.
+    faltando = [campo for campo in COLUNAS if sum(campo in a for a in alimentos) < 300]
+    if faltando:
+        print(f"  colunas não encontradas: {faltando}")
+        return []
+    sem_energia = [juntos[i]["nome"] for i in sorted(juntos) if "kcal" not in juntos[i]]
+    if sem_energia:
+        print(f"  sem a energia na tabela, fora: {sem_energia}")
+    return alimentos
 
 
 def main():
