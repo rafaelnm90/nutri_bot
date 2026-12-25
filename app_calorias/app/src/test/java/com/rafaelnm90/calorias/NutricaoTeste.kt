@@ -450,6 +450,34 @@ class NutricaoTeste {
         assertTrue(taco.none { it.nome.startsWith("Macarrão") && "cozido" in it.nome })
     }
 
+    @Test
+    fun pedidoDosItensPedeOOleoAParte() {
+        var corpo = ""
+        val original = Gemini.enviar
+        Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
+        try {
+            runCatching { runBlocking { Gemini.estimarTexto("chave-do-teste", "arroz e feijão") } }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertTrue(corpo, corpo.contains("para a pessoa tirar o que"))
+    }
+
+    @Test
+    fun correcaoDeUmItemNaoPedeOOleoDeNovo() {
+        var corpo = ""
+        val original = Gemini.enviar
+        Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
+        try {
+            val arroz = ItemEstimado("Arroz", 150.0, 192.0, 3.8, 42.0, 0.3, Micros.ZERO, 0.0)
+            runCatching { runBlocking { Gemini.corrigirItem("chave-do-teste", arroz, "foram 200 g") } }
+        } finally {
+            Gemini.enviar = original
+        }
+        assertFalse(corpo, corpo.contains("para a pessoa tirar o que"))
+        assertTrue(corpo, corpo.contains("já estão na lista"))
+    }
+
     // --- Respostas da IA ---
 
     @Test

@@ -113,6 +113,7 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
     var criando by remember { mutableStateOf(false) }
     var descrevendo by remember { mutableStateOf(false) }
     var escolhendoFoto by remember { mutableStateOf(false) }
+    var escolhendoGordura by remember { mutableStateOf(false) }
     var adicionados by remember { mutableIntStateOf(0) }
 
     fun adicionar(alimento: Alimento, gramas: Double) {
@@ -291,6 +292,14 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 if (termo.isBlank()) {
+                    if (taco.isNotEmpty()) {
+                        item {
+                            // Os cozidos da tabela vêm sem óleo: é o que mais fica de fora.
+                            TextButton(onClick = { escolhendoGordura = true }) {
+                                Text("🫒 Óleo, azeite ou manteiga do preparo")
+                            }
+                        }
+                    }
                     if (recentes.isNotEmpty()) {
                         item { Secao("Recentes") }
                         items(recentes) { a -> LinhaAlimento(a, avisoDe(a)) { escolhido = a } }
@@ -399,6 +408,25 @@ fun AdicionarTela(dia: String, hojeAgora: String, refeicao: Refeicao, aoVoltar: 
             aoFechar = { acrescentando = false },
         )
     }
+    if (escolhendoGordura) {
+        AlertDialog(
+            onDismissRequest = { escolhendoGordura = false },
+            title = { Text("Gordura do preparo") },
+            text = {
+                Column {
+                    GORDURAS_DO_PREPARO.forEach { (rotulo, nome) ->
+                        val alimento = taco.firstOrNull { it.nome == nome } ?: return@forEach
+                        Opcao(rotulo, marcada = false) {
+                            escolhendoGordura = false
+                            escolhido = alimento.copy(porcaoG = 10.0)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { escolhendoGordura = false }) { Text("Cancelar") } },
+        )
+    }
     if (escolhendoFoto) {
         AlertDialog(
             onDismissRequest = { escolhendoFoto = false },
@@ -462,6 +490,13 @@ private fun Secao(titulo: String) {
         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
     )
 }
+
+/** Os três do atalho: o nome na tela e o da tabela TACO. */
+private val GORDURAS_DO_PREPARO = listOf(
+    "Óleo de soja" to "Óleo, de soja",
+    "Azeite" to "Azeite, de oliva, extra virgem",
+    "Manteiga" to "Manteiga, com sal",
+)
 
 private fun descricaoOrigem(a: Alimento): String = when (a.origem) {
     ORIGEM_TACO -> "TACO"
