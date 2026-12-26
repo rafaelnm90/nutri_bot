@@ -215,6 +215,7 @@ fun AdicionarTela(
             if (posicao >= 0) {
                 revisados.removeAt(posicao)
                 revisados.addAll(posicao, resposta.itens.map { ItemRevisado.de(it, item.naBalanca) })
+                fixarBase(revisados)
             }
         }
     }
@@ -228,7 +229,15 @@ fun AdicionarTela(
     fun acrescentar(descricao: String) = pedirIa(
         "Incluindo no prato…",
         { Gemini.estimarTexto(perfil.chaveGemini, descricao) },
-    ) { resposta -> revisados.addAll(resposta.itens.map { ItemRevisado.de(it) }) }
+    ) { resposta ->
+        resposta.itens.forEach {
+            val novo = ItemRevisado.de(it)
+            // A bebida esquecida costuma estar num copo ao lado, fora da balança.
+            if (unidade(novo.alimento) == "ml") novo.naBalanca = false
+            revisados.add(novo)
+        }
+        fixarBase(revisados)
+    }
 
     val uriFoto = remember {
         val pasta = File(contexto.cacheDir, "fotos").apply { mkdirs() }
@@ -800,9 +809,16 @@ internal fun Quantidade(
 }
 
 /** Uma linha da revisão: marcada ou não, e a quantidade que a pessoa ajustou. */
-class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, val naBalanca: Boolean = true) {
+class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, naBalanca: Boolean = true) {
     var marcado by mutableStateOf(marcado)
     var gramas by mutableStateOf(gramas)
+    var naBalanca by mutableStateOf(naBalanca)
+
+    /** De onde a balança reparte o peso: a lista como ficou na última mexida de quem a usa. */
+    var base = lerNumero(gramas) ?: 0.0
+
+    /** A quantidade do item sem a balança: a estimativa da IA ou a que a pessoa digitou nele. */
+    var estimada = base
 
     /** Como a IA vê o item agora, com a quantidade ajustada, para pedir uma correção. */
     fun comoEstimado(): ItemEstimado {
@@ -827,12 +843,14 @@ class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, val
 
 /** Divide o peso da comida entre os itens marcados que estavam na balança. */
 private fun pesar(revisados: List<ItemRevisado>, comidaG: Double) {
-    val novas = Pesagem.dividir(
-        revisados.map { lerNumero(it.gramas) ?: 0.0 },
-        revisados.map { it.marcado && it.naBalanca },
-        comidaG,
-    )
-    revisados.forEachIndexed { i, r -> if (r.marcado && r.naBalanca) r.gramas = paraCampo(novas[i]) }
+    val pesados = revisados.map { it.marcado && it.naBalanca }
+    val novas = Pesagem.repartir(revisados.map { Quantia(it.base) }, pesados, comidaG)
+    revisados.forEachIndexed { i, r -> if (pesados[i]) r.gramas = paraCampo(novas[i].gramas) }
+}
+
+/** A pessoa mexeu na lista: a balança passa a repartir a partir do que está na tela. */
+private fun fixarBase(revisados: List<ItemRevisado>) {
+    revisados.forEach { it.base = lerNumero(it.gramas) ?: 0.0 }
 }
 
 /**
@@ -840,15 +858,19 @@ private fun pesar(revisados: List<ItemRevisado>, comidaG: Double) {
  * desconta o prato vazio.
  */
 @Composable
-private fun QuadroDaBalanca(revisados: List<ItemRevisado>, balanca: Balanca?) {
-    var aberto by rememberSaveable(balanca) { mutableStateOf(balanca != null) }
+private fun QuadroDaBalanca(
+    revisados: List<ItemRevisado>,
+    balanca: LeituraBalanca?,
+    aberto: Boolean,
+    aoAbrir: () -> Unit,
+) {
     var visor by rememberSaveable(balanca) { mutableStateOf(balanca?.let { paraCampo(it.visorG) }.orEmpty()) }
     var comPrato by rememberSaveable(balanca) { mutableStateOf((balanca?.recipienteG ?: 0.0) > 0) }
     var prato by rememberSaveable(balanca) {
         mutableStateOf(balanca?.recipienteG?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
     }
     if (!aberto) {
-        TextButton(onClick = { aberto = true }) { Text("⚖️ Pesei na balança") }
+        TextButton(onClick = aoAbrir) { Text("⚖️ Pesei na balança") }
         return
     }
     val lido = lerNumero(visor) ?: 0.0
@@ -856,9 +878,8 @@ private fun QuadroDaBalanca(revisados: List<ItemRevisado>, balanca: Balanca?) {
     val comida = LeituraBalanca(lido).comidaG(recipiente)
     val soma = revisados.filter { it.marcado && it.naBalanca }.sumOf { lerNumero(it.gramas) ?: 0.0 }
 
-    fun aplicar(total: Double) {
-        if (total > 0) pesar(revisados, total)
-    }
+    // Sem peso (campo apagado), as quantidades voltam à estimativa.
+    fun aplicar(total: Double) = pesar(revisados, total)
 
     Column(Modifier.padding(bottom = 8.dp)) {
         CampoNumero(visor, { visor = it; aplicar(LeituraBalanca(lerNumero(it) ?: 0.0).comidaG(recipiente)) }, "Peso na balança", sufixo = "g")
@@ -904,6 +925,8 @@ private fun RevisaoIa(
         if (r.marcado && g != null && g > 0) r.alimento to g else null
     }
     val totalKcal = escolhas.sumOf { (a, g) -> a.kcal(g) }
+    // Com o quadro da balança aberto, cada item também diz se está nela.
+    var balancaAberta by rememberSaveable(balanca) { mutableStateOf(balanca != null) }
     // A análise custou um pedido à IA: um toque fora ou o voltar sem querer não a apagam.
     AlertDialog(
         onDismissRequest = aoFechar,
@@ -915,7 +938,7 @@ private fun RevisaoIa(
                     Text("👀 $observacao", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                 }
-                QuadroDaBalanca(revisados, balanca)
+                QuadroDaBalanca(revisados, balanca, balancaAberta) { balancaAberta = true }
                 revisados.forEachIndexed { i, r ->
                   // A chave leva o campo de gramas junto do item, mesmo com um corrigido no meio.
                   key(r) {
@@ -933,9 +956,35 @@ private fun RevisaoIa(
                                     .clickable { aoCorrigir(i) }
                                     .padding(vertical = 4.dp),
                             )
+                            if (balancaAberta) {
+                                Text(
+                                    if (r.naBalanca) "⚖️ Na balança ✓" else "⚖️ Fora da balança",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier
+                                        .clickable {
+                                            r.naBalanca = !r.naBalanca
+                                            // Fora da balança, volta a valer a estimativa.
+                                            if (!r.naBalanca) r.gramas = paraCampo(r.estimada)
+                                        }
+                                        .padding(vertical = 4.dp),
+                                )
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
-                        CampoGramas(r.gramas, { r.gramas = it }, unidade(r.alimento), Modifier.width(96.dp))
+                        CampoGramas(
+                            r.gramas,
+                            { texto ->
+                                // Só número novo refaz a base: mexer o cursor não conta.
+                                if (texto != r.gramas) {
+                                    r.gramas = texto
+                                    r.estimada = lerNumero(texto) ?: 0.0
+                                    fixarBase(revisados)
+                                }
+                            },
+                            unidade(r.alimento),
+                            Modifier.width(96.dp),
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                   }

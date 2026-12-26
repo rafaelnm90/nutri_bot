@@ -50,6 +50,18 @@ class BalancaTeste {
     }
 
     @Test
+    fun oPesoDigitadoTeclaATeclaReparteComoDeUmaVez() {
+        // Cada tecla reparte de novo: partindo do resultado anterior, o óleo de 12 g sumiria.
+        val estimativas = listOf(200.0, 150.0, 170.0, 12.0)
+        val todos = List(4) { true }
+        var lista = estimativas.map { Quantia(it) }
+        for (peso in listOf(5.0, 53.0, 532.0)) lista = Pesagem.repartir(lista, todos, peso)
+        assertEquals(estimativas, lista.map { it.gramas })
+        // Com o peso apagado, voltam as estimativas.
+        assertEquals(estimativas, Pesagem.repartir(lista, todos, 0.0).map { it.gramas })
+    }
+
+    @Test
     fun oPedidoDaFotoMandaOlharABalancaEATextualNao() {
         val original = Gemini.enviar
         var corpo = ""

@@ -2150,7 +2150,20 @@ data class LeituraBalanca(val visorG: Double, val recipienteG: Double = 0.0) {
     fun comidaG(recipiente: Double): Double = (visorG - recipiente.coerceAtLeast(0.0)).coerceAtLeast(0.0)
 }
 
+/**
+ * A quantidade de um item na revisão da IA: a [base] é a estimativa dela ou o que a pessoa digitou,
+ * e [gramas] é o que aparece no campo.
+ */
+data class Quantia(val base: Double, val gramas: Double = base)
+
 object Pesagem {
+    /**
+     * [dividir] sempre a partir da base de cada item, nunca da divisão anterior: cada tecla no peso
+     * reparte de novo e, partindo do resultado, um item pequeno sumiria. Sem peso, voltam as bases.
+     */
+    fun repartir(quantias: List<Quantia>, pesar: List<Boolean>, comidaG: Double): List<Quantia> =
+        dividir(quantias.map { it.base }, pesar, comidaG).mapIndexed { i, g -> quantias[i].copy(gramas = g) }
+
     /**
      * As gramas de cada item para os de [pesar] somarem [comidaG], cada um na mesma proporção, em
      * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas.

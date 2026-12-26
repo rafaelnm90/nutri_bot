@@ -411,6 +411,9 @@ fun MedidasCaseiras(medidas: List<Medida>, marcada: Porcoes?, sufixo: String, ao
 fun CampoGramas(valor: String, aoMudar: (String) -> Unit, sufixo: String, modifier: Modifier = Modifier) {
     var campo by remember { mutableStateOf(TextFieldValue(valor)) }
     var focado by remember { mutableStateOf(false) }
+    // Quem muda o número de fora (a balança) manda: sem isto, o campo seguiria mostrando o antigo.
+    val mostrado = if (campo.text == valor) campo else TextFieldValue(valor, TextRange(0, valor.length))
+    SideEffect { campo = mostrado }
     LaunchedEffect(focado) {
         if (focado) {
             // O toque põe o cursor depois de focar: a seleção vem logo em seguida.
@@ -419,7 +422,7 @@ fun CampoGramas(valor: String, aoMudar: (String) -> Unit, sufixo: String, modifi
         }
     }
     OutlinedTextField(
-        value = campo,
+        value = mostrado,
         onValueChange = { novo ->
             campo = novo.copy(text = soNumero(novo.text))
             aoMudar(campo.text)
