@@ -77,12 +77,13 @@ object Gemini {
     internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
     private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
-{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
+{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "magnesio_mg": 6, "fosforo_mg": 40, "manganes_mg": 0.5, "cobre_mg": 0.1, "selenio_mcg": 11, "vitamina_b1_mg": 0.02, "vitamina_b2_mg": 0.01, "niacina_mg": 0.6, "vitamina_b6_mg": 0.08, "folato_mcg": 5, "vitamina_b12_mcg": 0, "vitamina_d_mcg": 0, "vitamina_e_mg": 0.1, "agua_extra_ml": 0}]}
 Os valores são da quantidade do item (não de 100 g). Use nomes curtos em português.
 Use como referência a Tabela Brasileira de Composição de Alimentos (TACO) e, para produtos
 industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alimento cozido.
 "acucar" é só o açúcar livre: o adicionado, o mel, o xarope e o de suco; fruta inteira, verdura,
 leite e iogurte natural são 0. No "sodio_mg" da comida preparada, conte o sal do preparo (a TACO não conta).
+Preencha todos os minerais e vitaminas, com a sua melhor estimativa; 0 só quando o alimento não tem.
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
 
@@ -518,17 +519,22 @@ object OpenFoodFacts {
             carb100 = n.zeroSeFaltar("carbohydrates_100g"),
             gord100 = n.zeroSeFaltar("fat_100g"),
             // A base guarda minerais e vitaminas em gramas.
-            micros100 = Micros(
-                fibra = n.zeroSeFaltar("fiber_100g"),
-                acucar = n.zeroSeFaltar("sugars_100g"),
-                sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
-                calcio = n.zeroSeFaltar("calcium_100g") * 1000,
-                ferro = n.zeroSeFaltar("iron_100g") * 1000,
-                zinco = n.zeroSeFaltar("zinc_100g") * 1000,
-                potassio = n.zeroSeFaltar("potassium_100g") * 1000,
-                vitaminaC = n.zeroSeFaltar("vitamin-c_100g") * 1000,
-                vitaminaA = n.zeroSeFaltar("vitamin-a_100g") * 1_000_000,
-            ),
+            micros100 = Nutriente.entries.fold(
+                Micros(
+                    fibra = n.zeroSeFaltar("fiber_100g"),
+                    acucar = n.zeroSeFaltar("sugars_100g"),
+                    sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
+                    calcio = n.zeroSeFaltar("calcium_100g") * 1000,
+                    ferro = n.zeroSeFaltar("iron_100g") * 1000,
+                    zinco = n.zeroSeFaltar("zinc_100g") * 1000,
+                    potassio = n.zeroSeFaltar("potassium_100g") * 1000,
+                    vitaminaC = n.zeroSeFaltar("vitamin-c_100g") * 1000,
+                    vitaminaA = n.zeroSeFaltar("vitamin-a_100g") * 1_000_000,
+                ),
+            ) { m, x ->
+                val g = n.optDouble("${x.chaveOff}_100g", Double.NaN)
+                x.com(m, if (g.isNaN() || g < 0) 0.0 else zeroInformado(g * x.fatorOff))
+            },
             pedeAgua = bebidaQuePedeAgua || Bebidas.pedeAgua(nome),
             porcaoG = porcao.takeIf { !it.isNaN() && it > 0 },
             porcaoNome = produto.optString("serving_size").ifBlank { null },

@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class Jejum(val id: Long, val inicio: Long, val fim: Long?)
 
 class Banco private constructor(contexto: Context) :
-    SQLiteOpenHelper(contexto, "calorias.db", null, 5) {
+    SQLiteOpenHelper(contexto, "calorias.db", null, 6) {
 
     private val _versao = MutableStateFlow(0)
 
@@ -116,6 +116,15 @@ class Banco private constructor(contexto: Context) :
             tabelas.forEach {
                 db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_ADOCADO")
                 db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_FALTA_SAL")
+            }
+        }
+        if (antiga < 6) {
+            // Antes da versão 3 não havia "salvas": o criarSalvas acima já a fez com as colunas.
+            val tabelas = listOfNotNull("registros", "meus_alimentos", "salvas".takeIf { antiga >= 3 })
+            tabelas.forEach { tabela ->
+                Nutriente.entries.forEach {
+                    db.execSQL("ALTER TABLE $tabela ADD COLUMN ${it.coluna} REAL NOT NULL DEFAULT 0")
+                }
             }
         }
     }
@@ -550,17 +559,19 @@ class Banco private constructor(contexto: Context) :
         prot100 = real("prot100"),
         carb100 = real("carb100"),
         gord100 = real("gord100"),
-        micros100 = Micros(
-            fibra = real("fibra100"),
-            acucar = real("acucar100"),
-            sodio = real("sodio100"),
-            calcio = real("calcio100"),
-            ferro = real("ferro100"),
-            zinco = real("zinco100"),
-            potassio = real("potassio100"),
-            vitaminaC = real("vitc100"),
-            vitaminaA = real("vita100"),
-        ),
+        micros100 = Nutriente.entries.fold(
+            Micros(
+                fibra = real("fibra100"),
+                acucar = real("acucar100"),
+                sodio = real("sodio100"),
+                calcio = real("calcio100"),
+                ferro = real("ferro100"),
+                zinco = real("zinco100"),
+                potassio = real("potassio100"),
+                vitaminaC = real("vitc100"),
+                vitaminaA = real("vita100"),
+            ),
+        ) { m, n -> n.com(m, real(n.coluna)) },
         pedeAgua = getInt(getColumnIndexOrThrow("pede_agua")) == 1,
         origem = texto("origem"),
         adocado = getInt(getColumnIndexOrThrow("adocado")) == 1,
@@ -582,6 +593,7 @@ class Banco private constructor(contexto: Context) :
         put("potassio100", a.micros100.potassio)
         put("vitc100", a.micros100.vitaminaC)
         put("vita100", a.micros100.vitaminaA)
+        Nutriente.entries.forEach { put(it.coluna, it.ler(a.micros100)) }
         put("pede_agua", if (a.pedeAgua) 1 else 0)
         put("origem", a.origem)
         put("adocado", if (a.adocado) 1 else 0)
@@ -608,7 +620,7 @@ class Banco private constructor(contexto: Context) :
     companion object {
 
         /** Valores de 100 g além dos macros, e se a bebida pede água extra. */
-        private const val COLUNAS_MICROS = """fibra100 REAL NOT NULL DEFAULT 0,
+        private val COLUNAS_MICROS = """fibra100 REAL NOT NULL DEFAULT 0,
                 acucar100 REAL NOT NULL DEFAULT 0,
                 sodio100 REAL NOT NULL DEFAULT 0,
                 calcio100 REAL NOT NULL DEFAULT 0,
@@ -617,6 +629,7 @@ class Banco private constructor(contexto: Context) :
                 potassio100 REAL NOT NULL DEFAULT 0,
                 vitc100 REAL NOT NULL DEFAULT 0,
                 vita100 REAL NOT NULL DEFAULT 0,
+                ${Nutriente.entries.joinToString(", ") { "${it.coluna} REAL NOT NULL DEFAULT 0" }},
                 pede_agua INTEGER NOT NULL DEFAULT 0"""
 
         /** Receita feita com açúcar, mel ou parecidos (ver Jornada.adoca). */

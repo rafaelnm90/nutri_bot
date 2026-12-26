@@ -38,20 +38,84 @@ data class Micros(
     val potassio: Double = 0.0,   // mg
     val vitaminaC: Double = 0.0,  // mg
     val vitaminaA: Double = 0.0,  // mcg
+    // Nos de baixo ([Nutriente]), o zero que a fonte informa vem como ZERO_INFORMADO: zero mesmo
+    // quer dizer que o alimento não tem o dado.
+    val magnesio: Double = 0.0,    // mg
+    val fosforo: Double = 0.0,     // mg
+    val manganes: Double = 0.0,    // mg
+    val cobre: Double = 0.0,       // mg
+    val selenio: Double = 0.0,     // mcg
+    val vitaminaB1: Double = 0.0,  // mg
+    val vitaminaB2: Double = 0.0,  // mg
+    val vitaminaB3: Double = 0.0,  // mg
+    val vitaminaB6: Double = 0.0,  // mg
+    val folato: Double = 0.0,      // mcg (vitamina B9)
+    val vitaminaB12: Double = 0.0, // mcg
+    val vitaminaD: Double = 0.0,   // mcg
+    val vitaminaE: Double = 0.0,   // mg
 ) {
-    fun vezes(f: Double) = Micros(
-        fibra * f, acucar * f, sodio * f, calcio * f, ferro * f,
-        zinco * f, potassio * f, vitaminaC * f, vitaminaA * f,
-    )
+    fun vezes(f: Double) = Nutriente.entries.fold(
+        Micros(
+            fibra * f, acucar * f, sodio * f, calcio * f, ferro * f,
+            zinco * f, potassio * f, vitaminaC * f, vitaminaA * f,
+        ),
+    ) { m, n -> n.com(m, n.ler(this) * f) }
 
-    operator fun plus(o: Micros) = Micros(
-        fibra + o.fibra, acucar + o.acucar, sodio + o.sodio, calcio + o.calcio, ferro + o.ferro,
-        zinco + o.zinco, potassio + o.potassio, vitaminaC + o.vitaminaC, vitaminaA + o.vitaminaA,
-    )
+    operator fun plus(o: Micros) = Nutriente.entries.fold(
+        Micros(
+            fibra + o.fibra, acucar + o.acucar, sodio + o.sodio, calcio + o.calcio, ferro + o.ferro,
+            zinco + o.zinco, potassio + o.potassio, vitaminaC + o.vitaminaC, vitaminaA + o.vitaminaA,
+        ),
+    ) { m, n -> n.com(m, n.ler(this) + n.ler(o)) }
 
     companion object {
         val ZERO = Micros()
     }
+}
+
+private const val GRAMA_EM_MG = 1000.0
+private const val GRAMA_EM_MCG = 1_000_000.0
+
+/**
+ * Os minerais e vitaminas além dos primeiros do app, num lugar só: a coluna do banco, as chaves na
+ * resposta da IA, na taco.json e no Open Food Facts (que guarda tudo em gramas, daí o fator) e
+ * como ler e trocar o valor.
+ */
+enum class Nutriente(
+    val coluna: String,
+    val chaveIa: String,
+    val chaveTabela: String,
+    val chaveOff: String,
+    val fatorOff: Double,
+    val ler: (Micros) -> Double,
+    val com: (Micros, Double) -> Micros,
+) {
+    MAGNESIO("magnesio100", "magnesio_mg", "magnesio", "magnesium", GRAMA_EM_MG,
+        { it.magnesio }, { m, v -> m.copy(magnesio = v) }),
+    FOSFORO("fosforo100", "fosforo_mg", "fosforo", "phosphorus", GRAMA_EM_MG,
+        { it.fosforo }, { m, v -> m.copy(fosforo = v) }),
+    MANGANES("manganes100", "manganes_mg", "manganes", "manganese", GRAMA_EM_MG,
+        { it.manganes }, { m, v -> m.copy(manganes = v) }),
+    COBRE("cobre100", "cobre_mg", "cobre", "copper", GRAMA_EM_MG,
+        { it.cobre }, { m, v -> m.copy(cobre = v) }),
+    SELENIO("selenio100", "selenio_mcg", "selenio", "selenium", GRAMA_EM_MCG,
+        { it.selenio }, { m, v -> m.copy(selenio = v) }),
+    VITAMINA_B1("vitb1_100", "vitamina_b1_mg", "vitamina_b1", "vitamin-b1", GRAMA_EM_MG,
+        { it.vitaminaB1 }, { m, v -> m.copy(vitaminaB1 = v) }),
+    VITAMINA_B2("vitb2_100", "vitamina_b2_mg", "vitamina_b2", "vitamin-b2", GRAMA_EM_MG,
+        { it.vitaminaB2 }, { m, v -> m.copy(vitaminaB2 = v) }),
+    VITAMINA_B3("vitb3_100", "niacina_mg", "vitamina_b3", "vitamin-pp", GRAMA_EM_MG,
+        { it.vitaminaB3 }, { m, v -> m.copy(vitaminaB3 = v) }),
+    VITAMINA_B6("vitb6_100", "vitamina_b6_mg", "vitamina_b6", "vitamin-b6", GRAMA_EM_MG,
+        { it.vitaminaB6 }, { m, v -> m.copy(vitaminaB6 = v) }),
+    FOLATO("folato100", "folato_mcg", "folato", "vitamin-b9", GRAMA_EM_MCG,
+        { it.folato }, { m, v -> m.copy(folato = v) }),
+    VITAMINA_B12("vitb12_100", "vitamina_b12_mcg", "vitamina_b12", "vitamin-b12", GRAMA_EM_MCG,
+        { it.vitaminaB12 }, { m, v -> m.copy(vitaminaB12 = v) }),
+    VITAMINA_D("vitd100", "vitamina_d_mcg", "vitamina_d", "vitamin-d", GRAMA_EM_MCG,
+        { it.vitaminaD }, { m, v -> m.copy(vitaminaD = v) }),
+    VITAMINA_E("vite100", "vitamina_e_mg", "vitamina_e", "vitamin-e", GRAMA_EM_MG,
+        { it.vitaminaE }, { m, v -> m.copy(vitaminaE = v) }),
 }
 
 /** Um alimento com os valores de 100 g. A quantidade comida fica no Registro. */
@@ -1987,17 +2051,19 @@ object LeitorIa {
                 prot = o.numero("proteina"),
                 carb = o.numero("carboidrato"),
                 gord = o.numero("gordura"),
-                micros = Micros(
-                    fibra = o.numero("fibra"),
-                    acucar = o.numero("acucar"),
-                    sodio = o.numero("sodio_mg"),
-                    calcio = o.numero("calcio_mg"),
-                    ferro = o.numero("ferro_mg"),
-                    zinco = o.numero("zinco_mg"),
-                    potassio = o.numero("potassio_mg"),
-                    vitaminaC = o.numero("vitamina_c_mg"),
-                    vitaminaA = o.numero("vitamina_a_mcg"),
-                ),
+                micros = Nutriente.entries.fold(
+                    Micros(
+                        fibra = o.numero("fibra"),
+                        acucar = o.numero("acucar"),
+                        sodio = o.numero("sodio_mg"),
+                        calcio = o.numero("calcio_mg"),
+                        ferro = o.numero("ferro_mg"),
+                        zinco = o.numero("zinco_mg"),
+                        potassio = o.numero("potassio_mg"),
+                        vitaminaC = o.numero("vitamina_c_mg"),
+                        vitaminaA = o.numero("vitamina_a_mcg"),
+                    ),
+                ) { m, n -> n.com(m, o.informado(n.chaveIa)) },
                 aguaExtraMl = o.numero("agua_extra_ml"),
             )
         }
@@ -2022,6 +2088,12 @@ object LeitorIa {
         val v = optDouble(chave, 0.0)
         return if (v.isNaN() || v < 0) 0.0 else v
     }
+
+    /** O número que veio na resposta, com o zero marcado como informado; sem ele, sem o dado. */
+    private fun JSONObject.informado(chave: String): Double {
+        val v = optDouble(chave, Double.NaN)
+        return if (v.isNaN() || v < 0) 0.0 else zeroInformado(v)
+    }
 }
 
 object Taco {
@@ -2029,7 +2101,8 @@ object Taco {
      * Lê o taco.json gerado pelo workflow App Calorias: TACO a partir da tabela oficial:
      * lista de {"nome", "categoria", "kcal", "proteina", "carboidrato", "gordura",
      * "fibra", "sodio", "calcio", "ferro", "zinco", "potassio", "vitamina_c",
-     * "vitamina_a"}, valores de 100 g (minerais e vitamina C em mg, vitamina A em mcg).
+     * "vitamina_a" e as chaves de [Nutriente]}, valores de 100 g (minerais e vitamina C em mg,
+     * vitamina A em mcg). Nas de [Nutriente], a que falta é a que as tabelas não têm.
      */
     fun ler(json: String): List<Alimento> {
         val lista = try {
@@ -2049,16 +2122,18 @@ object Taco {
                 prot100 = o.valor("proteina"),
                 carb100 = o.valor("carboidrato"),
                 gord100 = o.valor("gordura"),
-                micros100 = Micros(
-                    fibra = o.valor("fibra"),
-                    sodio = o.valor("sodio"),
-                    calcio = o.valor("calcio"),
-                    ferro = o.valor("ferro"),
-                    zinco = o.valor("zinco"),
-                    potassio = o.valor("potassio"),
-                    vitaminaC = o.valor("vitamina_c"),
-                    vitaminaA = o.valor("vitamina_a"),
-                ),
+                micros100 = Nutriente.entries.fold(
+                    Micros(
+                        fibra = o.valor("fibra"),
+                        sodio = o.valor("sodio"),
+                        calcio = o.valor("calcio"),
+                        ferro = o.valor("ferro"),
+                        zinco = o.valor("zinco"),
+                        potassio = o.valor("potassio"),
+                        vitaminaC = o.valor("vitamina_c"),
+                        vitaminaA = o.valor("vitamina_a"),
+                    ),
+                ) { m, n -> n.com(m, o.valor(n.chaveTabela)) },
                 pedeAgua = Bebidas.pedeAgua(nome),
                 origem = ORIGEM_TACO,
                 categoria = categoria,
@@ -4109,6 +4184,7 @@ object Rascunho {
             .put("calcio", m.calcio).put("ferro", m.ferro).put("zinco", m.zinco).put("potassio", m.potassio)
             .put("vitc", m.vitaminaC).put("vita", m.vitaminaA).put("agua", a.pedeAgua).put("origem", a.origem)
             .put("adocado", a.adocado).put("falta_sal", a.faltaSal)
+        Nutriente.entries.forEach { o.put(it.coluna, it.ler(m)) }
         a.porcaoG?.let { o.put("porcao_g", it) }
         a.porcaoNome?.let { o.put("porcao_nome", it) }
         a.codigoBarras?.let { o.put("codigo", it) }
@@ -4125,10 +4201,12 @@ object Rascunho {
             prot100 = numero("prot"),
             carb100 = numero("carb"),
             gord100 = numero("gord"),
-            micros100 = Micros(
-                numero("fibra"), numero("acucar"), numero("sodio"), numero("calcio"), numero("ferro"),
-                numero("zinco"), numero("potassio"), numero("vitc"), numero("vita"),
-            ),
+            micros100 = Nutriente.entries.fold(
+                Micros(
+                    numero("fibra"), numero("acucar"), numero("sodio"), numero("calcio"), numero("ferro"),
+                    numero("zinco"), numero("potassio"), numero("vitc"), numero("vita"),
+                ),
+            ) { m, n -> n.com(m, numero(n.coluna)) },
             pedeAgua = o.optBoolean("agua"),
             porcaoG = o.optDouble("porcao_g", Double.NaN).takeIf { !it.isNaN() },
             porcaoNome = texto("porcao_nome"),
