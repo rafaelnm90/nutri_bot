@@ -4621,10 +4621,18 @@ object Receita {
         val peso = pesoProntoG?.takeIf { it > 0 } ?: ingredientes.sumOf { it.second }
         val f = 100 / peso
         val acucares = ingredientes.map { (a, g) -> Acucar.por100(a)?.let { it * g / 100 } }
-        val micros = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
+        val somados = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
+        val kcal = ingredientes.sumOf { (a, g) -> a.kcal(g) }
+        // Sem o dado em ingredientes que pesam nas calorias, a receita fica sem ele: um só com o
+        // zero informado (o arroz, o azeite) faria a soma parecer completa, e o resumo diria que
+        // faltou B12 num dia de frango, de que a tabela não tem o dado.
+        val micros = Nutriente.entries.fold(somados) { m, n ->
+            val sem = ingredientes.filter { (a, _) -> n.ler(a.micros100) == 0.0 }.sumOf { (a, g) -> a.kcal(g) }
+            if (sem > kcal * PARTE_SEM_DADO) n.com(m, 0.0) else m
+        }
         return Alimento(
             nome = nome.trim(),
-            kcal100 = ingredientes.sumOf { (a, g) -> a.kcal(g) } * f,
+            kcal100 = kcal * f,
             prot100 = ingredientes.sumOf { (a, g) -> a.prot(g) } * f,
             carb100 = ingredientes.sumOf { (a, g) -> a.carb(g) } * f,
             gord100 = ingredientes.sumOf { (a, g) -> a.gord(g) } * f,
