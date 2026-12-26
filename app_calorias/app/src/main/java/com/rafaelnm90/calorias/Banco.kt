@@ -45,7 +45,8 @@ class Banco private constructor(contexto: Context) :
                 origem TEXT NOT NULL,
                 criado_em INTEGER NOT NULL,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
         db.execSQL("CREATE INDEX registros_dia ON registros(dia)")
         db.execSQL(
@@ -63,7 +64,8 @@ class Banco private constructor(contexto: Context) :
                 origem TEXT NOT NULL,
                 nomes_antigos TEXT,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
         db.execSQL("CREATE TABLE agua (dia TEXT PRIMARY KEY, ml INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE jejum (id INTEGER PRIMARY KEY AUTOINCREMENT, inicio INTEGER NOT NULL, fim INTEGER)")
@@ -95,7 +97,8 @@ class Banco private constructor(contexto: Context) :
                 $COLUNAS_MICROS,
                 origem TEXT NOT NULL,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
     }
 
@@ -125,6 +128,7 @@ class Banco private constructor(contexto: Context) :
                 Nutriente.entries.forEach {
                     db.execSQL("ALTER TABLE $tabela ADD COLUMN ${it.coluna} REAL NOT NULL DEFAULT 0")
                 }
+                db.execSQL("ALTER TABLE $tabela ADD COLUMN $COLUNA_INCOMPLETOS")
             }
         }
     }
@@ -576,6 +580,7 @@ class Banco private constructor(contexto: Context) :
         origem = texto("origem"),
         adocado = getInt(getColumnIndexOrThrow("adocado")) == 1,
         faltaSal = getInt(getColumnIndexOrThrow("falta_sal")) == 1,
+        incompletos = incompletosDeTexto(textoOuNulo("incompletos")),
     )
 
     private fun ContentValues.putAlimento(a: Alimento) {
@@ -598,6 +603,7 @@ class Banco private constructor(contexto: Context) :
         put("origem", a.origem)
         put("adocado", if (a.adocado) 1 else 0)
         put("falta_sal", if (a.faltaSal) 1 else 0)
+        put("incompletos", incompletosEmTexto(a.incompletos))
     }
 
     private fun nomesDe(texto: String?): List<String> = texto?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
@@ -637,6 +643,9 @@ class Banco private constructor(contexto: Context) :
 
         /** Receita sem o sal do preparo (ver Sodio.receitaSemSal). */
         private const val COLUNA_FALTA_SAL = "falta_sal INTEGER NOT NULL DEFAULT 0"
+
+        /** Os nutrientes incompletos de uma receita (ver Alimento.incompletos). */
+        private const val COLUNA_INCOMPLETOS = "incompletos TEXT NOT NULL DEFAULT ''"
 
         @Volatile
         private var unico: Banco? = null

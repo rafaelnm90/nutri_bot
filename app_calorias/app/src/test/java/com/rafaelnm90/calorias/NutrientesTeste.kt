@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,17 +51,42 @@ class NutrientesTeste {
         Nutriente.entries.forEach { assertEquals(it.name, it.ler(todos), it.ler(volta.micros100), 1e-9) }
     }
 
+    // O óleo não tem o selênio na tabela, e a castanha-do-brasil tem de sobra.
+    private val castanha = Alimento("Castanha", 643.0, 14.5, 15.1, 63.5, Micros(selenio = 1917.0))
+    private val oleo = Alimento("Óleo", 884.0, 0.0, 0.0, 100.0)
+    private val mix = Receita.montar("Mix", listOf(castanha to 30.0, oleo to 40.0), null, 1)
+
     @Test
-    fun aReceitaSemODadoNumIngredienteQuePesaFicaSemEle() {
-        // O frango cru não tem B12 na tabela; o arroz traz o zero informado.
-        val frango = Alimento("Frango cru", 119.0, 21.5, 0.0, 3.0, Micros(magnesio = 27.0))
-        val arroz = Alimento("Arroz cru", 358.0, 7.2, 78.8, 0.3, Micros(magnesio = 30.0, vitaminaB12 = ZERO_INFORMADO))
-        val receita = Receita.montar("Frango com arroz", listOf(frango to 500.0, arroz to 150.0), 900.0, 3)
-        assertEquals(0.0, receita.micros100.vitaminaB12, 0.0)
-        assertTrue(receita.micros100.magnesio > 0)
-        // Um ingrediente sem o dado que quase não pesa nas calorias não apaga o da receita.
+    fun aReceitaSemODadoNumIngredienteQuePesaGuardaOMinimoEMarca() {
+        assertEquals(1917.0 * 30 / 70, mix.micros100.selenio, 1e-6)
+        assertTrue(Nutriente.SELENIO in mix.incompletos)
+        // Um ingrediente sem o dado que quase não pesa nas calorias não marca a receita.
+        val arroz = Alimento("Arroz cru", 358.0, 7.2, 78.8, 0.3, Micros(vitaminaB12 = ZERO_INFORMADO))
         val tempero = Alimento("Tempero", 20.0, 0.0, 4.0, 0.0)
-        val arrozTemperado = Receita.montar("Arroz", listOf(arroz to 100.0, tempero to 10.0), 250.0, 2)
-        assertTrue(arrozTemperado.micros100.vitaminaB12 > 0)
+        val receita = Receita.montar("Arroz", listOf(arroz to 100.0, tempero to 10.0), 250.0, 2)
+        assertFalse(Nutriente.VITAMINA_B12 in receita.incompletos)
+        // Numa receita dentro de outra, a marca vai junto.
+        assertTrue(Nutriente.SELENIO in Receita.montar("Outra", listOf(mix to 100.0), null, 1).incompletos)
+    }
+
+    @Test
+    fun noDiaAReceitaIncompletaContaComoSemODadoSemPerderOQueSeSabe() {
+        val selenio = MetasNutrientes.de(Perfil(sexo = Sexo.MASCULINO, anoNascimento = 1990, alturaCm = 175.0, pesoKg = 80.0), 2026)
+            .first { it.nutriente == Nutriente.SELENIO }
+        fun comeu(a: Alimento, gramas: Double) = Registro(0, "2026-12-26", Refeicao.LANCHES, a, gramas)
+        // Só a receita no dia: o total é o mínimo, e o dia não pode dizer que faltou.
+        assertTrue(faltaDadoNoDia(selenio, listOf(comeu(mix, 10.0))))
+        // Uma porção pequena num dia com o dado: o selênio dela conta, sem ❔.
+        val arroz = Alimento("Arroz cozido", 128.0, 2.5, 28.0, 0.2, Micros(selenio = 0.4))
+        val dia = listOf(comeu(arroz, 600.0), comeu(mix, 10.0))
+        assertFalse(faltaDadoNoDia(selenio, dia))
+        assertTrue(selenio.ok(selenio.ler(dia.somarMicros())))
+    }
+
+    @Test
+    fun aReceitaIncompletaVoltaDoRascunhoMarcada() {
+        val volta = Rascunho.itensDeTexto(Rascunho.itensParaTexto(listOf(mix to 100.0))).single().first
+        assertEquals(mix.incompletos, volta.incompletos)
+        assertEquals(mix.incompletos, incompletosDeTexto(incompletosEmTexto(mix.incompletos)))
     }
 }

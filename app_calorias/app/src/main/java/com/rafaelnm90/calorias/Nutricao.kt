@@ -118,6 +118,15 @@ enum class Nutriente(
         { it.vitaminaE }, { m, v -> m.copy(vitaminaE = v) }),
 }
 
+/** [Alimento.incompletos] como o banco e o rascunho guardam: as colunas, separadas por vírgula. */
+fun incompletosEmTexto(incompletos: Set<Nutriente>): String =
+    Nutriente.entries.filter { it in incompletos }.joinToString(",") { it.coluna }
+
+fun incompletosDeTexto(texto: String?): Set<Nutriente> {
+    val colunas = texto.orEmpty().split(',').toSet()
+    return Nutriente.entries.filterTo(mutableSetOf()) { it.coluna in colunas }
+}
+
 /** Um alimento com os valores de 100 g. A quantidade comida fica no Registro. */
 data class Alimento(
     val nome: String,
@@ -139,6 +148,11 @@ data class Alimento(
     val adocado: Boolean = false,
     /** Receita com comida que se cozinha e sem sal entre os ingredientes: o sódio sai baixo. */
     val faltaSal: Boolean = false,
+    /**
+     * Numa receita: os nutrientes cuja soma é só o mínimo, porque ingredientes que pesam nas
+     * calorias não têm o dado. No dia, contam como sem o dado.
+     */
+    val incompletos: Set<Nutriente> = emptySet(),
 ) {
     fun kcal(gramas: Double) = kcal100 * gramas / 100
     fun prot(gramas: Double) = prot100 * gramas / 100
@@ -618,10 +632,13 @@ fun situacaoDoNutriente(
 /** Acima dessa parte das calorias do dia sem o dado, um total baixo não quer dizer que faltou. */
 const val PARTE_SEM_DADO = 0.25
 
+/** Sem o dado do nutriente, ou só com parte dele (uma receita incompleta). */
+private fun semDado(n: Nutriente, a: Alimento) = n.ler(a.micros100) == 0.0 || n in a.incompletos
+
 /** Se falta o dado deste nutriente em alimentos que somam mais de [PARTE_SEM_DADO] do dia. */
 fun faltaDadoNoDia(m: MetaNutriente, registros: List<Registro>): Boolean {
     val n = m.nutriente ?: return false
-    val sem = registros.filter { n.ler(it.alimento.micros100) == 0.0 }.sumOf { it.kcal }
+    val sem = registros.filter { semDado(n, it.alimento) }.sumOf { it.kcal }
     return sem > registros.sumOf { it.kcal } * PARTE_SEM_DADO
 }
 
@@ -4621,14 +4638,12 @@ object Receita {
         val peso = pesoProntoG?.takeIf { it > 0 } ?: ingredientes.sumOf { it.second }
         val f = 100 / peso
         val acucares = ingredientes.map { (a, g) -> Acucar.por100(a)?.let { it * g / 100 } }
-        val somados = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
+        val micros = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
         val kcal = ingredientes.sumOf { (a, g) -> a.kcal(g) }
-        // Sem o dado em ingredientes que pesam nas calorias, a receita fica sem ele: um só com o
-        // zero informado (o arroz, o azeite) faria a soma parecer completa, e o resumo diria que
-        // faltou B12 num dia de frango, de que a tabela não tem o dado.
-        val micros = Nutriente.entries.fold(somados) { m, n ->
-            val sem = ingredientes.filter { (a, _) -> n.ler(a.micros100) == 0.0 }.sumOf { (a, g) -> a.kcal(g) }
-            if (sem > kcal * PARTE_SEM_DADO) n.com(m, 0.0) else m
+        // Sem o dado em ingredientes que pesam nas calorias, a soma é só o mínimo: fica marcada, e o
+        // resumo não diz que faltou B12 num dia de frango, de que a tabela não tem o dado.
+        val incompletos = Nutriente.entries.filterTo(mutableSetOf()) { n ->
+            ingredientes.filter { (a, _) -> semDado(n, a) }.sumOf { (a, g) -> a.kcal(g) } > kcal * PARTE_SEM_DADO
         }
         return Alimento(
             nome = nome.trim(),
@@ -4643,6 +4658,7 @@ object Receita {
             origem = if (acucares.any { it == null }) ORIGEM_RECEITA_INCOMPLETA else ORIGEM_RECEITA,
             adocado = ingredientes.any { (a, _) -> Jornada.adoca(a) },
             faltaSal = Sodio.receitaSemSal(ingredientes) || ingredientes.any { (a, _) -> Sodio.semDado(a) },
+            incompletos = incompletos,
         )
     }
 }
@@ -4673,6 +4689,7 @@ object Rascunho {
             .put("calcio", m.calcio).put("ferro", m.ferro).put("zinco", m.zinco).put("potassio", m.potassio)
             .put("vitc", m.vitaminaC).put("vita", m.vitaminaA).put("agua", a.pedeAgua).put("origem", a.origem)
             .put("adocado", a.adocado).put("falta_sal", a.faltaSal)
+            .put("incompletos", incompletosEmTexto(a.incompletos))
         Nutriente.entries.forEach { o.put(it.coluna, it.ler(m)) }
         a.porcaoG?.let { o.put("porcao_g", it) }
         a.porcaoNome?.let { o.put("porcao_nome", it) }
@@ -4704,6 +4721,7 @@ object Rascunho {
             categoria = texto("categoria"),
             adocado = o.optBoolean("adocado"),
             faltaSal = o.optBoolean("falta_sal"),
+            incompletos = incompletosDeTexto(texto("incompletos")),
         )
     }
 
