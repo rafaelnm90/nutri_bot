@@ -917,7 +917,7 @@ private fun GrupoDeNutrientes(
             add("❔ Falta o dado de parte do que você comeu: o total real pode ser maior.")
         }
         if (doGrupo.any { it.second == SituacaoNutriente.SO_INFORMA }) {
-            add("☀️ A maior parte da vitamina D vem do sol; a comida só completa.")
+            add("☀️ A vitamina D não entra na conta: a maior parte vem do sol, e a comida só completa.")
         }
     }
     if (notas.isNotEmpty()) {

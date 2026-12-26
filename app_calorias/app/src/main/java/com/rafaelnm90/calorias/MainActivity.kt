@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,6 +121,9 @@ fun App() {
     var montandoJornada by rememberSaveable { mutableStateOf(false) }
     // Guardada aqui para o Diário não voltar ao topo depois de adicionar.
     val listaDoDiario = rememberLazyListState()
+    // E os quadros abertos nele, que continuam abertos depois de outra tela. Nos Ajustes, não:
+    // "Sair sem salvar" tem de descartar o digitado.
+    val guardadas = rememberSaveableStateHolder()
     // Ajustes com algo não salvo: trocar de aba pergunta antes de jogar fora.
     var ajustesPendentes by remember { mutableStateOf(false) }
     var saindoPara by remember { mutableStateOf<Aba?>(null) }
@@ -235,17 +239,19 @@ fun App() {
         // entre o teclado e o que fica acima dele.
         Box(Modifier.padding(margens).consumeWindowInsets(margens)) {
             when (aba) {
-                Aba.DIARIO -> DiarioTela(
-                    dia = dia,
-                    aoMudarDia = { dia = it },
-                    aoAdicionar = {
-                        diaDaAdicao = dia
-                        adicionandoEm = it
-                    },
-                    aoAbrirAjustes = { aba = Aba.AJUSTES },
-                    aoMontarJornada = { montandoJornada = true },
-                    lista = listaDoDiario,
-                )
+                Aba.DIARIO -> guardadas.SaveableStateProvider("diario") {
+                    DiarioTela(
+                        dia = dia,
+                        aoMudarDia = { dia = it },
+                        aoAdicionar = {
+                            diaDaAdicao = dia
+                            adicionandoEm = it
+                        },
+                        aoAbrirAjustes = { aba = Aba.AJUSTES },
+                        aoMontarJornada = { montandoJornada = true },
+                        lista = listaDoDiario,
+                    )
+                }
                 Aba.PESO -> PesoTela(
                     aoAbrirAjustes = {
                         abrirPerfil = true
@@ -254,7 +260,11 @@ fun App() {
                     hojeTexto = ultimoHoje,
                 )
                 Aba.AJUSTES -> AjustesTela(
-                    aoMontarJornada = { montandoJornada = true },
+                    // O "Definir" já foi usado: voltar da jornada não abre o Perfil de novo.
+                    aoMontarJornada = {
+                        abrirPerfil = false
+                        montandoJornada = true
+                    },
                     aoPendencia = { ajustesPendentes = it },
                     abrirPerfil = abrirPerfil,
                 )

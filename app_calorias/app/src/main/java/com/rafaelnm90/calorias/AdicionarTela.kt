@@ -498,16 +498,20 @@ fun AdicionarTela(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        // "Desfazer" ao lado do que ele desfaz; junto do "Pronto", a contagem quebraria em duas.
                         if (ultimos.isNotEmpty()) {
-                            Text(
-                                "✓ $ultimoNome",
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "✓ $ultimoNome",
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                TextButton(onClick = { desfazer() }) { Text("Desfazer") }
+                            }
                         }
                     }
-                    if (ultimos.isNotEmpty()) TextButton(onClick = { desfazer() }) { Text("Desfazer") }
                     Button(onClick = aoVoltar) { Text("Pronto") }
                 }
             }
