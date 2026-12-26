@@ -95,9 +95,13 @@ SEM_NA_TACO = {
     "Charuto, de repolho": {"cobre"},
     "Chocolate, ao leite": {"vitamina_b6"},
     "Cocada branca": {"fosforo"},
+    "Farinha, de mandioca, torrada": {"vitamina_b6"},
     "Leite, condensado": {"vitamina_b6"},
     "Mamão, Formosa, cru": {"cobre"},
+    "Nabo, cru": {"manganes"},
     "Paçoca, amendoim": {"vitamina_b6"},
+    "Quibe, assado": {"cobre"},
+    "Quibebe": {"cobre"},
     "Repolho, roxo, cru": {"cobre"},
     "Shoyu": {"vitamina_b1"},
 }
