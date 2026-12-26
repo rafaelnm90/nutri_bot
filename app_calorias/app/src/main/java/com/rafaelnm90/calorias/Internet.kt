@@ -1,6 +1,5 @@
 package com.rafaelnm90.calorias
 
-import android.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -15,6 +14,7 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
+import java.util.Base64
 
 /*
  * As consultas do app pela internet: o Gemini (alimentos de uma foto ou
@@ -76,21 +76,45 @@ object Gemini {
     /** Envio do pedido; o teste troca por um que imita as falhas de rede. */
     internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
-    private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
-{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "agua_extra_ml": 0}]}
+    /** [doTopo] e [doItem] são os campos a mais do exemplo, que só a foto tem. */
+    private fun formatoDosItens(doTopo: String = "", doItem: String = "") = """Responda só com JSON, neste formato:
+{"e_comida": true, "resposta": "",$doTopo "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "magnesio_mg": 6, "fosforo_mg": 40, "manganes_mg": 0.5, "cobre_mg": 0.1, "selenio_mcg": 11, "vitamina_b1_mg": 0.02, "vitamina_b2_mg": 0.01, "niacina_mg": 0.6, "vitamina_b6_mg": 0.08, "folato_mcg": 5, "vitamina_b12_mcg": 0, "vitamina_d_mcg": 0, "vitamina_e_mg": 0.1, "agua_extra_ml": 0$doItem}]}
 Os valores são da quantidade do item (não de 100 g). Use nomes curtos em português.
 Use como referência a Tabela Brasileira de Composição de Alimentos (TACO) e, para produtos
 industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alimento cozido.
 "acucar" é só o açúcar livre: o adicionado, o mel, o xarope e o de suco; fruta inteira, verdura,
 leite e iogurte natural são 0. No "sodio_mg" da comida preparada, conte o sal do preparo (a TACO não conta).
+Preencha todos os minerais e vitaminas, com a sua melhor estimativa; 0 só quando o alimento não tem.
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
+
+    private val FORMATO_ITENS = formatoDosItens()
+
+    private val FORMATO_DA_FOTO = formatoDosItens(
+        doTopo = " \"balanca_g\": 0, \"recipiente_g\": 0, \"observacao\": \"\",",
+        doItem = ", \"na_balanca\": true",
+    )
 
     /** Só na foto e na descrição: na correção de um item, os outros já estão na lista. */
     private const val REGRA_DO_PREPARO =
         """Óleo, azeite, manteiga, molho e açúcar do preparo ou servidos junto, quando o alimento não os
 traz no valor (arroz, feijão, salada, café): itens à parte, com uma quantidade comum (ex.: "Óleo
 do preparo", 5 g), para a pessoa tirar o que não teve. Nos fritos, o valor já inclui o óleo."""
+
+    /** Só na foto: tudo o que aparece nela conta, principalmente o visor de uma balança. */
+    private const val REGRA_DA_BALANCA =
+        """Antes de estimar, olhe a foto inteira: a comida, o recipiente, os talheres, os copos, as
+embalagens, os rótulos, a mesa e, principalmente, se há uma balança com o visor à vista. O número de
+um visor legível é o peso de verdade e vale mais que o seu olho.
+Junto de "itens", devolva:
+"balanca_g": o número do visor em gramas (converta kg), só o número; 0 se não houver balança legível;
+"recipiente_g": se o prato, a tigela ou o copo está em cima da balança e o número parece incluir o
+peso dele, o peso estimado do recipiente vazio; se a balança foi zerada com ele, 0;
+"observacao": uma frase curta sobre o que da foto você usou (ex.: "A balança marca 532 g; tirei 380 g
+do prato").
+Em cada item, "na_balanca": true se ele está sobre a balança (o óleo e os molhos do preparo também) e
+false se está fora dela. Sem balança na foto, true em todos. Com balança, as gramas dos itens sobre
+ela somam "balanca_g" menos "recipiente_g"."""
 
     private const val TEXTO_SIMPLES =
         "Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e alguns emojis."
@@ -110,9 +134,11 @@ CENÁRIO 2, embalagem com tabela nutricional visível: leia os valores da tabela
 CENÁRIO 3, não é comida (ou é só um código de barras): "e_comida": false, "itens": [] e, em "resposta",
 um comentário curto e amigável.
 
+$REGRA_DA_BALANCA
+
 $REGRA_DO_PREPARO
 
-$FORMATO_ITENS""",
+$FORMATO_DA_FOTO""",
             jpeg,
             json = true,
         )
@@ -137,23 +163,22 @@ $FORMATO_ITENS""",
     )
 
     /** Corrige um item da revisão pelo que a pessoa escreveu ("não foi pão de queijo, foi pão de leite"). */
-    suspend fun corrigirItem(chave: String, item: ItemEstimado, correcao: String): RespostaIa = LeitorIa.ler(
-        pedir(
-            chave,
-            """Você é um nutricionista experiente ajudando a preencher um diário alimentar no Brasil.
+    suspend fun corrigirItem(chave: String, item: ItemEstimado, correcao: String): RespostaIa =
+        LeitorIa.ler(pedir(chave, textoCorrecao(item, correcao), null, json = true))
+
+    /** O pedido da correção de um item, à parte para o teste conferir o texto. */
+    fun textoCorrecao(item: ItemEstimado, correcao: String): String =
+        """Você é um nutricionista experiente ajudando a preencher um diário alimentar no Brasil.
 Um item foi estimado assim: ${item.nome}, ${item.gramas.toInt()} g, ${item.kcal.toInt()} kcal.
 A pessoa corrigiu: "${aspas(correcao)}"
 
 Entenda a troca de alimento ou o ajuste de quantidade (ex.: "não foi pão de queijo e sim pão de leite",
 "não foi 80 g e sim 100 g", "eram 2 pedaços", "foi frito e não assado") e devolva o item corrigido, com gramas,
 calorias e nutrientes recalculados. Se a correção pedir mais de um item, devolva todos.
+Se a correção não falar de quantidade, mantenha os ${item.gramas.toInt()} g (somando, se virarem vários itens).
 Não acrescente óleo nem acompanhamentos que a correção não pediu: os outros itens do prato já estão na lista.
 
-$FORMATO_ITENS""",
-            null,
-            json = true,
-        )
-    )
+$FORMATO_ITENS"""
 
     /**
      * [evitar]: o que a pessoa tirou da alimentação na jornada de hábitos
@@ -330,7 +355,8 @@ Responda só com JSON:
                         "inline_data",
                         JSONObject()
                             .put("mime_type", "image/jpeg")
-                            .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP)),
+                            // O Base64 do Java: o do Android não roda nos testes das regras.
+                            .put("data", Base64.getEncoder().encodeToString(jpeg)),
                     )
                 )
             }
@@ -463,9 +489,9 @@ object OpenFoodFacts {
         val raiz = JSONObject(json)
         if (raiz.optInt("status", 0) != 1) return null
         val produto = raiz.optJSONObject("product") ?: return null
-        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        val nome = produto.texto("product_name_pt").ifBlank { produto.texto("product_name") }
         if (nome.isBlank()) return null
-        return nomeComMarca(nome, produto.optString("brands"))
+        return nomeComMarca(nome, produto.texto("brands"))
     }
 
     /**
@@ -503,7 +529,7 @@ object OpenFoodFacts {
             if (kj.isNaN()) return null
             kcal = kj / 4.184
         }
-        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        val nome = produto.texto("product_name_pt").ifBlank { produto.texto("product_name") }
             .ifBlank { "Produto $codigo" }
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
         // Sódio 0 na base é informado; sem o campo, ele é desconhecido.
@@ -512,26 +538,31 @@ object OpenFoodFacts {
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
         return Alimento(
-            nome = nomeComMarca(nome, produto.optString("brands")),
+            nome = nomeComMarca(nome, produto.texto("brands")),
             kcal100 = kcal,
             prot100 = n.zeroSeFaltar("proteins_100g"),
             carb100 = n.zeroSeFaltar("carbohydrates_100g"),
             gord100 = n.zeroSeFaltar("fat_100g"),
             // A base guarda minerais e vitaminas em gramas.
-            micros100 = Micros(
-                fibra = n.zeroSeFaltar("fiber_100g"),
-                acucar = n.zeroSeFaltar("sugars_100g"),
-                sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
-                calcio = n.zeroSeFaltar("calcium_100g") * 1000,
-                ferro = n.zeroSeFaltar("iron_100g") * 1000,
-                zinco = n.zeroSeFaltar("zinc_100g") * 1000,
-                potassio = n.zeroSeFaltar("potassium_100g") * 1000,
-                vitaminaC = n.zeroSeFaltar("vitamin-c_100g") * 1000,
-                vitaminaA = n.zeroSeFaltar("vitamin-a_100g") * 1_000_000,
-            ),
+            micros100 = Nutriente.entries.fold(
+                Micros(
+                    fibra = n.zeroSeFaltar("fiber_100g"),
+                    acucar = n.zeroSeFaltar("sugars_100g"),
+                    sodio = if (sodioG.isNaN() || sodioG < 0) 0.0 else zeroInformado(sodioG * 1000),
+                    calcio = n.zeroSeFaltar("calcium_100g") * 1000,
+                    ferro = n.zeroSeFaltar("iron_100g") * 1000,
+                    zinco = n.zeroSeFaltar("zinc_100g") * 1000,
+                    potassio = n.zeroSeFaltar("potassium_100g") * 1000,
+                    vitaminaC = n.zeroSeFaltar("vitamin-c_100g") * 1000,
+                    vitaminaA = n.zeroSeFaltar("vitamin-a_100g") * 1_000_000,
+                ),
+            ) { m, x ->
+                val g = n.optDouble("${x.chaveOff}_100g", Double.NaN)
+                x.com(m, if (g.isNaN() || g < 0) 0.0 else zeroInformado(g * x.fatorOff))
+            },
             pedeAgua = bebidaQuePedeAgua || Bebidas.pedeAgua(nome),
             porcaoG = porcao.takeIf { !it.isNaN() && it > 0 },
-            porcaoNome = produto.optString("serving_size").ifBlank { null },
+            porcaoNome = produto.texto("serving_size").ifBlank { null },
             origem = ORIGEM_OFF,
             codigoBarras = codigo,
         )

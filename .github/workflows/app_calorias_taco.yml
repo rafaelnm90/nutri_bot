@@ -1,7 +1,7 @@
 # App de calorias (pasta app_calorias): baixa a tabela TACO oficial
 # (NEPA/UNICAMP), gera o assets/taco.json e grava no branch "app-calorias-taco",
-# de onde ele entra no app por um PR. Roda quando o script muda na main, ou à mão
-# (sempre na main: o branch nasce do branch em que roda).
+# de onde ele entra no app por um PR. Roda quando o script, o mapa do IBGE ou a lista dos
+# vegetais mudam na main, ou à mão (sempre na main: o branch nasce do branch em que roda).
 name: "App Calorias: TACO"
 
 on:
@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths:
       - app_calorias/ferramentas/gerar_taco.py
+      - app_calorias/ferramentas/nutrientes_mapa.tsv
+      - app_calorias/ferramentas/vegetais.txt
       - .github/workflows/app_calorias_taco.yml
 
 permissions:

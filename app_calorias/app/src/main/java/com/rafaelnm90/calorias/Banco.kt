@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class Jejum(val id: Long, val inicio: Long, val fim: Long?)
 
 class Banco private constructor(contexto: Context) :
-    SQLiteOpenHelper(contexto, "calorias.db", null, 5) {
+    SQLiteOpenHelper(contexto, "calorias.db", null, 6) {
 
     private val _versao = MutableStateFlow(0)
 
@@ -45,7 +45,8 @@ class Banco private constructor(contexto: Context) :
                 origem TEXT NOT NULL,
                 criado_em INTEGER NOT NULL,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
         db.execSQL("CREATE INDEX registros_dia ON registros(dia)")
         db.execSQL(
@@ -63,7 +64,8 @@ class Banco private constructor(contexto: Context) :
                 origem TEXT NOT NULL,
                 nomes_antigos TEXT,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
         db.execSQL("CREATE TABLE agua (dia TEXT PRIMARY KEY, ml INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE jejum (id INTEGER PRIMARY KEY AUTOINCREMENT, inicio INTEGER NOT NULL, fim INTEGER)")
@@ -95,7 +97,8 @@ class Banco private constructor(contexto: Context) :
                 $COLUNAS_MICROS,
                 origem TEXT NOT NULL,
                 $COLUNA_ADOCADO,
-                $COLUNA_FALTA_SAL)"""
+                $COLUNA_FALTA_SAL,
+                $COLUNA_INCOMPLETOS)"""
         )
     }
 
@@ -116,6 +119,16 @@ class Banco private constructor(contexto: Context) :
             tabelas.forEach {
                 db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_ADOCADO")
                 db.execSQL("ALTER TABLE $it ADD COLUMN $COLUNA_FALTA_SAL")
+            }
+        }
+        if (antiga < 6) {
+            // Antes da versão 3 não havia "salvas": o criarSalvas acima já a fez com as colunas.
+            val tabelas = listOfNotNull("registros", "meus_alimentos", "salvas".takeIf { antiga >= 3 })
+            tabelas.forEach { tabela ->
+                Nutriente.entries.forEach {
+                    db.execSQL("ALTER TABLE $tabela ADD COLUMN ${it.coluna} REAL NOT NULL DEFAULT 0")
+                }
+                db.execSQL("ALTER TABLE $tabela ADD COLUMN $COLUNA_INCOMPLETOS")
             }
         }
     }
@@ -550,21 +563,24 @@ class Banco private constructor(contexto: Context) :
         prot100 = real("prot100"),
         carb100 = real("carb100"),
         gord100 = real("gord100"),
-        micros100 = Micros(
-            fibra = real("fibra100"),
-            acucar = real("acucar100"),
-            sodio = real("sodio100"),
-            calcio = real("calcio100"),
-            ferro = real("ferro100"),
-            zinco = real("zinco100"),
-            potassio = real("potassio100"),
-            vitaminaC = real("vitc100"),
-            vitaminaA = real("vita100"),
-        ),
+        micros100 = Nutriente.entries.fold(
+            Micros(
+                fibra = real("fibra100"),
+                acucar = real("acucar100"),
+                sodio = real("sodio100"),
+                calcio = real("calcio100"),
+                ferro = real("ferro100"),
+                zinco = real("zinco100"),
+                potassio = real("potassio100"),
+                vitaminaC = real("vitc100"),
+                vitaminaA = real("vita100"),
+            ),
+        ) { m, n -> n.com(m, real(n.coluna)) },
         pedeAgua = getInt(getColumnIndexOrThrow("pede_agua")) == 1,
         origem = texto("origem"),
         adocado = getInt(getColumnIndexOrThrow("adocado")) == 1,
         faltaSal = getInt(getColumnIndexOrThrow("falta_sal")) == 1,
+        incompletos = incompletosDeTexto(textoOuNulo("incompletos")),
     )
 
     private fun ContentValues.putAlimento(a: Alimento) {
@@ -582,10 +598,12 @@ class Banco private constructor(contexto: Context) :
         put("potassio100", a.micros100.potassio)
         put("vitc100", a.micros100.vitaminaC)
         put("vita100", a.micros100.vitaminaA)
+        Nutriente.entries.forEach { put(it.coluna, it.ler(a.micros100)) }
         put("pede_agua", if (a.pedeAgua) 1 else 0)
         put("origem", a.origem)
         put("adocado", if (a.adocado) 1 else 0)
         put("falta_sal", if (a.faltaSal) 1 else 0)
+        put("incompletos", incompletosEmTexto(a.incompletos))
     }
 
     private fun nomesDe(texto: String?): List<String> = texto?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
@@ -608,7 +626,7 @@ class Banco private constructor(contexto: Context) :
     companion object {
 
         /** Valores de 100 g além dos macros, e se a bebida pede água extra. */
-        private const val COLUNAS_MICROS = """fibra100 REAL NOT NULL DEFAULT 0,
+        private val COLUNAS_MICROS = """fibra100 REAL NOT NULL DEFAULT 0,
                 acucar100 REAL NOT NULL DEFAULT 0,
                 sodio100 REAL NOT NULL DEFAULT 0,
                 calcio100 REAL NOT NULL DEFAULT 0,
@@ -617,6 +635,7 @@ class Banco private constructor(contexto: Context) :
                 potassio100 REAL NOT NULL DEFAULT 0,
                 vitc100 REAL NOT NULL DEFAULT 0,
                 vita100 REAL NOT NULL DEFAULT 0,
+                ${Nutriente.entries.joinToString(", ") { "${it.coluna} REAL NOT NULL DEFAULT 0" }},
                 pede_agua INTEGER NOT NULL DEFAULT 0"""
 
         /** Receita feita com açúcar, mel ou parecidos (ver Jornada.adoca). */
@@ -624,6 +643,9 @@ class Banco private constructor(contexto: Context) :
 
         /** Receita sem o sal do preparo (ver Sodio.receitaSemSal). */
         private const val COLUNA_FALTA_SAL = "falta_sal INTEGER NOT NULL DEFAULT 0"
+
+        /** Os nutrientes incompletos de uma receita (ver Alimento.incompletos). */
+        private const val COLUNA_INCOMPLETOS = "incompletos TEXT NOT NULL DEFAULT ''"
 
         @Volatile
         private var unico: Banco? = null

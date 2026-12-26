@@ -74,6 +74,101 @@ def testar_vitamina_a_cai_no_re_e_no_retinol():
     assert [a["vitamina_a"] for a in alimentos[:3]] == [56.9, 10.0, 90.0], alimentos[:3]
 
 
+def testar_nutrientes_sem_dado_ficam_de_fora():
+    # Duas colunas a mais: magnésio e niacina (a vitamina B3).
+    extras = [["", ""], ["Magnésio", "Niacina"], ["(mg)", "(mg)"], ["", ""]]
+    linhas = [list(l) + (extras[i] if i < 4 else [1, 2]) for i, l in enumerate(linhas_de_teste())]
+    linhas[4][-2:] = ["Tr", "*"]
+    linhas[5][-2:] = ["NA", ""]
+    alimentos = gerar_taco.ler_planilha(planilha(linhas))
+    assert alimentos[0]["magnesio"] == 0.0 and "vitamina_b3" not in alimentos[0], alimentos[0]
+    assert alimentos[1]["magnesio"] == 0.0 and "vitamina_b3" not in alimentos[1], alimentos[1]
+    assert alimentos[2]["magnesio"] == 1.0 and alimentos[2]["vitamina_b3"] == 2.0, alimentos[2]
+
+
+def planilha_do_ibge(linhas):
+    titulos = ["CÓDIGO DO ALIMENTO ", "DESCRIÇÃO DO ALIMENTO", "CÓDIGO            DA PREPARAÇÃO ",
+               "DESCRIÇÃO DA PREPARAÇÃO", "REFE      RÊNCIA", "MAGNÉSIO (mg)", "MANGANÊS (mg)", "FÓSFORO (mg)", "COBRE (mg)",
+               "SELÊNIO (mcg)", "TIAMINA (VITAMINA B1) (mg)", "RIBOFLAVINA (VITAMINA B2) (mg)",
+               "NIACINA (VITAMINA B3) (mg)", "EQUIVALENTE DE NIACINA (VITAMINA B3) (mg)",
+               "PIRIDOXINA (VITAMINA B6) (mg)", "COBALAMINA (VITAMINA B12) (mcg)",
+               "FOLATO (EQUIVALENTE DIETÉTICO DE FOLATO) (mcg)", "VITAMINA D (CALCIFEROL) (mcg)",
+               "VITAMINA E (TOTAL DE ALPHA-TOCOPHEROL) (mg)"]
+    return planilha([["TABELA DE COMPOSIÇÃO"] + [""] * 18, titulos] + linhas)
+
+
+def testar_o_ibge_completa_so_o_que_falta():
+    ibge = gerar_taco.ler_ibge(planilha_do_ibge(
+        [[6300101, "ARROZ (POLIDO)", 99, "NAO SE APLICA", 2, 2.2, "-", 17, 0.01, 7.5, "-", "-", 0.5, 9.9,
+          "-", 0, 58, "-", 0.04]],
+    ))
+    nome, valores = ibge[(6300101, 99)]
+    assert nome == "ARROZ (POLIDO)" and "manganes" not in valores and valores["vitamina_b3"] == 0.5, valores
+    assert valores["vitamina_b12"] == 0.0 and "vitamina_d" not in valores, valores
+    alimentos = [{"nome": "Arroz, tipo 1, cozido", "magnesio": 1.0}]
+    mapa = gerar_taco.ler_mapa("Arroz, tipo 1, cozido\t6300101\t99\tARROZ (POLIDO)\tNAO SE APLICA\n")
+    gerar_taco.completar(alimentos, ibge, mapa)
+    assert alimentos[0]["magnesio"] == 1.0 and alimentos[0]["selenio"] == 7.5, alimentos[0]
+    sem_selenio = [{"nome": "Óleo, de soja"}]
+    linha = "Óleo, de soja\t6300101\t99\tARROZ (POLIDO)\tNAO SE APLICA\tselenio\n"
+    gerar_taco.completar(sem_selenio, ibge, gerar_taco.ler_mapa(linha))
+    assert "selenio" not in sem_selenio[0] and sem_selenio[0]["vitamina_b3"] == 0.5, sem_selenio[0]
+    for errado in ("Outro nome\t6300101\t99\tARROZ (POLIDO)\t-", "Arroz, tipo 1, cozido\t6300101\t1\tARROZ (POLIDO)\t-",
+                   "Arroz, tipo 1, cozido\t6300101\t99\tFEIJAO\t-",
+                   "Arroz, tipo 1, cozido\t6300101\t99\tARROZ (POLIDO)\t-\tselenium"):
+        try:
+            gerar_taco.completar(alimentos, ibge, gerar_taco.ler_mapa(errado))
+        except SystemExit:
+            continue
+        raise AssertionError(f"o par errado passou: {errado}")
+
+
+def testar_o_traco_do_ndsr_e_zero():
+    # Referência 1 (NDSR): o "-" é zero exato. Nas outras, é dado que falta.
+    ibge = gerar_taco.ler_ibge(planilha_do_ibge(
+        [[8000101, "BANANA", 99, "NAO SE APLICA", 1, 27, "-", 22, 0.08, 1.0, 0.03, 0.07, 0.6, 0.9,
+          0.4, "-", 20, "-", 0.1],
+         [8000201, "PAO", 99, "NAO SE APLICA", 2, 25, 0.5, 90, 0.1, 17, 0.1, 0.03, 3.0, 4.0,
+          0.05, "-", 40, "-", 0.3]],
+    ))
+    banana = ibge[(8000101, 99)][1]
+    assert banana["vitamina_b12"] == 0.0 and banana["vitamina_d"] == 0.0 and banana["manganes"] == 0.0, banana
+    pao = ibge[(8000201, 99)][1]
+    assert "vitamina_b12" not in pao and "vitamina_d" not in pao, pao
+
+
+def testar_os_erros_da_taco_saem():
+    # Um alimento por nome de SEM_NA_TACO, cada um com os campos que saem e o folato, que fica.
+    todos = [{"nome": nome, "folato": 5.0, **{campo: 1.0 for campo in campos}}
+             for nome, campos in gerar_taco.SEM_NA_TACO.items()]
+    mamao = next(a for a in todos if a["nome"] == "Mamão, Formosa, cru")
+    cerveja = next(a for a in todos if a["nome"] == "Cerveja, pilsen 2")
+    assert "cobre" in mamao and "vitamina_b3" in cerveja, (mamao, cerveja)
+    gerar_taco.tirar_erros_da_taco(todos)
+    for a in todos:
+        assert a == {"nome": a["nome"], "folato": 5.0}, a
+    try:
+        gerar_taco.tirar_erros_da_taco(todos[1:])
+    except SystemExit:
+        return
+    raise AssertionError("o nome que sumiu da TACO passou")
+
+
+def testar_b12_zero_nos_vegetais():
+    alimentos = [{"nome": "Arroz"}, {"nome": "Feijão", "vitamina_b12": 0.0}, {"nome": "Frango"}]
+    vegetais = gerar_taco.ler_vegetais("# comentário\nArroz\n\nFeijão\n")
+    gerar_taco.zerar_b12_dos_vegetais(alimentos, vegetais)
+    assert alimentos == [{"nome": "Arroz", "vitamina_b12": 0.0}, {"nome": "Feijão", "vitamina_b12": 0.0},
+                         {"nome": "Frango"}], alimentos
+    for errado, motivo in (({"Jiló"}, "nome fora da TACO"), ({"Arroz"}, "B12 na tabela")):
+        com_b12 = [{"nome": "Arroz", "vitamina_b12": 0.2}]
+        try:
+            gerar_taco.zerar_b12_dos_vegetais(com_b12, errado)
+        except SystemExit:
+            continue
+        raise AssertionError(f"passou: {motivo}")
+
+
 def testar_coluna_que_falta_nao_passa():
     sem_sodio = [linha[:7] + linha[8:] for linha in linhas_de_teste()]
     assert gerar_taco.ler_planilha(planilha(sem_sodio)) == []

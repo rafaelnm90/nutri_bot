@@ -38,20 +38,93 @@ data class Micros(
     val potassio: Double = 0.0,   // mg
     val vitaminaC: Double = 0.0,  // mg
     val vitaminaA: Double = 0.0,  // mcg
+    // Nos de baixo ([Nutriente]), o zero que a fonte informa vem como ZERO_INFORMADO: zero mesmo
+    // quer dizer que o alimento não tem o dado.
+    val magnesio: Double = 0.0,    // mg
+    val fosforo: Double = 0.0,     // mg
+    val manganes: Double = 0.0,    // mg
+    val cobre: Double = 0.0,       // mg
+    val selenio: Double = 0.0,     // mcg
+    val vitaminaB1: Double = 0.0,  // mg
+    val vitaminaB2: Double = 0.0,  // mg
+    val vitaminaB3: Double = 0.0,  // mg
+    val vitaminaB6: Double = 0.0,  // mg
+    val folato: Double = 0.0,      // mcg (vitamina B9)
+    val vitaminaB12: Double = 0.0, // mcg
+    val vitaminaD: Double = 0.0,   // mcg
+    val vitaminaE: Double = 0.0,   // mg
 ) {
-    fun vezes(f: Double) = Micros(
-        fibra * f, acucar * f, sodio * f, calcio * f, ferro * f,
-        zinco * f, potassio * f, vitaminaC * f, vitaminaA * f,
-    )
+    fun vezes(f: Double) = Nutriente.entries.fold(
+        Micros(
+            fibra * f, acucar * f, sodio * f, calcio * f, ferro * f,
+            zinco * f, potassio * f, vitaminaC * f, vitaminaA * f,
+        ),
+    ) { m, n -> n.com(m, n.ler(this) * f) }
 
-    operator fun plus(o: Micros) = Micros(
-        fibra + o.fibra, acucar + o.acucar, sodio + o.sodio, calcio + o.calcio, ferro + o.ferro,
-        zinco + o.zinco, potassio + o.potassio, vitaminaC + o.vitaminaC, vitaminaA + o.vitaminaA,
-    )
+    operator fun plus(o: Micros) = Nutriente.entries.fold(
+        Micros(
+            fibra + o.fibra, acucar + o.acucar, sodio + o.sodio, calcio + o.calcio, ferro + o.ferro,
+            zinco + o.zinco, potassio + o.potassio, vitaminaC + o.vitaminaC, vitaminaA + o.vitaminaA,
+        ),
+    ) { m, n -> n.com(m, n.ler(this) + n.ler(o)) }
 
     companion object {
         val ZERO = Micros()
     }
+}
+
+private const val GRAMA_EM_MG = 1000.0
+private const val GRAMA_EM_MCG = 1_000_000.0
+
+/**
+ * Os minerais e vitaminas além dos primeiros do app, num lugar só: a coluna do banco, as chaves na
+ * resposta da IA, na taco.json e no Open Food Facts (que guarda tudo em gramas, daí o fator) e
+ * como ler e trocar o valor.
+ */
+enum class Nutriente(
+    val coluna: String,
+    val chaveIa: String,
+    val chaveTabela: String,
+    val chaveOff: String,
+    val fatorOff: Double,
+    val ler: (Micros) -> Double,
+    val com: (Micros, Double) -> Micros,
+) {
+    MAGNESIO("magnesio100", "magnesio_mg", "magnesio", "magnesium", GRAMA_EM_MG,
+        { it.magnesio }, { m, v -> m.copy(magnesio = v) }),
+    FOSFORO("fosforo100", "fosforo_mg", "fosforo", "phosphorus", GRAMA_EM_MG,
+        { it.fosforo }, { m, v -> m.copy(fosforo = v) }),
+    MANGANES("manganes100", "manganes_mg", "manganes", "manganese", GRAMA_EM_MG,
+        { it.manganes }, { m, v -> m.copy(manganes = v) }),
+    COBRE("cobre100", "cobre_mg", "cobre", "copper", GRAMA_EM_MG,
+        { it.cobre }, { m, v -> m.copy(cobre = v) }),
+    SELENIO("selenio100", "selenio_mcg", "selenio", "selenium", GRAMA_EM_MCG,
+        { it.selenio }, { m, v -> m.copy(selenio = v) }),
+    VITAMINA_B1("vitb1_100", "vitamina_b1_mg", "vitamina_b1", "vitamin-b1", GRAMA_EM_MG,
+        { it.vitaminaB1 }, { m, v -> m.copy(vitaminaB1 = v) }),
+    VITAMINA_B2("vitb2_100", "vitamina_b2_mg", "vitamina_b2", "vitamin-b2", GRAMA_EM_MG,
+        { it.vitaminaB2 }, { m, v -> m.copy(vitaminaB2 = v) }),
+    VITAMINA_B3("vitb3_100", "niacina_mg", "vitamina_b3", "vitamin-pp", GRAMA_EM_MG,
+        { it.vitaminaB3 }, { m, v -> m.copy(vitaminaB3 = v) }),
+    VITAMINA_B6("vitb6_100", "vitamina_b6_mg", "vitamina_b6", "vitamin-b6", GRAMA_EM_MG,
+        { it.vitaminaB6 }, { m, v -> m.copy(vitaminaB6 = v) }),
+    FOLATO("folato100", "folato_mcg", "folato", "vitamin-b9", GRAMA_EM_MCG,
+        { it.folato }, { m, v -> m.copy(folato = v) }),
+    VITAMINA_B12("vitb12_100", "vitamina_b12_mcg", "vitamina_b12", "vitamin-b12", GRAMA_EM_MCG,
+        { it.vitaminaB12 }, { m, v -> m.copy(vitaminaB12 = v) }),
+    VITAMINA_D("vitd100", "vitamina_d_mcg", "vitamina_d", "vitamin-d", GRAMA_EM_MCG,
+        { it.vitaminaD }, { m, v -> m.copy(vitaminaD = v) }),
+    VITAMINA_E("vite100", "vitamina_e_mg", "vitamina_e", "vitamin-e", GRAMA_EM_MG,
+        { it.vitaminaE }, { m, v -> m.copy(vitaminaE = v) }),
+}
+
+/** [Alimento.incompletos] como o banco e o rascunho guardam: as colunas, separadas por vírgula. */
+fun incompletosEmTexto(incompletos: Set<Nutriente>): String =
+    Nutriente.entries.filter { it in incompletos }.joinToString(",") { it.coluna }
+
+fun incompletosDeTexto(texto: String?): Set<Nutriente> {
+    val colunas = texto.orEmpty().split(',').toSet()
+    return Nutriente.entries.filterTo(mutableSetOf()) { it.coluna in colunas }
 }
 
 /** Um alimento com os valores de 100 g. A quantidade comida fica no Registro. */
@@ -75,6 +148,11 @@ data class Alimento(
     val adocado: Boolean = false,
     /** Receita com comida que se cozinha e sem sal entre os ingredientes: o sódio sai baixo. */
     val faltaSal: Boolean = false,
+    /**
+     * Numa receita: os nutrientes cuja soma é só o mínimo, porque ingredientes que pesam nas
+     * calorias não têm o dado. No dia, contam como sem o dado.
+     */
+    val incompletos: Set<Nutriente> = emptySet(),
 ) {
     fun kcal(gramas: Double) = kcal100 * gramas / 100
     fun prot(gramas: Double) = prot100 * gramas / 100
@@ -92,6 +170,18 @@ const val ORIGEM_IA = "ia"
 const val ORIGEM_RECEITA = "receita"
 const val ORIGEM_RECEITA_INCOMPLETA = "receita_incompleta"
 
+/**
+ * De onde vem o alimento, na linha dele na lista. O da TACO fica sem nada: é o caso comum, e o que
+ * vale dizer é quando o valor veio de outro lugar.
+ */
+fun origemNaLinha(origem: String): String? = when (origem) {
+    ORIGEM_TACO -> null
+    ORIGEM_OFF -> "código de barras"
+    ORIGEM_IA -> "estimado pela IA"
+    ORIGEM_RECEITA, ORIGEM_RECEITA_INCOMPLETA -> "receita"
+    else -> "meu alimento"
+}
+
 enum class Refeicao(val titulo: String, val emoji: String, private val plural: Boolean = false) {
     CAFE("Café da manhã", "☕"),
     ALMOCO("Almoço", "🍛"),
@@ -106,7 +196,7 @@ enum class Refeicao(val titulo: String, val emoji: String, private val plural: B
     val oQueComeu get() = "O que você comeu ${if (plural) "nos" else "no"} ${titulo.lowercase()}?"
 
     companion object {
-        /** A refeição do botão "+ Comida", pela hora do dia: fora do café, do almoço e do jantar, lanche. */
+        /** A refeição do botão de adicionar do Diário, pela hora do dia: fora do café, do almoço e do jantar, lanche. */
         fun daHora(hora: Int): Refeicao = when (hora) {
             in 5..10 -> CAFE
             in 11..14 -> ALMOCO
@@ -199,6 +289,23 @@ data class RefeicaoSalva(val nome: String, val itens: List<Pair<Alimento, Double
 /** "3 itens · 420 kcal", para o botão de repetir e a lista das refeições salvas. */
 fun resumoDosItens(itens: Int, kcal: Double): String =
     "$itens ${if (itens == 1) "item" else "itens"} · ${kcal.roundToInt()} kcal"
+
+/**
+ * O rodapé da tela de adicionar: o que a refeição escolhida já tem e quanto o dia ainda pede,
+ * pela mesma conta do anel do Diário. [registros] são os do dia em que a comida está entrando.
+ */
+fun fraseAoAdicionar(refeicao: Refeicao, registros: List<Registro>, metaKcal: Int, escrever: (Int) -> String): String {
+    val daRefeicao = registros.filter { it.refeicao == refeicao }.somar().kcal.roundToInt()
+    val passou = passouDaMeta(registros.somar().kcal, metaKcal)
+    val doDia = if (passou > 0) {
+        "${escrever(passou)} kcal acima da meta no dia"
+    } else {
+        "faltam ${escrever(-passou)} kcal no dia"
+    }
+    // Os espaços que não quebram deixam a linha comprida se dividir só depois do ponto: a
+    // refeição em cima e o dia inteiro embaixo.
+    return "${refeicao.titulo}: ${escrever(daRefeicao)} kcal\u00A0· " + doDia.replace(' ', '\u00A0')
+}
 
 data class Exercicio(val id: Long, val dia: String, val descricao: String, val minutos: Int, val kcal: Int)
 
@@ -293,31 +400,49 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
-/** Quantas kcal passaram da meta (negativo: faltam). A bola e a frase do resumo mostram este número. */
+/** Quantas kcal passaram da meta (negativo: faltam). A bola do resumo mostra este número. */
 fun passouDaMeta(consumidas: Double, meta: Int): Int = (consumidas - meta).roundToInt()
 
 /**
- * A frase do resumo, comparando com a meta como a bola: com o teto da faixa, os dois mostravam
- * números diferentes. A faixa só diz se está dentro ou fora.
+ * A frase do resumo: onde o dia está na faixa, sem repetir o número da bola (a conta com a meta
+ * está nela). Abaixo da faixa, hoje ainda dá tempo de comer.
  */
 fun fraseDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String {
     val faixa = Calculos.faixaKcal(meta)
-    val passou = passouDaMeta(consumidas, meta)
     return when {
-        consumidas > faixa.max -> "Acima da faixa: passou ${escrever(passou)} kcal da meta."
+        consumidas > faixa.max -> "Acima da faixa."
         consumidas >= faixa.min -> "Na faixa ideal! Excelente controle."
         // Meta digitada abaixo do mínimo de 1.200: já passou dela e ainda está abaixo da faixa.
-        passou >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
-        diaEmCurso -> "Abaixo da faixa: faltam ${escrever(-passou)} kcal para a meta."
-        else -> "Abaixo da faixa: ficou ${escrever(-passou)} kcal abaixo da meta."
+        passouDaMeta(consumidas, meta) >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
+        diaEmCurso -> "Abaixo da faixa: ainda dá tempo."
+        else -> "Ficou abaixo da faixa."
     }
 }
 
-/** A linha que explica o "Gastas" do resumo: o basal e o exercício. */
+/**
+ * O recado embaixo dos macros, só quando o dia saiu mesmo da faixa: acima dela, ou abaixo num dia
+ * que já passou (hoje, abaixo, ainda dá tempo). Nos outros casos, null.
+ */
+fun lembreteDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean): String? {
+    val faixa = Calculos.faixaKcal(meta)
+    val fora = consumidas > faixa.max || (!diaEmCurso && consumidas < faixa.min)
+    return if (fora) "Um dia fora não estraga nada: o que muda o peso é a média das semanas." else null
+}
+
+/** A linha que explica o "Gastas" do resumo: o basal e o exercício, que não mexem na meta. */
 fun textoDoGasto(basal: Int, basalDoDia: Int, exercicio: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
     "🔥 Gastas: ${escrever(basal)} kcal do basal" +
         (if (diaEmCurso) " até agora (${escrever(basalDoDia)} no dia)" else "") +
-        " + ${escrever(exercicio)} de exercício."
+        " + ${escrever(exercicio)} de exercício. Não muda a meta."
+
+/** A água do dia no resumo, com ✅ na meta. */
+fun textoDaAgua(ml: Int, metaMl: Int, escrever: (Int) -> String): String =
+    "💧 ${escrever(ml)} / ${escrever(metaMl)} ml" + if (ml >= metaMl) " ✅" else ""
+
+/** Quanto a meta de água do dia cresceu por causa de bebida alcoólica ou refrigerante. */
+fun textoDaAguaExtra(extraMl: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
+    "+${escrever(extraMl)} ml na meta ${if (diaEmCurso) "de hoje" else "do dia"} por causa de bebida " +
+        "alcoólica ou refrigerante."
 
 /**
  * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
@@ -362,6 +487,13 @@ object Calculos {
         if (!p.preenchido) return META_SEM_PERFIL
         return max(metaDaFase(p, anoAtual), minimoSeguro(p.sexo).toDouble()).roundToInt()
     }
+
+    /**
+     * A meta de calorias que vale em [dia], como no Diário: hoje, a de agora; num dia passado, a
+     * anotada nele ou, sem ela, a de agora.
+     */
+    fun metaKcalNoDia(dia: String, hoje: String, metaDeAgora: Int, anotadas: Map<String, Int>): Int =
+        if (dia == hoje) metaDeAgora else anotadas[dia] ?: metaDeAgora
 
     /** A conta da fase, antes do mínimo seguro. */
     private fun metaDaFase(p: Perfil, anoAtual: Int): Double {
@@ -437,6 +569,13 @@ object Calculos {
 
 enum class TipoMeta { MINIMO, MAXIMO, FAIXA }
 
+/** Os grupos do cartão de nutrientes, na ordem em que aparecem. */
+enum class GrupoNutriente(val titulo: String) {
+    CONTROLAR("Fibras e limites"),
+    MINERAIS("Minerais"),
+    VITAMINAS("Vitaminas"),
+}
+
 /** A meta de um nutriente monitorado no resumo do dia. */
 data class MetaNutriente(
     val nome: String,
@@ -447,6 +586,11 @@ data class MetaNutriente(
     val valor: Double,
     /** O teto, só na FAIXA. */
     val teto: Double? = null,
+    val grupo: GrupoNutriente = GrupoNutriente.CONTROLAR,
+    /** Nos minerais e vitaminas novos, o que ler para saber de que alimentos falta o dado. */
+    val nutriente: Nutriente? = null,
+    /** Sem ❌: o alvo aparece, mas a comida não é a fonte principal (vitamina D, do sol). */
+    val semCobranca: Boolean = false,
     val ler: (Micros) -> Double,
 ) {
     fun ok(consumido: Double): Boolean = when (tipo) {
@@ -460,16 +604,114 @@ data class MetaNutriente(
 fun aAlcancar(m: MetaNutriente, consumido: Double, diaEmCurso: Boolean): Boolean =
     diaEmCurso && m.tipo != TipoMeta.MAXIMO && consumido < m.valor
 
-/** A frase do cartão de nutrientes, fechado. */
-fun resumoDosNutrientes(valores: List<Pair<MetaNutriente, Double>>, diaEmCurso: Boolean): String {
-    val faltam = valores.count { (m, v) -> aAlcancar(m, v, diaEmCurso) }
-    val fora = valores.count { (m, v) -> !m.ok(v) && !aAlcancar(m, v, diaEmCurso) }
+/** ✅ OK, ⏳ a alcançar hoje, ❌ fora, ❔ sem dado para julgar, ou só informativo. */
+enum class SituacaoNutriente { OK, A_ALCANCAR, FORA, SEM_DADO, SO_INFORMA }
+
+/**
+ * [faltaDado]: o total pode ser maior do que o somado (falta o dado de parte do dia). Um máximo
+ * abaixo do limite fica em dúvida, e um mínimo não alcançado também; o que já passou ou já
+ * alcançou continua valendo.
+ */
+fun situacaoDoNutriente(
+    m: MetaNutriente,
+    consumido: Double,
+    diaEmCurso: Boolean,
+    faltaDado: Boolean,
+): SituacaoNutriente {
+    val passouDoTeto = m.tipo == TipoMeta.FAIXA && consumido > (m.teto ?: Double.MAX_VALUE)
     return when {
-        faltam == 0 && fora == 0 -> "Todos dentro da meta"
-        faltam == 0 -> "$fora fora da meta"
-        fora == 0 -> "Nada passou do limite · $faltam a alcançar"
-        else -> "$fora fora da meta · $faltam a alcançar"
+        passouDoTeto || m.tipo == TipoMeta.MAXIMO && consumido > m.valor -> SituacaoNutriente.FORA
+        m.ok(consumido) -> if (faltaDado && m.tipo == TipoMeta.MAXIMO) SituacaoNutriente.SEM_DADO else SituacaoNutriente.OK
+        m.semCobranca -> SituacaoNutriente.SO_INFORMA
+        faltaDado -> SituacaoNutriente.SEM_DADO
+        aAlcancar(m, consumido, diaEmCurso) -> SituacaoNutriente.A_ALCANCAR
+        else -> SituacaoNutriente.FORA
     }
+}
+
+/** Acima dessa parte das calorias do dia sem o dado, um total baixo não quer dizer que faltou. */
+const val PARTE_SEM_DADO = 0.25
+
+/** Sem o dado do nutriente, ou só com parte dele (uma receita incompleta). */
+private fun semDado(n: Nutriente, a: Alimento) = n.ler(a.micros100) == 0.0 || n in a.incompletos
+
+/** Se falta o dado deste nutriente em alimentos que somam mais de [PARTE_SEM_DADO] do dia. */
+fun faltaDadoNoDia(m: MetaNutriente, registros: List<Registro>): Boolean {
+    val n = m.nutriente ?: return false
+    val sem = registros.filter { semDado(n, it.alimento) }.sumOf { it.kcal }
+    return sem > registros.sumOf { it.kcal } * PARTE_SEM_DADO
+}
+
+/**
+ * Os registros da TACO gravados antes dos minerais e vitaminas novos ganham os da tabela de agora,
+ * pelo nome. Os outros ficam como estão: o dado deles não existe.
+ */
+fun comNutrientesDaTabela(registros: List<Registro>, tabela: List<Alimento>): List<Registro> {
+    val porNome = tabela.associateBy { it.nome }
+    return registros.map { r ->
+        val a = r.alimento
+        val atual = porNome[a.nome]
+        if (atual == null || a.origem != ORIGEM_TACO || Nutriente.entries.any { it.ler(a.micros100) != 0.0 }) {
+            r
+        } else {
+            val micros = Nutriente.entries.fold(a.micros100) { m, n -> n.com(m, n.ler(atual.micros100)) }
+            r.copy(alimento = a.copy(micros100 = micros))
+        }
+    }
+}
+
+/** Quantos nutrientes em falta o cartão fechado cita pelo nome. */
+private const val NUTRIENTES_EM_FALTA_CITADOS = 3
+
+/**
+ * O cartão de nutrientes fechado, em até 2 linhas. Na 1ª, os limites (açúcar e sódio, e as faixas
+ * que passaram do teto). Na 2ª, os mínimos mais longe de serem alcançados (a menor parte do alvo já
+ * comida), sem a vitamina D, que vem do sol, e sem os que estão com dado faltando. [valorDe]: o
+ * quanto entrou de cada um. Sem nada lançado ([lancou] falso), só isso.
+ */
+fun resumoDosNutrientes(
+    situacoes: List<Pair<MetaNutriente, SituacaoNutriente>>,
+    valorDe: (MetaNutriente) -> Double,
+    diaEmCurso: Boolean,
+    lancou: Boolean,
+): String {
+    if (!lancou) return "Nada lançado ainda."
+    // Só a primeira letra: "vitamina A", "vitamina B12".
+    fun nomes(lista: List<Pair<MetaNutriente, SituacaoNutriente>>) =
+        lista.map { it.first.nome.replaceFirstChar { c -> c.lowercase() } }
+    fun emLista(n: List<String>) =
+        if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString(", ") + " e " + n.last()
+    fun frase(n: List<String>) = emLista(n).replaceFirstChar { it.uppercase() }
+
+    val limites = situacoes.filter { it.first.tipo == TipoMeta.MAXIMO }
+    val passaram = situacoes.filter { (m, _) ->
+        when (m.tipo) {
+            TipoMeta.MAXIMO -> valorDe(m) > m.valor
+            TipoMeta.FAIXA -> valorDe(m) > (m.teto ?: Double.MAX_VALUE)
+            TipoMeta.MINIMO -> false
+        }
+    }
+    val incompletos = limites.filter { it.second == SituacaoNutriente.SEM_DADO }
+    val primeira = buildList {
+        if (passaram.isNotEmpty()) add("${frase(nomes(passaram))} acima do limite")
+        if (incompletos.isNotEmpty()) {
+            add("${frase(nomes(incompletos))} ${if (incompletos.size > 1) "incompletos" else "incompleto"}")
+        }
+        if (isEmpty() && limites.isNotEmpty()) add("${frase(nomes(limites))} dentro do limite")
+    }.joinToString(" · ")
+
+    val faltam = situacoes.filter { (m, s) ->
+        m.tipo != TipoMeta.MAXIMO && !m.semCobranca && s != SituacaoNutriente.SEM_DADO && valorDe(m) < m.valor
+    }.sortedBy { valorDe(it.first) / it.first.valor }.take(NUTRIENTES_EM_FALTA_CITADOS)
+    // O mínimo sem dado fica fora das faltas, mas não dá para dizer que está na meta.
+    val semDado = situacoes.any { (m, s) -> m.tipo != TipoMeta.MAXIMO && s == SituacaoNutriente.SEM_DADO }
+    val segunda = when {
+        faltam.isEmpty() && semDado -> "O resto está na meta ou sem dado (❔)."
+        faltam.isEmpty() -> "O resto está na meta."
+        diaEmCurso -> "Falta mais: ${emLista(nomes(faltam))}"
+        else -> "Ficou mais longe: ${emLista(nomes(faltam))}"
+    }
+    return listOf(primeira, segunda).filter { it.isNotEmpty() }.joinToString("\n")
 }
 
 object MetasNutrientes {
@@ -482,19 +724,72 @@ object MetasNutrientes {
     fun de(p: Perfil, anoAtual: Int): List<MetaNutriente> {
         val idade = p.idade(anoAtual)
         val mulher = p.sexo == Sexo.FEMININO
+        val minerais = GrupoNutriente.MINERAIS
+        val vitaminas = GrupoNutriente.VITAMINAS
+
+        /** Mineral ou vitamina dos novos: mínimo (ou faixa) e o dado conferido alimento por alimento. */
+        fun novo(
+            nome: String,
+            emoji: String,
+            n: Nutriente,
+            alvo: Double,
+            grupo: GrupoNutriente,
+            unidade: String = "mg",
+            teto: Double? = null,
+            semCobranca: Boolean = false,
+        ) = MetaNutriente(
+            nome, emoji, unidade, if (teto == null) TipoMeta.MINIMO else TipoMeta.FAIXA, alvo, teto, grupo, n,
+            semCobranca, n.ler,
+        )
+
+        fun minimo(
+            nome: String,
+            emoji: String,
+            alvo: Double,
+            grupo: GrupoNutriente,
+            ler: (Micros) -> Double,
+        ) = MetaNutriente(nome, emoji, "mg", TipoMeta.MINIMO, alvo, grupo = grupo, ler = ler)
+
         return listOf(
             MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, FIBRA_MINIMA) { it.fibra },
             MetaNutriente(ACUCAR, "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
             MetaNutriente(SODIO, "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
-            MetaNutriente(
-                "Cálcio", "🥛", "mg", TipoMeta.MINIMO,
+            minimo(
+                "Cálcio", "🥛",
                 if (mulher) (if (idade >= 51) 1200.0 else 1000.0) else (if (idade >= 71) 1200.0 else 1000.0),
+                minerais,
             ) { it.calcio },
-            MetaNutriente("Ferro", "🧲", "mg", TipoMeta.MINIMO, if (mulher && idade < 51) 18.0 else 8.0) { it.ferro },
-            MetaNutriente("Zinco", "🥩", "mg", TipoMeta.MINIMO, if (mulher) 8.0 else 11.0) { it.zinco },
-            MetaNutriente("Potássio", "🍌", "mg", TipoMeta.MINIMO, 3500.0) { it.potassio },
-            MetaNutriente("Vitamina C", "🍊", "mg", TipoMeta.MINIMO, if (mulher) 75.0 else 90.0) { it.vitaminaC },
-            MetaNutriente("Vitamina A", "🥕", "mcg", TipoMeta.FAIXA, if (mulher) 700.0 else 900.0, 3000.0) { it.vitaminaA },
+            minimo("Ferro", "🧲", if (mulher && idade < 51) 18.0 else 8.0, minerais) { it.ferro },
+            novo(
+                "Magnésio", "🥜", Nutriente.MAGNESIO,
+                if (mulher) (if (idade <= 30) 310.0 else 320.0) else (if (idade <= 30) 400.0 else 420.0),
+                minerais,
+            ),
+            minimo("Zinco", "🥩", if (mulher) 8.0 else 11.0, minerais) { it.zinco },
+            minimo("Potássio", "🍌", 3500.0, minerais) { it.potassio },
+            novo("Fósforo", "🐟", Nutriente.FOSFORO, 700.0, minerais),
+            // Castanha-do-pará passa do teto com poucas unidades.
+            novo("Selênio", "🌰", Nutriente.SELENIO, 55.0, minerais, "mcg", teto = 400.0),
+            novo("Cobre", "🫘", Nutriente.COBRE, 0.9, minerais),
+            novo("Manganês", "🍍", Nutriente.MANGANES, if (mulher) 1.8 else 2.3, minerais),
+            MetaNutriente(
+                "Vitamina A", "🥕", "mcg", TipoMeta.FAIXA, if (mulher) 700.0 else 900.0, 3000.0, vitaminas,
+            ) { it.vitaminaA },
+            minimo("Vitamina C", "🍊", if (mulher) 75.0 else 90.0, vitaminas) { it.vitaminaC },
+            novo(
+                "Vitamina D", "☀️", Nutriente.VITAMINA_D, if (idade > 70) 20.0 else 15.0, vitaminas, "mcg",
+                semCobranca = true,
+            ),
+            novo("Vitamina E", "🥑", Nutriente.VITAMINA_E, 15.0, vitaminas),
+            novo("Vitamina B1", "🍚", Nutriente.VITAMINA_B1, if (mulher) 1.1 else 1.2, vitaminas),
+            novo("Vitamina B2", "🥚", Nutriente.VITAMINA_B2, if (mulher) 1.1 else 1.3, vitaminas),
+            novo("Vitamina B3", "🍗", Nutriente.VITAMINA_B3, if (mulher) 14.0 else 16.0, vitaminas),
+            novo(
+                "Vitamina B6", "🍠", Nutriente.VITAMINA_B6,
+                if (idade <= 50) 1.3 else if (mulher) 1.5 else 1.7, vitaminas,
+            ),
+            novo("Folato (B9)", "🥬", Nutriente.FOLATO, 400.0, vitaminas, "mcg"),
+            novo("Vitamina B12", "🍤", Nutriente.VITAMINA_B12, 2.4, vitaminas, "mcg"),
         )
     }
 }
@@ -572,6 +867,67 @@ fun avisoDaMetaManual(kcal: Int?, sexo: Sexo): String? =
     } else {
         null
     }
+
+// --- Ajustes: a meta explicada e os quadros fechados numa linha ---
+
+/**
+ * De onde sai a meta, em Ajustes: o gasto do dia, o que a fase tira ou soma, o ajuste da balança
+ * e o mínimo seguro. O nome da fórmula fica só nas fontes: não ajuda a entender a conta.
+ */
+fun explicacaoDaMeta(p: Perfil, anoAtual: Int, escrever: (Int) -> String): String {
+    if (p.metaManualKcal != null) return "Meta digitada por você."
+    if (!p.preenchido) return "Preencha altura e peso para calcular."
+    val gasto = "Você gasta cerca de ${escrever(Calculos.gastoDiario(p, anoAtual).roundToInt())} kcal por dia"
+    val noMinimo = Calculos.metaNoMinimoSeguro(p, anoAtual)
+    val minimo = "A meta parou no mínimo seguro de ${escrever(minimoSeguro(p.sexo))} kcal."
+    if (p.objetivo == Objetivo.MANTER) {
+        // No mínimo seguro a meta já não é o gasto.
+        return if (noMinimo) "$gasto. $minimo" else "$gasto; a meta é igual ao gasto."
+    }
+    val verbo = if (p.objetivo == Objetivo.PERDER) "tira" else "soma"
+    return listOfNotNull(
+        "$gasto; o app $verbo ${escrever(p.fase.ajusteKcal)} (fase ${p.fase.numero}).",
+        // Numa frase à parte: emendado no "tira", um "e mais 100" se leria como tirar mais 100.
+        p.ajusteKcal.takeIf { it != 0 }
+            ?.let { "Ajuste da balança: ${if (it > 0) "+" else "−"}${escrever(abs(it))} kcal." },
+        minimo.takeIf { noMinimo },
+    ).joinToString(" ")
+}
+
+/** O quadro Perfil fechado, numa linha. [numero] escreve o peso e a altura como na tela. */
+fun resumoDoPerfil(p: Perfil, anoAtual: Int, numero: (Double) -> String): String {
+    if (!p.preenchido) {
+        val falta = listOfNotNull("a altura".takeIf { p.alturaCm <= 0 }, "o peso".takeIf { p.pesoKg <= 0 })
+        return "Falta preencher ${falta.joinToString(" e ")}."
+    }
+    return listOfNotNull(
+        p.sexo.titulo,
+        "${p.idade(anoAtual)} anos",
+        "${numero(p.alturaCm)} cm",
+        "${numero(p.pesoKg)} kg",
+        p.pesoMetaKg.takeIf { it > 0 }?.let { "peso meta ${numero(it)} kg" },
+    ).joinToString(" · ")
+}
+
+/** O quadro Objetivo e fase fechado: o objetivo e o que acerta a meta, a fase ou o número à mão. */
+fun resumoDoObjetivo(p: Perfil, escrever: (Int) -> String): String {
+    val meta = p.metaManualKcal
+    val plano = when {
+        meta != null -> "meta à mão de ${escrever(meta)} kcal"
+        p.objetivo == Objetivo.MANTER -> null
+        else -> {
+            val sinal = if (p.objetivo == Objetivo.PERDER) "−" else "+"
+            // O espaço que não quebra deixa o número e o "kcal" na mesma linha.
+            "fase ${p.fase.numero}, ${p.fase.nome} ($sinal${escrever(p.fase.ajusteKcal)}\u00A0kcal)"
+        }
+    }
+    return listOfNotNull(p.objetivo.titulo, plano).joinToString(" · ")
+}
+
+/** O quadro Água e jejum fechado: a meta de água que vale (à mão ou pelo peso), o copo e o jejum. */
+fun resumoDaAguaEJejum(p: Perfil, escrever: (Int) -> String): String =
+    "Água ${escrever(Calculos.metaAguaMl(p))} ml por dia · copo de ${escrever(p.copoMl)} ml · " +
+        "jejum de ${p.metaJejumHoras} h"
 
 // --- Ajustes: valor fora da faixa é quase sempre erro de digitação ---
 
@@ -752,6 +1108,69 @@ fun semana(
     Balanca.media(pesos, hoje),
     Balanca.media(pesos, hoje.minusDays(DIAS_DA_MEDIA)),
 )
+
+/** "+0,6 kg", "−0,6 kg" ou "0,0 kg": quanto o peso mudou, com o sinal. [kg] escreve como a tela. */
+fun variacaoDoPeso(mudanca: Double, kg: (Double) -> String): String {
+    val tamanho = kg(abs(mudanca))
+    // O que arredonda para zero vai sem sinal: "-0,0" não quer dizer nada.
+    val sinal = when {
+        tamanho == kg(0.0) -> ""
+        mudanca > 0 -> "+"
+        else -> "−"
+    }
+    return "$sinal$tamanho kg"
+}
+
+/**
+ * O cartão "Sua semana" da aba Peso, em linhas curtas: os dias anotados, as médias contra o que
+ * vale hoje e o peso pela média. Sem dia anotado, uma frase só no lugar das calorias.
+ */
+fun linhasDaSemana(
+    s: Semana,
+    metaDeHoje: Int,
+    proteinaComTeto: Boolean,
+    inteiro: (Double) -> String,
+    kg: (Double) -> String,
+): List<String> = buildList {
+    val media = s.mediaKcal
+    if (media == null) {
+        add("Nenhum dia anotado nos 7 dias até ontem (vale o dia com 3 refeições ou mais).")
+    } else {
+        val faixa = Calculos.faixaKcal(metaDeHoje)
+        add("Os 7 dias até ontem")
+        add("Dias anotados: ${s.dias.size} · na faixa: ${s.diasNaFaixa}")
+        add("Média: ${inteiro(media)} kcal (faixa de hoje: ${inteiro(faixa.min)} a ${inteiro(faixa.max)})")
+        s.mediaProt?.let {
+            val prot = Calculos.faixaProt(Calculos.metaMacros(metaDeHoje))
+            // No modo seguro da jornada a proteína também tem teto.
+            val alvo = if (proteinaComTeto) {
+                "de ${inteiro(prot.min)} a ${inteiro(prot.max)} g"
+            } else {
+                "pelo menos ${inteiro(prot.min)} g"
+            }
+            add("Proteína: ${inteiro(it)} g por dia ($alvo)")
+        }
+    }
+    s.peso?.let { peso ->
+        val mudou = s.mudancaDoPeso?.let { " (${variacaoDoPeso(it, kg)} em uma semana)" }.orEmpty()
+        add("Peso pela média: ${kg(peso)} kg$mudou")
+    }
+}
+
+/**
+ * Onde escrever o maior e o menor peso à esquerda do gráfico: o alto de cada texto, em pixels,
+ * com [yMaior] e [yMenor] na altura de cada peso e [texto] a altura da letra. Quando os dois se
+ * atropelariam (pesos quase iguais, ou a meta longe espremendo a linha), o maior fica logo acima e
+ * o menor logo abaixo do meio deles; nenhum sai do gráfico.
+ */
+fun lugarDosPesos(yMaior: Float, yMenor: Float, texto: Float, altura: Float): Pair<Float, Float> {
+    val juntos = yMenor - yMaior < texto
+    val meio = (yMaior + yMenor) / 2
+    // Primeiro o maior, deixando lugar para o menor embaixo dele.
+    val maior = (if (juntos) meio - texto else yMaior - texto / 2).coerceIn(0f, max(0f, altura - 2 * texto))
+    val menor = if (juntos) maior + texto else yMenor - texto / 2
+    return maior to menor.coerceIn(maior + texto, max(maior + texto, altura - texto))
+}
 
 /** PARADO: a média quase não andou; CONTRARIO: andou para o outro lado do objetivo. */
 enum class SinalDaBalanca { PARADO, CONTRARIO, RAPIDO_DEMAIS }
@@ -1924,6 +2343,8 @@ data class ItemEstimado(
     val gord: Double,
     val micros: Micros = Micros.ZERO,
     val aguaExtraMl: Double = 0.0,
+    /** Falso no que a IA viu fora da balança da foto (ex.: um copo ao lado do prato). */
+    val naBalanca: Boolean = true,
 ) {
     /** Passa para valores de 100 g, para o diário poder mudar a quantidade depois. */
     fun comoAlimento(): Alimento {
@@ -1943,8 +2364,89 @@ data class ItemEstimado(
     }
 }
 
-/** O que a IA devolveu: os itens, ou só uma resposta em texto quando não era comida. */
-data class RespostaIa(val itens: List<ItemEstimado>, val resposta: String)
+/**
+ * O que a IA devolveu: os itens, ou só uma resposta em texto quando não era comida. Na foto, também
+ * o que ela leu na balança e uma frase sobre o que usou da imagem.
+ */
+data class RespostaIa(
+    val itens: List<ItemEstimado>,
+    val resposta: String,
+    val balanca: LeituraBalanca? = null,
+    val observacao: String = "",
+)
+
+/** O número do visor da balança na foto e o peso do recipiente, quando a IA acha que ele está na conta. */
+data class LeituraBalanca(val visorG: Double, val recipienteG: Double = 0.0) {
+    /** Só a comida: o visor, menos o recipiente quando ele está na conta. */
+    fun comidaG(recipiente: Double): Double = (visorG - recipiente.coerceAtLeast(0.0)).coerceAtLeast(0.0)
+}
+
+/**
+ * A quantidade de um item na revisão da IA: a [base] é a estimativa dela ou o que a pessoa digitou,
+ * [gramas] é o que aparece no campo e a [fixa] é a que a pessoa disse, que a balança não muda.
+ */
+data class Quantia(val base: Double, val gramas: Double = base, val fixa: Boolean = false)
+
+object Pesagem {
+    /**
+     * As fixas ficam como estão e o resto do peso vai para os outros itens de [pesar], sempre a partir
+     * da base de cada um, nunca da divisão anterior: cada tecla no peso reparte de novo e, partindo
+     * do resultado, um item pequeno sumiria. Sem peso, ou com as fixas já somando o peso, voltam as
+     * bases.
+     */
+    fun repartir(quantias: List<Quantia>, pesar: List<Boolean>, comidaG: Double): List<Quantia> {
+        val livres = quantias.indices.map { pesar[it] && !quantias[it].fixa }
+        val fixas = quantias.indices.filter { pesar[it] && quantias[it].fixa }.sumOf { quantias[it].base }
+        val novas = dividir(quantias.map { it.base }, livres, comidaG - fixas)
+        return quantias.mapIndexed { i, q -> if (q.fixa) q else q.copy(gramas = novas[i]) }
+    }
+
+    /**
+     * Os itens que voltam de um "Corrigir" no item [original], mandado para a IA com [enviadoG].
+     * Sem mexer na quantidade (as gramas somam o mesmo), a balança segue mandando neles, com a
+     * estimativa do original repartida na mesma proporção: "foi frito e não assado" não pode
+     * prender o item num peso que a balança vai mudar. Mexendo, a quantidade é a que a pessoa
+     * disse, como a de um item que ela digitou.
+     */
+    fun corrigidos(original: Quantia, enviadoG: Double, novas: List<Double>): List<Quantia> {
+        val soma = novas.sum()
+        // Menos de 1 g de diferença é o arredondamento: o pedido vai com as gramas inteiras.
+        val livre = !original.fixa && soma > 0 && abs(soma - enviadoG) < 1
+        val base = original.base.takeIf { it > 0 } ?: enviadoG
+        return novas.map { g -> if (livre) Quantia(base * g / soma, g) else Quantia(g, fixa = true) }
+    }
+
+    /**
+     * As gramas de cada item para os de [pesar] somarem [comidaG], cada um na mesma proporção, em
+     * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas. Quem tinha
+     * alguma quantidade fica com ao menos 1 g, para não sumir do diário.
+     */
+    fun dividir(gramas: List<Double>, pesar: List<Boolean>, comidaG: Double): List<Double> {
+        val alvo = comidaG.roundToInt()
+        val soma = gramas.indices.filter { pesar[it] }.sumOf { gramas[it] }
+        if (soma <= 0 || alvo <= 0) return gramas
+        val exatas = gramas.mapIndexed { i, g -> if (pesar[i]) g * alvo / soma else g }
+        val inteiras = exatas.mapIndexed { i, g -> if (pesar[i]) floor(g) else g }
+        // O que o arredondamento deixou vai, de 1 em 1 g, para quem perdeu a maior fração.
+        val sobra = alvo - inteiras.indices.filter { pesar[it] }.sumOf { inteiras[it] }.roundToInt()
+        val maiores = gramas.indices.filter { pesar[it] }.sortedByDescending { exatas[it] - inteiras[it] }.take(sobra)
+        val novas = inteiras.mapIndexed { i, g -> if (i in maiores) g + 1 else g }.toMutableList()
+        for (i in novas.indices) {
+            if (!pesar[i] || gramas[i] <= 0 || novas[i] > 0) continue
+            novas[i] = 1.0
+            // O grama sai do item maior, para a soma continuar a mesma.
+            val maior = novas.indices.filter { pesar[it] && novas[it] > 1 }.maxByOrNull { novas[it] }
+            if (maior != null) novas[maior] = novas[maior] - 1
+        }
+        return novas
+    }
+}
+
+/**
+ * O texto de um campo da resposta, ou vazio sem ele: no Android, o optString de um campo null
+ * devolve a palavra "null".
+ */
+internal fun JSONObject.texto(chave: String): String = if (isNull(chave)) "" else optString(chave)
 
 object LeitorIa {
     /** Tira bloco ```json e devolve o primeiro objeto ou lista JSON do texto, ou null. */
@@ -1973,35 +2475,64 @@ object LeitorIa {
             is JSONObject -> raiz.optJSONArray("itens") ?: JSONArray()
             else -> JSONArray()
         }
-        val resposta = (raiz as? JSONObject)?.optString("resposta").orEmpty().trim()
+        val obj = raiz as? JSONObject
+        val resposta = obj?.texto("resposta").orEmpty().trim()
         val itens = mutableListOf<ItemEstimado>()
+        // O que a IA disse de cada item sobre a balança; nulo quando não disse.
+        val marcas = mutableListOf<Boolean?>()
         for (i in 0 until lista.length()) {
             val o = lista.optJSONObject(i) ?: continue
-            val nome = o.optString("nome").trim()
-            val gramas = o.numero("gramas")
+            val nome = o.texto("nome").trim()
+            val gramas = o.medida("gramas")
             if (nome.isEmpty() || gramas <= 0) continue
+            marcas += if (o.isNull("na_balanca")) null else o.optBoolean("na_balanca", true)
             itens += ItemEstimado(
                 nome = nome.replaceFirstChar { it.uppercase() },
                 gramas = gramas,
-                kcal = o.numero("kcal"),
-                prot = o.numero("proteina"),
-                carb = o.numero("carboidrato"),
-                gord = o.numero("gordura"),
-                micros = Micros(
-                    fibra = o.numero("fibra"),
-                    acucar = o.numero("acucar"),
-                    sodio = o.numero("sodio_mg"),
-                    calcio = o.numero("calcio_mg"),
-                    ferro = o.numero("ferro_mg"),
-                    zinco = o.numero("zinco_mg"),
-                    potassio = o.numero("potassio_mg"),
-                    vitaminaC = o.numero("vitamina_c_mg"),
-                    vitaminaA = o.numero("vitamina_a_mcg"),
-                ),
-                aguaExtraMl = o.numero("agua_extra_ml"),
+                kcal = o.medida("kcal"),
+                prot = o.medida("proteina"),
+                carb = o.medida("carboidrato"),
+                gord = o.medida("gordura"),
+                micros = Nutriente.entries.fold(
+                    Micros(
+                        fibra = o.numero("fibra"),
+                        acucar = o.numero("acucar"),
+                        sodio = o.numero("sodio_mg"),
+                        calcio = o.numero("calcio_mg"),
+                        ferro = o.numero("ferro_mg"),
+                        zinco = o.numero("zinco_mg"),
+                        potassio = o.numero("potassio_mg"),
+                        vitaminaC = o.numero("vitamina_c_mg"),
+                        vitaminaA = o.numero("vitamina_a_mcg"),
+                    ),
+                ) { m, n -> n.com(m, o.informado(n.chaveIa)) },
+                aguaExtraMl = o.medida("agua_extra_ml"),
             )
         }
-        return RespostaIa(itens, resposta)
+        var visor = obj?.medida("balanca_g") ?: 0.0
+        var recipiente = obj?.medida("recipiente_g") ?: 0.0
+        // A balança em quilos mostra "0,532" e a IA às vezes não converte: um número abaixo de 10 que,
+        // em quilos, não passa de 5 vezes a soma dos itens é quilo (um dígito a menos, como 8 em vez de
+        // 532, passaria). Um prato de menos de 2 g também está em quilos.
+        if (visor < 10 && visor * 1000 <= itens.sumOf { it.gramas } * 5) visor *= 1000
+        if (recipiente < 2) recipiente *= 1000
+        // Recipiente mais pesado que o visor não existe: a balança foi zerada com ele.
+        val balanca = if (visor > 0) LeituraBalanca(visor, recipiente.takeIf { it < visor } ?: 0.0) else null
+
+        // Sem dizer nada, a bebida fica fora da balança (costuma estar num copo ao lado), a não ser
+        // que só haja bebida. A marca da IA só vale com um visor lido e algum item nela: sem balança
+        // na foto, ela costuma responder que está tudo fora.
+        fun bebida(item: ItemEstimado) = item.aguaExtraMl > 0 || Bebidas.ehBebida(item.nome)
+        val soBebida = itens.all { bebida(it) }
+        val padrao = itens.map { soBebida || !bebida(it) }
+        val daIa = itens.indices.map { marcas[it] ?: padrao[it] }
+        val naBalanca = if (balanca != null && daIa.any { it }) daIa else padrao
+        return RespostaIa(
+            itens.mapIndexed { i, item -> item.copy(naBalanca = naBalanca[i]) },
+            resposta,
+            balanca,
+            obj?.texto("observacao").orEmpty().trim(),
+        )
     }
 
     /**
@@ -2010,8 +2541,8 @@ object LeitorIa {
      */
     fun lerExercicio(texto: String): Pair<Exercicio?, String> {
         val o = json(texto) as? JSONObject ?: return null to ""
-        val resposta = o.optString("resposta").trim()
-        val descricao = o.optString("descricao").trim()
+        val resposta = o.texto("resposta").trim()
+        val descricao = o.texto("descricao").trim()
         val kcal = o.numero("kcal").roundToInt()
         if (!o.optBoolean("e_exercicio", false) || descricao.isEmpty() || kcal <= 0) return null to resposta
         val minutos = o.numero("minutos").roundToInt().takeIf { it > 0 } ?: 30
@@ -2022,6 +2553,38 @@ object LeitorIa {
         val v = optDouble(chave, 0.0)
         return if (v.isNaN() || v < 0) 0.0 else v
     }
+
+    /**
+     * O número que a IA manda como medida. O pedido não impede o texto com a unidade ("532 g",
+     * "0,5 kg", "532,0"), que o optDouble leria como zero. Unidade que não é de peso nem de volume
+     * ("2 colheres") fica zero.
+     */
+    private fun JSONObject.medida(chave: String): Double {
+        val v = when (val cru = opt(chave)) {
+            is Number -> cru.toDouble()
+            is String -> emNumero(cru)
+            else -> 0.0
+        }
+        return if (v.isNaN() || v < 0) 0.0 else v
+    }
+
+    private val MEDIDA = Regex("""^~?\s*(\d+(?:[.,]\d+)*)\s*(\p{L}*)""")
+
+    private fun emNumero(texto: String): Double {
+        val (numero, unidade) = MEDIDA.find(texto.trim())?.destructured ?: return 0.0
+        return when (unidade.lowercase()) {
+            // Em quilos ou litros, o ponto é o decimal ("0.532 kg"), e não o do milhar.
+            "kg", "l", "litro", "litros" -> (numero.replace(',', '.').toDoubleOrNull() ?: 0.0) * 1000
+            "", "g", "gr", "grama", "gramas", "ml", "kcal", "cal" -> lerNumero(numero) ?: 0.0
+            else -> 0.0
+        }
+    }
+
+    /** O número que veio na resposta, com o zero marcado como informado; sem ele, sem o dado. */
+    private fun JSONObject.informado(chave: String): Double {
+        val v = optDouble(chave, Double.NaN)
+        return if (v.isNaN() || v < 0) 0.0 else zeroInformado(v)
+    }
 }
 
 object Taco {
@@ -2029,7 +2592,8 @@ object Taco {
      * Lê o taco.json gerado pelo workflow App Calorias: TACO a partir da tabela oficial:
      * lista de {"nome", "categoria", "kcal", "proteina", "carboidrato", "gordura",
      * "fibra", "sodio", "calcio", "ferro", "zinco", "potassio", "vitamina_c",
-     * "vitamina_a"}, valores de 100 g (minerais e vitamina C em mg, vitamina A em mcg).
+     * "vitamina_a" e as chaves de [Nutriente]}, valores de 100 g (minerais e vitamina C em mg,
+     * vitamina A em mcg). Nas de [Nutriente], a que falta é a que as tabelas não têm.
      */
     fun ler(json: String): List<Alimento> {
         val lista = try {
@@ -2049,16 +2613,18 @@ object Taco {
                 prot100 = o.valor("proteina"),
                 carb100 = o.valor("carboidrato"),
                 gord100 = o.valor("gordura"),
-                micros100 = Micros(
-                    fibra = o.valor("fibra"),
-                    sodio = o.valor("sodio"),
-                    calcio = o.valor("calcio"),
-                    ferro = o.valor("ferro"),
-                    zinco = o.valor("zinco"),
-                    potassio = o.valor("potassio"),
-                    vitaminaC = o.valor("vitamina_c"),
-                    vitaminaA = o.valor("vitamina_a"),
-                ),
+                micros100 = Nutriente.entries.fold(
+                    Micros(
+                        fibra = o.valor("fibra"),
+                        sodio = o.valor("sodio"),
+                        calcio = o.valor("calcio"),
+                        ferro = o.valor("ferro"),
+                        zinco = o.valor("zinco"),
+                        potassio = o.valor("potassio"),
+                        vitaminaC = o.valor("vitamina_c"),
+                        vitaminaA = o.valor("vitamina_a"),
+                    ),
+                ) { m, n -> n.com(m, if (o.has(n.chaveTabela)) zeroInformado(o.valor(n.chaveTabela)) else 0.0) },
                 pedeAgua = Bebidas.pedeAgua(nome),
                 origem = ORIGEM_TACO,
                 categoria = categoria,
@@ -3887,6 +4453,13 @@ object Jornada {
     /** Depois da linha "Semana passada": o toque nela abre os 7 dias da semana que fechou. */
     const val TEXTO_VER_SEMANA_PASSADA = "Toque para ver os dias e corrigir."
 
+    /** Em quantos dias de cada semana nova a linha "Semana passada" fica no cartão; depois, em Detalhes. */
+    private const val DIAS_COM_A_SEMANA_PASSADA = 2
+
+    /** No começo da semana nova, o que mais se corrige é o fim da que acabou de fechar. */
+    fun semanaPassadaAVista(p: ProgressoEtapa): Boolean =
+        p.ultimaCompleta != null && p.atual.dias.take(DIAS_COM_A_SEMANA_PASSADA).any { it.dia == p.hoje.dia }
+
     fun textoSemanaPassada(semana: SemanaDaEtapa, h: Habito, reduzir: Boolean = false): String {
         val regra = regra(h, if (reduzir) Escolha.REDUZIR else Escolha.ELIMINAR)
         return when (semana.estado) {
@@ -4066,9 +4639,15 @@ object Receita {
         val f = 100 / peso
         val acucares = ingredientes.map { (a, g) -> Acucar.por100(a)?.let { it * g / 100 } }
         val micros = ingredientes.fold(Micros.ZERO) { soma, (a, g) -> soma + a.micros(g) }
+        val kcal = ingredientes.sumOf { (a, g) -> a.kcal(g) }
+        // Sem o dado em ingredientes que pesam nas calorias, a soma é só o mínimo: fica marcada, e o
+        // resumo não diz que faltou B12 num dia de frango, de que a tabela não tem o dado.
+        val incompletos = Nutriente.entries.filterTo(mutableSetOf()) { n ->
+            ingredientes.filter { (a, _) -> semDado(n, a) }.sumOf { (a, g) -> a.kcal(g) } > kcal * PARTE_SEM_DADO
+        }
         return Alimento(
             nome = nome.trim(),
-            kcal100 = ingredientes.sumOf { (a, g) -> a.kcal(g) } * f,
+            kcal100 = kcal * f,
             prot100 = ingredientes.sumOf { (a, g) -> a.prot(g) } * f,
             carb100 = ingredientes.sumOf { (a, g) -> a.carb(g) } * f,
             gord100 = ingredientes.sumOf { (a, g) -> a.gord(g) } * f,
@@ -4079,6 +4658,7 @@ object Receita {
             origem = if (acucares.any { it == null }) ORIGEM_RECEITA_INCOMPLETA else ORIGEM_RECEITA,
             adocado = ingredientes.any { (a, _) -> Jornada.adoca(a) },
             faltaSal = Sodio.receitaSemSal(ingredientes) || ingredientes.any { (a, _) -> Sodio.semDado(a) },
+            incompletos = incompletos,
         )
     }
 }
@@ -4109,6 +4689,8 @@ object Rascunho {
             .put("calcio", m.calcio).put("ferro", m.ferro).put("zinco", m.zinco).put("potassio", m.potassio)
             .put("vitc", m.vitaminaC).put("vita", m.vitaminaA).put("agua", a.pedeAgua).put("origem", a.origem)
             .put("adocado", a.adocado).put("falta_sal", a.faltaSal)
+            .put("incompletos", incompletosEmTexto(a.incompletos))
+        Nutriente.entries.forEach { o.put(it.coluna, it.ler(m)) }
         a.porcaoG?.let { o.put("porcao_g", it) }
         a.porcaoNome?.let { o.put("porcao_nome", it) }
         a.codigoBarras?.let { o.put("codigo", it) }
@@ -4125,10 +4707,12 @@ object Rascunho {
             prot100 = numero("prot"),
             carb100 = numero("carb"),
             gord100 = numero("gord"),
-            micros100 = Micros(
-                numero("fibra"), numero("acucar"), numero("sodio"), numero("calcio"), numero("ferro"),
-                numero("zinco"), numero("potassio"), numero("vitc"), numero("vita"),
-            ),
+            micros100 = Nutriente.entries.fold(
+                Micros(
+                    numero("fibra"), numero("acucar"), numero("sodio"), numero("calcio"), numero("ferro"),
+                    numero("zinco"), numero("potassio"), numero("vitc"), numero("vita"),
+                ),
+            ) { m, n -> n.com(m, numero(n.coluna)) },
             pedeAgua = o.optBoolean("agua"),
             porcaoG = o.optDouble("porcao_g", Double.NaN).takeIf { !it.isNaN() },
             porcaoNome = texto("porcao_nome"),
@@ -4137,6 +4721,7 @@ object Rascunho {
             categoria = texto("categoria"),
             adocado = o.optBoolean("adocado"),
             faltaSal = o.optBoolean("falta_sal"),
+            incompletos = incompletosDeTexto(texto("incompletos")),
         )
     }
 

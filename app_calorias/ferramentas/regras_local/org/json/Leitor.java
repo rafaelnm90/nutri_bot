@@ -118,7 +118,7 @@ final class Leitor {
     }
 
     static String comoTexto(Object v, String padrao) {
-        return v == null || v == JSONObject.NULL ? padrao : v.toString();
+        return v == null ? padrao : v.toString();
     }
 
     static boolean comoBooleano(Object v, boolean padrao) {

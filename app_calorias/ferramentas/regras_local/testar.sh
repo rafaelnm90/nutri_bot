@@ -5,8 +5,8 @@
 # SDK nem o Maven Central; as telas (Compose) só compilam no workflow APK.
 #
 # Uso: ferramentas/regras_local/testar.sh   (de qualquer pasta)
-# O org.json e o android.util.Base64 daqui são imitações mínimas, só para esses
-# testes; o app de verdade usa os do Android.
+# O org.json daqui é uma imitação mínima, só para esses testes; o app de verdade
+# usa o do Android.
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "$AQUI/../.." && pwd)
