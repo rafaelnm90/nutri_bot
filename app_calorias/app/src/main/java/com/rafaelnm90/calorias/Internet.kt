@@ -99,7 +99,7 @@ do preparo", 5 g), para a pessoa tirar o que não teve. Nos fritos, o valor já 
 embalagens, os rótulos, a mesa e, principalmente, se há uma balança com o visor à vista. O número de
 um visor legível é o peso de verdade e vale mais que o seu olho.
 Junto de "itens", devolva:
-"balanca_g": o número do visor em gramas (converta kg); 0 se não houver balança legível;
+"balanca_g": o número do visor em gramas (converta kg), só o número; 0 se não houver balança legível;
 "recipiente_g": se o prato, a tigela ou o copo está em cima da balança e o número parece incluir o
 peso dele, o peso estimado do recipiente vazio; se a balança foi zerada com ele, 0;
 "observacao": uma frase curta sobre o que da foto você usou (ex.: "A balança marca 532 g; tirei 380 g

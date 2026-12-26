@@ -875,7 +875,7 @@ private fun QuadroDaBalanca(revisados: List<ItemRevisado>, balanca: Balanca?) {
         if (comPrato) {
             CampoNumero(prato, { prato = it; aplicar(LeituraBalanca(lido).comidaG(lerNumero(it) ?: 0.0)) }, "Prato vazio", sufixo = "g")
         }
-        if (comida > 0) {
+        if (comida > 0 && soma > 0) {
             Text(
                 "A comida na balança pesa ${inteiro(comida)} g" +
                     if (abs(soma - comida) >= 1) ", e os itens somam ${inteiro(soma)} g." else ", já dividida nos itens.",
