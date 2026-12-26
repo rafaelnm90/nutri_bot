@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +37,11 @@ import java.time.LocalDate
 
 /*
  * O cartão da jornada de hábitos no Diário, entre o check-in e o Resumo, só no dia de hoje:
- * o convite para montar; a etapa em curso, com a semana (um toque corrige cada dia), as semanas
- * boas seguidas (com a semana passada, que também aceita correção), o teto da semana, os botões
- * de hoje nos hábitos que o diário não vê e as trocas; "Começar a próxima" depois da vitória; e
- * os mantidos numa linha, conferidos nos últimos 7 dias. Tudo é recontado do diário a cada leitura
+ * o convite para montar; a etapa em curso, curta, com a semana (um toque corrige cada dia), as
+ * semanas boas seguidas, o teto da semana, hoje e os botões dos hábitos que o diário não vê e, no
+ * começo de cada semana, a semana passada (que também aceita correção); atrás de "Detalhes", a
+ * meta, a legenda, a semana passada e as trocas; "Começar a próxima" depois da vitória; e os
+ * mantidos numa linha, conferidos nos últimos 7 dias. Tudo é recontado do diário a cada leitura
  * (Nutricao.kt, Jornada); só a vitória fica gravada.
  */
 
@@ -68,6 +70,8 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
     var semanaAberta by remember { mutableStateOf<String?>(null) }
     var mantidosAbertos by remember { mutableStateOf(false) }
     var passando by remember { mutableStateOf(false) }
+    // Saveable: o "Detalhes" aberto continua aberto depois de rolar o Diário para longe.
+    var detalhes by rememberSaveable { mutableStateOf(false) }
 
     // A água e as metas do período, para as etapas de água e proteína.
     fun medidas(de: String, ate: String): MedidasDoDia {
@@ -156,6 +160,15 @@ fun JornadaCartao(salva: JornadaSalva, versao: Int, aoMontar: () -> Unit, hojeTe
             )
         }
         LinhaDosMantidos(mantidos) { mantidosAbertos = true }
+        // Só a etapa em curso tem Detalhes.
+        if (etapa != null && progresso != null && vencidaEm == null) {
+            TextButton(onClick = { detalhes = !detalhes }, modifier = Modifier.align(Alignment.End)) {
+                Text(if (detalhes) "Fechar ▴" else "Detalhes ▾")
+            }
+            if (detalhes) {
+                DetalhesDaEtapa(salva, etapa, progresso, aoVerSemanaPassada = { semanaAberta = it.dias.first().dia })
+            }
+        }
     }
 
     if (etapa != null) {
@@ -230,9 +243,10 @@ private fun ProximaEtapa(salva: JornadaSalva, aoComecar: () -> Unit) {
 }
 
 /**
- * A etapa em curso: a meta, a semana com um toque em cada dia, as semanas boas seguidas (ou,
- * no modo seguro, o botão de passar de etapa), o teto da semana, hoje, os botões de hoje e as
- * trocas. Nada de vermelho: o deslize é laranja e não apaga o que já foi conquistado.
+ * A etapa em curso, curta: a semana com um toque em cada dia, as semanas boas seguidas (ou, no
+ * modo seguro, o botão de passar de etapa), o teto da semana, hoje, os botões de hoje e, no começo
+ * da semana, a semana passada. O resto fica em [DetalhesDaEtapa]. Nada de vermelho: o deslize é
+ * laranja e não apaga o que já foi conquistado.
  */
 @Composable
 private fun EtapaEmCurso(
@@ -245,24 +259,12 @@ private fun EtapaEmCurso(
     aoMarcarHoje: (EstadoDia) -> Unit,
 ) {
     Text(
-        "Jornada de hábitos",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
         "🧭 Etapa ${Jornada.numeroDaEtapa(salva)} de ${Jornada.totalDeEtapas(salva)}: ${etapa.titulo}",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
     )
-    Text(Jornada.textoMeta(salva), style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(8.dp))
-    Text("Semana ${p.atual.numero} da etapa", style = MaterialTheme.typography.labelMedium)
     DiasDaSemana(p.atual.dias, hoje = p.hoje.dia, aoTocarDia = aoTocarDia)
-    Text(
-        Jornada.legendaDaSemana(etapa, p.reduzir),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     Spacer(Modifier.height(8.dp))
     if (salva.seguro) {
         Text(Jornada.TEXTO_MODO_SEGURO_CARTAO, style = MaterialTheme.typography.bodyMedium)
@@ -274,25 +276,6 @@ private fun EtapaEmCurso(
             fontWeight = FontWeight.Bold,
         )
         if (p.venceAmanha) Text(Jornada.TEXTO_VENCE_AMANHA, style = MaterialTheme.typography.bodySmall)
-        // Na segunda-feira, o domingo já ficou na semana que fechou: o toque na linha abre os
-        // 7 dias dela para corrigir (DECISOES.md, "Jornada de hábitos").
-        p.ultimaCompleta?.let { s ->
-            val corDoToque = MaterialTheme.colorScheme.primary
-            Text(
-                buildAnnotatedString {
-                    append(Jornada.textoSemanaPassada(s, etapa, p.reduzir))
-                    append(" ")
-                    withStyle(SpanStyle(color = corDoToque)) {
-                        append(Jornada.TEXTO_VER_SEMANA_PASSADA)
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { aoVerSemanaPassada(s) }
-                    .padding(vertical = 4.dp),
-            )
-        }
     }
     Jornada.textoDaSemana(p)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     Text(Jornada.textoHoje(p, salva.seguro), style = MaterialTheme.typography.bodyMedium)
@@ -304,11 +287,62 @@ private fun EtapaEmCurso(
             BotaoDoDia("🔸 $com", marcado == EstadoDia.DESLIZE, Modifier.weight(1f)) { aoMarcarHoje(EstadoDia.DESLIZE) }
         }
     }
+    if (!salva.seguro && Jornada.semanaPassadaAVista(p)) {
+        p.ultimaCompleta?.let { s -> LinhaDaSemanaPassada(s, etapa, p.reduzir) { aoVerSemanaPassada(s) } }
+    }
+}
+
+/**
+ * O que fica atrás de "Detalhes": a meta, a semana e a legenda dos dias, a semana passada (quando
+ * não está à vista no cartão) e as trocas. No modo seguro não há semanas que contem.
+ */
+@Composable
+private fun DetalhesDaEtapa(
+    salva: JornadaSalva,
+    etapa: Habito,
+    p: ProgressoEtapa,
+    aoVerSemanaPassada: (SemanaDaEtapa) -> Unit,
+) {
+    Text(Jornada.textoMeta(salva), style = MaterialTheme.typography.bodySmall)
+    Spacer(Modifier.height(8.dp))
+    Text("Semana ${p.atual.numero} da etapa", style = MaterialTheme.typography.labelMedium)
+    Text(
+        Jornada.legendaDaSemana(etapa, p.reduzir),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!salva.seguro && !Jornada.semanaPassadaAVista(p)) {
+        p.ultimaCompleta?.let { s -> LinhaDaSemanaPassada(s, etapa, p.reduzir) { aoVerSemanaPassada(s) } }
+    }
     if (etapa.troca.isNotEmpty()) {
         // Na água e na proteína não há o que trocar: é a dica de como bater a meta.
         val rotulo = if (etapa.grupo == GrupoHabito.CONSTRUIR) "💡 Dica" else "🔄 Trocas"
+        Spacer(Modifier.height(8.dp))
         Text("$rotulo: ${etapa.troca}", style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/**
+ * A semana que fechou. No primeiro dia da semana nova, o último dia da anterior já ficou nela: o
+ * toque na linha abre os 7 dias para corrigir (DECISOES.md, "Jornada de hábitos").
+ */
+@Composable
+private fun LinhaDaSemanaPassada(s: SemanaDaEtapa, etapa: Habito, reduzir: Boolean, aoTocar: () -> Unit) {
+    val corDoToque = MaterialTheme.colorScheme.primary
+    Text(
+        buildAnnotatedString {
+            append(Jornada.textoSemanaPassada(s, etapa, reduzir))
+            append(" ")
+            withStyle(SpanStyle(color = corDoToque)) {
+                append(Jornada.TEXTO_VER_SEMANA_PASSADA)
+            }
+        },
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = aoTocar)
+            .padding(vertical = 4.dp),
+    )
 }
 
 @Composable

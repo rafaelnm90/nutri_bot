@@ -145,16 +145,53 @@ class UsoTeste {
             m to situacaoDoNutriente(m, v, emCurso, falta)
         assertEquals(SituacaoNutriente.A_ALCANCAR, situacao(minimo, 10.0).second)
         assertEquals(SituacaoNutriente.FORA, situacao(minimo, 10.0, emCurso = false).second)
-        assertEquals("Sódio no limite · 0 de 1 na meta", resumoDosNutrientes(listOf(situacao(minimo, 0.0), situacao(maximo, 0.0))))
-        assertEquals(
-            "Sódio acima do limite · 0 de 1 na meta",
-            resumoDosNutrientes(listOf(situacao(minimo, 10.0), situacao(maximo, 2500.0))),
-        )
-        assertEquals("1 de 1 na meta", resumoDosNutrientes(listOf(situacao(minimo, 30.0))))
+        fun resumo(vararg valores: Pair<MetaNutriente, Double>, semDado: MetaNutriente? = null): String {
+            val porNome = valores.associate { it.first.nome to it.second }
+            val situacoes = valores.map { (m, v) -> situacao(m, v, falta = m == semDado) }
+            return resumoDosNutrientes(situacoes, { porNome.getValue(it.nome) }, diaEmCurso = true, lancou = true)
+        }
+        assertEquals("Sódio dentro do limite\nFalta mais: fibra", resumo(minimo to 0.0, maximo to 0.0))
+        assertEquals("Sódio acima do limite\nFalta mais: fibra", resumo(minimo to 10.0, maximo to 2500.0))
+        assertEquals("O resto está na meta.", resumo(minimo to 30.0))
+        // Sem o dado, o mínimo abaixo do alvo não conta como falta, mas também não está na meta.
+        assertEquals("O resto está na meta ou sem dado (❔).", resumo(minimo to 10.0, semDado = minimo))
         val acucar = MetaNutriente("Açúcar", "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar }
         assertEquals(
-            "Açúcar acima do limite · Sódio incompleto",
-            resumoDosNutrientes(listOf(situacao(acucar, 60.0), situacao(maximo, 100.0, falta = true))),
+            "Açúcar acima do limite · Sódio incompleto\nO resto está na meta.",
+            resumo(acucar to 60.0, maximo to 100.0, semDado = maximo),
+        )
+    }
+
+    @Test
+    fun oResumoDosNutrientesCitaOsTresMaisLongeDaMeta() {
+        val metas = MetasNutrientes.de(Perfil(), 2026)
+        // A parte do alvo já comida; o que não está aqui ficou com a meta inteira. A vitamina D (vem
+        // do sol) e o magnésio (com dado faltando) não entram, mesmo zerados.
+        val partes = mapOf(
+            "Cálcio" to 0.1, "Vitamina E" to 0.2, "Potássio" to 0.3, "Fibras" to 0.9,
+            "Vitamina D" to 0.0, "Magnésio" to 0.0,
+        )
+        fun valor(m: MetaNutriente) = when (m.nome) {
+            "Açúcar" -> 10.0
+            "Sódio" -> 500.0
+            else -> m.valor * (partes[m.nome] ?: 1.0)
+        }
+        fun resumo(emCurso: Boolean, lancou: Boolean = true) = resumoDosNutrientes(
+            metas.map { it to situacaoDoNutriente(it, valor(it), emCurso, faltaDado = it.nome == "Magnésio") },
+            ::valor, emCurso, lancou,
+        )
+        assertEquals("Açúcar e sódio dentro do limite\nFalta mais: cálcio, vitamina E e potássio", resumo(true))
+        assertEquals("Açúcar e sódio dentro do limite\nFicou mais longe: cálcio, vitamina E e potássio", resumo(false))
+        assertEquals("Nada lançado ainda.", resumo(true, lancou = false))
+        // Faixa acima do teto (selênio, vitamina A) entra na linha dos limites.
+        fun m(nome: String) = metas.first { it.nome == nome }
+        val acima = listOf(m("Sódio") to 2500.0, m("Selênio") to 500.0, m("Vitamina A") to 4000.0)
+        assertEquals(
+            "Sódio, selênio e vitamina A acima do limite\nO resto está na meta.",
+            resumoDosNutrientes(
+                acima.map { (meta, v) -> meta to situacaoDoNutriente(meta, v, true, faltaDado = false) },
+                { meta -> acima.first { it.first == meta }.second }, diaEmCurso = true, lancou = true,
+            ),
         )
     }
 
@@ -359,15 +396,48 @@ class UsoTeste {
     }
 
     @Test
-    fun aBolaEAFraseMostramOMesmoNumero() {
+    fun aFraseDaFaixaNaoRepeteONumeroDaBola() {
         val kcal = { v: Int -> v.toString() }
         assertEquals(294, passouDaMeta(2172.0, 1878))
-        assertEquals("Acima da faixa: passou 294 kcal da meta.", fraseDaFaixa(2172.0, 1878, true, kcal))
-        assertEquals("Abaixo da faixa: faltam 878 kcal para a meta.", fraseDaFaixa(1000.0, 1878, true, kcal))
-        assertEquals("Abaixo da faixa: ficou 878 kcal abaixo da meta.", fraseDaFaixa(1000.0, 1878, false, kcal))
+        assertEquals("Acima da faixa.", fraseDaFaixa(2172.0, 1878, true, kcal))
+        assertEquals("Abaixo da faixa: ainda dá tempo.", fraseDaFaixa(1000.0, 1878, true, kcal))
+        assertEquals("Ficou abaixo da faixa.", fraseDaFaixa(1000.0, 1878, false, kcal))
         assertEquals("Na faixa ideal! Excelente controle.", fraseDaFaixa(1900.0, 1878, true, kcal))
-        // Meta digitada abaixo do piso: sem número negativo.
+        // Meta digitada abaixo do piso: já passou dela e ainda está abaixo da faixa.
         assertEquals("Abaixo do mínimo de 1200 kcal.", fraseDaFaixa(1100.0, 1000, true, kcal))
+    }
+
+    @Test
+    fun oRecadoDeUmDiaForaSoApareceForaDaFaixa() {
+        val recado = "Um dia fora não estraga nada: o que muda o peso é a média das semanas."
+        assertEquals(recado, lembreteDaFaixa(2172.0, 1878, true))
+        assertEquals(recado, lembreteDaFaixa(1000.0, 1878, false))
+        // Abaixo, hoje, ainda dá tempo; dentro da faixa, não há o que dizer.
+        assertNull(lembreteDaFaixa(1000.0, 1878, true))
+        assertNull(lembreteDaFaixa(1900.0, 1878, false))
+    }
+
+    @Test
+    fun aAguaDoResumoDizAMetaEOAumento() {
+        val ml = { v: Int -> v.toString() }
+        assertEquals("💧 1250 / 2450 ml", textoDaAgua(1250, 2450, ml))
+        assertEquals("💧 2500 / 2450 ml ✅", textoDaAgua(2500, 2450, ml))
+        val motivo = "por causa de bebida alcoólica ou refrigerante."
+        assertEquals("+300 ml na meta de hoje $motivo", textoDaAguaExtra(300, true, ml))
+        assertEquals("+300 ml na meta do dia $motivo", textoDaAguaExtra(300, false, ml))
+    }
+
+    @Test
+    fun aSemanaPassadaFicaAVistaSoNoComecoDaSemanaNova() {
+        fun aVista(hoje: String) = Jornada.semanaPassadaAVista(
+            Jornada.progresso(Habito.BEBIDA_ACUCAR, "2026-12-01", hoje, emptyList(), emptyMap(), seguro = false),
+        )
+        // Na 1ª semana não há passada; depois, só nos 2 primeiros dias de cada semana.
+        assertFalse(aVista("2026-12-07"))
+        assertTrue(aVista("2026-12-08"))
+        assertTrue(aVista("2026-12-09"))
+        assertFalse(aVista("2026-12-10"))
+        assertTrue(aVista("2026-12-15"))
     }
 
     @Test
@@ -384,10 +454,13 @@ class UsoTeste {
         assertEquals(1718.75, Calculos.basalDoDia(p, pesos, "2026-12-25", "2026-12-25", 2026), 0.001)
         val kcal = { v: Int -> v.toString() }
         assertEquals(
-            "🔥 Gastas: 859 kcal do basal até agora (1719 no dia) + 200 de exercício.",
+            "🔥 Gastas: 859 kcal do basal até agora (1719 no dia) + 200 de exercício. Não muda a meta.",
             textoDoGasto(859, 1719, 200, true, kcal),
         )
-        assertEquals("🔥 Gastas: 1719 kcal do basal + 0 de exercício.", textoDoGasto(1719, 1719, 0, false, kcal))
+        assertEquals(
+            "🔥 Gastas: 1719 kcal do basal + 0 de exercício. Não muda a meta.",
+            textoDoGasto(1719, 1719, 0, false, kcal),
+        )
     }
 
     @Test

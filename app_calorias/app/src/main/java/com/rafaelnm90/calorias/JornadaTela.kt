@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,7 +58,7 @@ import java.time.LocalDate
  * (peso, peso meta e objetivo do perfil), a pergunta de saúde, o que sai da rotina (com
  * cadeado), o cigarro, o que construir (água e proteína), o que reduzir e outro hábito. As regras ficam em Nutricao.kt
  * (Jornada) e o que é gravado, em Ajustes.kt (JornadaAjustes). Nada é gravado até o
- * botão do fim.
+ * botão, fixo embaixo.
  */
 
 /**
@@ -108,6 +111,7 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
     // Só o impossível trava (um zero a mais, outra unidade); o IMC baixo é aviso, não trava.
     val erroPeso = Conferir.peso(peso, lerNumero(peso))
     val erroPesoMeta = Conferir.peso(pesoMeta, lerNumero(pesoMeta))
+    val pesoComErro = erroPeso != null || erroPesoMeta != null
     val mudou = peso != pesoInicial || pesoMeta != metaInicial || objetivo != objetivoAoAbrir ||
         saude != saudeAoAbrir || escolhasTexto != escolhasAoAbrir || outrosTexto != outrosAoAbrir ||
         outroNome.isNotBlank()
@@ -179,8 +183,30 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                 },
             )
         },
+        // Fixo embaixo, à vista em qualquer ponto da tela, com o que falta em cima do botão.
+        bottomBar = {
+            // O Scaffold não dá margem à barra: o safeDrawing a tira de baixo da navegação e do teclado.
+            Column(
+                Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                )
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    falta?.let { TextoApagado(it) }
+                    if (pesoComErro) TextoApagado("Confira o peso no alto da tela.")
+                    Button(
+                        onClick = { comecar() },
+                        enabled = falta == null && !pesoComErro,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (salva.montada) "Salvar as escolhas" else "Começar a jornada")
+                    }
+                }
+            }
+        },
     ) { margens ->
-        // Sem imePadding: o safeDrawing do Scaffold já inclui o teclado.
+        // Sem imePadding: a barra de baixo sobe com o teclado, e o conteúdo fica acima dela.
         Column(
             Modifier
                 .padding(margens)
@@ -366,23 +392,6 @@ fun JornadaTela(aoVoltar: () -> Unit, aoComecar: () -> Unit) {
                     Jornada.textoDaEtapaNaMontagem(salva, previsao),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                falta?.let {
-                    Spacer(Modifier.height(4.dp))
-                    TextoApagado(it)
-                }
-                val pesoComErro = erroPeso != null || erroPesoMeta != null
-                if (pesoComErro) {
-                    Spacer(Modifier.height(4.dp))
-                    TextoApagado("Confira o peso no alto da tela.")
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { comecar() },
-                    enabled = falta == null && !pesoComErro,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (salva.montada) "Salvar as escolhas" else "Começar a jornada")
-                }
             }
         }
     }
@@ -400,8 +409,9 @@ private fun TextoApagado(texto: String) {
 }
 
 /**
- * Um hábito: título, o que conta, motivo, teto, troca, fontes e os botões de escolha.
- * [comTitulo] falso quando o cartão já tem o nome do hábito no título.
+ * Um hábito: o nome, o que conta, o teto ou a meta e os botões de escolha. O porquê, a troca e as
+ * fontes abrem no toque, para a montagem não virar um texto sem fim. [comTitulo] falso quando o
+ * cartão já tem o nome do hábito no título.
  */
 @Composable
 private fun BlocoHabito(
@@ -411,6 +421,8 @@ private fun BlocoHabito(
     comTitulo: Boolean = true,
     aoEscolher: (Escolha) -> Unit,
 ) {
+    // Chave própria de cada hábito: os blocos de um cartão vêm do mesmo ponto do código.
+    var porQue by rememberSaveable(key = "porque_${h.id}") { mutableStateOf(false) }
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (comTitulo) {
             // O cadeado: o app toma a frente nos obrigatórios, menos no modo seguro.
@@ -418,7 +430,7 @@ private fun BlocoHabito(
             Text((if (cadeado) "🔒 " else "") + h.titulo, fontWeight = FontWeight.Bold)
         }
         Text(h.oQueConta, style = MaterialTheme.typography.bodySmall)
-        if (h.motivo.isNotEmpty()) Text(h.motivo, style = MaterialTheme.typography.bodyMedium)
+        // O tratamento de graça e o peso ficam à vista: pesam na decisão de parar.
         if (h == Habito.CIGARRO) {
             Text(Jornada.TEXTO_SUS, style = MaterialTheme.typography.bodyMedium)
             Text(Jornada.TEXTO_PESO_CIGARRO, style = MaterialTheme.typography.bodyMedium)
@@ -430,14 +442,6 @@ private fun BlocoHabito(
         if (h.teto.isNotEmpty() && (construir || h.grupo == GrupoHabito.REDUZIR || marcada == Escolha.REDUZIR)) {
             Text("${if (construir) "Meta" else "Sugestão"}: ${Jornada.tetoDe(h, seguro)}", style = MaterialTheme.typography.bodyMedium)
         }
-        if (h.troca.isNotEmpty()) {
-            Text("${if (construir) "Dica" else "Troca"}: ${h.troca}", style = MaterialTheme.typography.bodySmall)
-        }
-        Text(
-            "Fontes: ${h.fonte}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(2.dp))
         // Os botões com a mesma altura; o rótulo de duas linhas fica no meio, sem pílula que o aperte.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -455,6 +459,20 @@ private fun BlocoHabito(
                     OutlinedButton({ aoEscolher(e) }, tamanho, shape = forma, contentPadding = PaddingValues(4.dp), content = rotulo)
                 }
             }
+        }
+        TextButton(onClick = { porQue = !porQue }, contentPadding = PaddingValues(0.dp)) {
+            Text(if (porQue) "Fechar ▴" else "Por quê e fontes ▾")
+        }
+        if (porQue) {
+            if (h.motivo.isNotEmpty()) Text(h.motivo, style = MaterialTheme.typography.bodyMedium)
+            if (h.troca.isNotEmpty()) {
+                Text("${if (construir) "Dica" else "Troca"}: ${h.troca}", style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                "Fontes: ${h.fonte}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

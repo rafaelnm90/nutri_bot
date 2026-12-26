@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,16 +50,20 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * A aba Peso: o peso, a média de 7 dias e a meta, o registro de um peso (de hoje ou
- * de um dia passado), o resumo da semana, o gráfico e o histórico. Registrar o peso
- * mais recente também atualiza o perfil, e com ele a meta de calorias.
+ * A aba Peso: o peso, a média de 7 dias e a meta (sem meta, o botão que leva a Ajustes),
+ * o registro de um peso (de hoje ou de um dia passado), o resumo da semana, o gráfico e o
+ * histórico. Registrar o peso mais recente também atualiza o perfil, e com ele a meta de
+ * calorias.
  */
 
 private val DATA_CURTA = DateTimeFormatter.ofPattern("dd/MM/yy")
 
-/** [hojeTexto] muda quando o app volta num dia novo, para a tela não ficar no dia anterior. */
+/**
+ * [aoAbrirAjustes] abre a aba Ajustes, onde se define o peso meta. [hojeTexto] muda quando o
+ * app volta num dia novo, para a tela não ficar no dia anterior.
+ */
 @Composable
-fun PesoTela(hojeTexto: String = hoje()) {
+fun PesoTela(aoAbrirAjustes: () -> Unit, hojeTexto: String = hoje()) {
     val contexto = LocalContext.current
     val banco = remember { Banco.de(contexto) }
     val ajustes = remember { Ajustes.de(contexto) }
@@ -93,10 +102,15 @@ fun PesoTela(hojeTexto: String = hoje()) {
         }
         item {
             Cartao {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // Alinhados por baixo: os rótulos ficam na mesma linha com o botão, que é mais alto.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Valor(if (atual > 0) "${umaCasa(atual)} kg" else "—", "Último")
                     Valor(media?.let { "${umaCasa(it)} kg" } ?: "—", "Média 7 dias")
-                    Valor(if (meta > 0) "${umaCasa(meta)} kg" else "—", "Meta")
+                    if (meta > 0) Valor("${umaCasa(meta)} kg", "Meta") else DefinirMeta(aoAbrirAjustes)
                 }
                 // Pela média: um dia sozinho sobe e desce com água e sal.
                 val base = media ?: atual
@@ -110,7 +124,7 @@ fun PesoTela(hojeTexto: String = hoje()) {
                 Balanca.desdeOComeco(pesos)?.let { mudou ->
                     Text(
                         "Desde ${LocalDate.parse(pesos.first().first).format(DATA_CURTA)} (média de 7 dias): " +
-                            "${if (mudou > 0) "+" else ""}${umaCasa(mudou)} kg",
+                            variacaoDoPeso(mudou, ::umaCasa),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -212,55 +226,53 @@ private fun Valor(valor: String, rotulo: String) {
     }
 }
 
-/** Os 7 dias até ontem: o comido contra a meta, a proteína, o peso e os exercícios. */
+/** No lugar do peso meta que ainda não há: o toque leva a Ajustes, onde ele é digitado. */
 @Composable
-private fun CartaoDaSemana(resumo: Semana, movimento: Movimento, metaDeHoje: Int, proteinaComTeto: Boolean) {
-    Cartao {
-        Text("📅 Sua semana", fontWeight = FontWeight.Bold)
-        val media = resumo.mediaKcal
-        if (media == null) {
-            Text(
-                "Nenhum dia anotado nos 7 dias até ontem (vale o dia com 3 refeições ou mais).",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
-            val faixa = Calculos.faixaKcal(metaDeHoje)
-            val prot = Calculos.faixaProt(Calculos.metaMacros(metaDeHoje))
-            val anotados = if (resumo.dias.size == 1) "1 dia anotado" else "${resumo.dias.size} dias anotados"
-            Text(
-                "Os 7 dias até ontem: $anotados, ${resumo.diasNaFaixa} na faixa.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                "Média de ${inteiro(media)} kcal por dia (faixa de hoje: ${inteiro(faixa.min)} a ${inteiro(faixa.max)}).",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            resumo.mediaProt?.let {
-                Text(
-                    "Proteína: ${inteiro(it)} g por dia " +
-                        if (proteinaComTeto) "(de ${inteiro(prot.min)} a ${inteiro(prot.max)} g)."
-                        else "(pelo menos ${inteiro(prot.min)} g).",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-        resumo.peso?.let { peso ->
-            val mudou = resumo.mudancaDoPeso?.let { m -> ", ${if (m > 0) "+" else ""}${umaCasa(m)} kg em uma semana" }
-            Text("Peso pela média: ${umaCasa(peso)} kg${mudou ?: ""}.", style = MaterialTheme.typography.bodyMedium)
-        }
-        Text(textoDoMovimento(movimento), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "A OMS indica, por semana, 2 dias de força e 150 minutos de caminhada ou outro aeróbico " +
-                "(o puxado, como corrida, conta em dobro). Pese-se ao menos 2 vezes por semana para o app " +
-                "conferir a meta com a balança.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun DefinirMeta(aoTocar: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Margem curta dos lados: os três têm de caber na largura, mesmo com a letra grande.
+        OutlinedButton(onClick = aoTocar, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Definir") }
+        Text("Meta", style = MaterialTheme.typography.bodySmall)
     }
 }
 
-/** As pesagens, a linha da média de 7 dias e a meta tracejada, com os dias no eixo. */
+/** Os 7 dias até ontem: o comido contra a meta, a proteína, o peso e os exercícios. */
+@Composable
+private fun CartaoDaSemana(resumo: Semana, movimento: Movimento, metaDeHoje: Int, proteinaComTeto: Boolean) {
+    var sobreOExercicio by rememberSaveable { mutableStateOf(false) }
+    Cartao {
+        Text("📅 Sua semana", fontWeight = FontWeight.Bold)
+        // Um respiro entre as linhas: com a letra grande, algumas quebram em duas.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            linhasDaSemana(resumo, metaDeHoje, proteinaComTeto, ::inteiro, ::umaCasa).forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(textoDoMovimento(movimento), style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Pese-se ao menos 2 vezes por semana para o app conferir a meta com a balança.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { sobreOExercicio = !sobreOExercicio }, contentPadding = PaddingValues(0.dp)) {
+            Text(if (sobreOExercicio) "Fechar ▴" else "Sobre a meta de exercício ▾")
+        }
+        if (sobreOExercicio) {
+            Text(
+                "A OMS indica, por semana, 2 dias de força e 150 minutos de caminhada ou outro aeróbico " +
+                    "(o puxado, como corrida, conta em dobro).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * As pesagens, a linha da média de 7 dias e a meta tracejada, com os dias embaixo, o maior e o
+ * menor peso à esquerda e o último ao lado do último ponto.
+ */
 @Composable
 private fun Grafico(todos: List<Pair<String, Double>>, meta: Double) {
     val corLinha = MaterialTheme.colorScheme.primary
@@ -281,23 +293,41 @@ private fun Grafico(todos: List<Pair<String, Double>>, meta: Double) {
     menor -= folga
     maior += folga
 
+    // Os números dos lados são medidos antes, para o desenho deixar o lugar deles.
+    val medidor = rememberTextMeasurer()
+    val estiloDoLado = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val estiloDoUltimo = MaterialTheme.typography.labelMedium.copy(color = corLinha, fontWeight = FontWeight.Bold)
+    val pesoMaior = pesos.maxOf { it.second }
+    val pesoMenor = pesos.minOf { it.second }
+    val textoMaior = medidor.measure(umaCasa(pesoMaior), estiloDoLado)
+    // Com todos iguais, um número só.
+    val textoMenor = if (umaCasa(pesoMenor) == umaCasa(pesoMaior)) null else medidor.measure(umaCasa(pesoMenor), estiloDoLado)
+    val textoUltimo = medidor.measure("${umaCasa(pesos.last().second)} kg", estiloDoUltimo)
+
+    val densidade = LocalDensity.current
+    // Entre o número e o desenho: o raio do ponto e mais um pouco.
+    val vao = with(densidade) { 8.dp.toPx() }
+    val esquerda = max(textoMaior.size.width, textoMenor?.size?.width ?: 0) + vao
+    val direita = textoUltimo.size.width + vao
+
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(180.dp),
     ) {
+        val fim = size.width - direita
         fun y(kg: Double) = (size.height * (1 - (kg - menor) / (maior - menor))).toFloat()
         fun x(i: Int) = if (dias.last() == dias.first()) {
-            size.width / 2
+            (esquerda + fim) / 2
         } else {
-            size.width * (dias[i] - dias.first()) / (dias.last() - dias.first())
+            esquerda + (fim - esquerda) * (dias[i] - dias.first()) / (dias.last() - dias.first())
         }
 
         if (meta > 0) {
             drawLine(
                 color = corMeta,
-                start = Offset(0f, y(meta)),
-                end = Offset(size.width, y(meta)),
+                start = Offset(esquerda, y(meta)),
+                end = Offset(fim, y(meta)),
                 strokeWidth = 3f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f)),
             )
@@ -314,8 +344,33 @@ private fun Grafico(todos: List<Pair<String, Double>>, meta: Double) {
         pesos.forEachIndexed { i, (_, kg) ->
             drawCircle(corPonto, radius = 4.dp.toPx(), center = Offset(x(i), y(kg)))
         }
+
+        // O maior e o menor peso à esquerda, cada um na sua altura.
+        fun aEsquerda(texto: TextLayoutResult, alto: Float) =
+            drawText(texto, topLeft = Offset(esquerda - vao - texto.size.width, alto))
+        if (textoMenor == null) {
+            aEsquerda(textoMaior, y(pesoMaior) - textoMaior.size.height / 2f)
+        } else {
+            val (doMaior, doMenor) =
+                lugarDosPesos(y(pesoMaior), y(pesoMenor), textoMaior.size.height.toFloat(), size.height)
+            aEsquerda(textoMaior, doMaior)
+            aEsquerda(textoMenor, doMenor)
+        }
+        // O último peso ao lado do último ponto, sem sair do desenho.
+        val alturaDoUltimo = textoUltimo.size.height
+        val altoDoUltimo = (y(pesos.last().second) - alturaDoUltimo / 2f).coerceIn(0f, size.height - alturaDoUltimo)
+        drawText(textoUltimo, topLeft = Offset(x(pesos.lastIndex) + vao, altoDoUltimo))
     }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    // As datas embaixo das pontas do desenho.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                start = with(densidade) { esquerda.toDp() },
+                top = 4.dp,
+                end = with(densidade) { direita.toDp() },
+            ),
+    ) {
         Text(
             LocalDate.parse(pesos.first().first).format(DATA_CURTA),
             style = MaterialTheme.typography.bodySmall,

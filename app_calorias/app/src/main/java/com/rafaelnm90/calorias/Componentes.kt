@@ -328,6 +328,22 @@ fun CampoNumero(
 }
 
 /**
+ * O foco do campo de um diálogo: quando a janela dele aparece, o campo é focado e o teclado abre.
+ * Chamar dentro do conteúdo do diálogo, onde a janela é a do próprio diálogo.
+ */
+@Composable
+fun rememberFocoAoAbrir(): FocusRequester {
+    val foco = remember { FocusRequester() }
+    val janela = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        // O teclado só abre depois que a janela do diálogo recebe o foco.
+        snapshotFlow { janela.isWindowFocused }.first { it }
+        foco.requestFocus()
+    }
+    return foco
+}
+
+/**
  * A quantidade já aberta no teclado e com o valor todo selecionado: é só digitar o número,
  * sem apagar o que veio sugerido.
  */
@@ -338,13 +354,7 @@ fun CampoQuantidade(valor: String, aoMudar: (String) -> Unit, sufixo: String, aj
     // para o que se digitar substituir o número em vez de emendar nele.
     val mostrado = if (campo.text == valor) campo else TextFieldValue(valor, TextRange(0, valor.length))
     SideEffect { campo = mostrado }
-    val foco = remember { FocusRequester() }
-    val janela = LocalWindowInfo.current
-    LaunchedEffect(Unit) {
-        // O teclado só abre depois que a janela do diálogo recebe o foco.
-        snapshotFlow { janela.isWindowFocused }.first { it }
-        foco.requestFocus()
-    }
+    val foco = rememberFocoAoAbrir()
     OutlinedTextField(
         value = mostrado,
         onValueChange = { novo ->

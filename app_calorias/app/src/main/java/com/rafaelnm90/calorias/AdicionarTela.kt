@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -59,9 +60,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -71,6 +76,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -121,6 +127,12 @@ fun AdicionarTela(
     }
     val dica = remember(termo) { Busca.dica(termo) }
     fun avisoDe(a: Alimento) = Preparo.aviso(a, a.categoria ?: categorias[a.nome])
+    // O rodapé: o que já há no dia em que a comida entra e a meta dele, a mesma do Diário.
+    val doDia = remember(versao, dia) { banco.registrosDoDia(dia) }
+    val metaDeAgora = Calculos.metaKcal(perfil, LocalDate.now().year)
+    val metaDoDia = remember(versao, dia, hojeAgora, metaDeAgora) {
+        Calculos.metaKcalNoDia(dia, hoje(), metaDeAgora, banco.metasEntre(dia, dia))
+    }
 
     var escolhido by remember { mutableStateOf<Alimento?>(null) }
     val revisados = remember { mutableStateListOf<ItemRevisado>() }
@@ -358,14 +370,17 @@ fun AdicionarTela(
             OutlinedTextField(
                 value = termo,
                 onValueChange = { termo = it },
-                placeholder = { Text(refeicao.oQueComeu) },
+                placeholder = { Text(refeicao.oQueComeu, style = MaterialTheme.typography.bodyMedium) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (termo.isNotEmpty()) {
+                // Sem nada digitado, o lugar do X não fica reservado: sobra largura para a pergunta.
+                trailingIcon = if (termo.isNotEmpty()) {
+                    {
                         IconButton(onClick = { termo = "" }) {
                             Icon(Icons.Filled.Clear, contentDescription = "Limpar")
                         }
                     }
+                } else {
+                    null
                 },
                 singleLine = true,
                 modifier = Modifier
@@ -457,32 +472,42 @@ fun AdicionarTela(
                     }
                 }
             }
-            Row(
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when (adicionados) {
-                            0 -> "Nenhum item adicionado"
-                            1 -> "1 item adicionado"
-                            else -> "$adicionados itens adicionados"
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (ultimos.isNotEmpty()) {
-                        Text(
-                            "✓ $ultimoNome",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                // Linha própria, na largura toda: ao lado dos botões ela quebraria em três.
+                Text(
+                    fraseAoAdicionar(refeicao, doDia, metaDoDia) { inteiro(it.toDouble()) },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                // Com o teclado aberto sobra pouca altura para a lista: só a contagem sai.
+                val comTeclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        if (!comTeclado) {
+                            Text(
+                                when (adicionados) {
+                                    0 -> "Nenhum item adicionado"
+                                    1 -> "1 item adicionado"
+                                    else -> "$adicionados itens adicionados"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (ultimos.isNotEmpty()) {
+                            Text(
+                                "✓ $ultimoNome",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
+                    if (ultimos.isNotEmpty()) TextButton(onClick = { desfazer() }) { Text("Desfazer") }
+                    Button(onClick = aoVoltar) { Text("Pronto") }
                 }
-                if (ultimos.isNotEmpty()) TextButton(onClick = { desfazer() }) { Text("Desfazer") }
-                Button(onClick = aoVoltar) { Text("Pronto") }
             }
         }
     }
@@ -663,14 +688,6 @@ private val DO_PREPARO = listOf(
     Triple("Sal", "Sal, grosso", 1.0),
 )
 
-private fun descricaoOrigem(a: Alimento): String = when (a.origem) {
-    ORIGEM_TACO -> "TACO"
-    ORIGEM_OFF -> "código de barras"
-    ORIGEM_IA -> "estimado pela IA"
-    ORIGEM_RECEITA, ORIGEM_RECEITA_INCOMPLETA -> "receita"
-    else -> "meu alimento"
-}
-
 @Composable
 internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? = null, aoTocar: () -> Unit) {
     Column {
@@ -690,7 +707,8 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
                 val quanto = "${paraCampo(gramas)} ${unidade(a)}"
                 val emMedidas = Medidas.marcada(gramas, medidas)?.let { "${Medidas.descrever(it)} ($quanto)" }
                 Text(
-                    "${emMedidas ?: quanto} · ${inteiro(a.kcal(gramas))} kcal · ${descricaoOrigem(a)}",
+                    listOfNotNull(emMedidas ?: quanto, "${inteiro(a.kcal(gramas))} kcal", origemNaLinha(a.origem))
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1016,28 +1034,34 @@ private fun RevisaoIa(
 
 @Composable
 private fun Descrever(inicial: String, aoEnviar: (String) -> Unit, aoFechar: () -> Unit) {
-    var texto by rememberSaveable { mutableStateOf(inicial) }
+    // O cursor começa no fim: a descrição que a IA não entendeu volta aqui para ser completada.
+    var campo by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(inicial, TextRange(inicial.length)))
+    }
     AlertDialog(
         onDismissRequest = aoFechar,
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("O que você comeu?") },
         text = {
+            val foco = rememberFocoAoAbrir()
             OutlinedTextField(
-                value = texto,
-                onValueChange = { texto = it },
+                value = campo,
+                onValueChange = { campo = it },
                 placeholder = { Text("Ex.: 4 colheres de arroz, 1 concha de feijão e 1 bife grelhado") },
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(foco),
             )
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    aoEnviar(texto.trim())
+                    aoEnviar(campo.text.trim())
                     aoFechar()
                 },
-                enabled = texto.isNotBlank(),
+                enabled = campo.text.isNotBlank(),
             ) { Text("Calcular") }
         },
         dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },

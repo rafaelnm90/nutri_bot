@@ -13,28 +13,35 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
@@ -114,14 +123,20 @@ fun App() {
     // Ajustes com algo não salvo: trocar de aba pergunta antes de jogar fora.
     var ajustesPendentes by remember { mutableStateOf(false) }
     var saindoPara by remember { mutableStateOf<Aba?>(null) }
+    // O "Definir" do Peso abre os Ajustes já no Perfil, onde fica o peso meta; vale só nessa ida.
+    var abrirPerfil by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(aba) { if (aba != Aba.AJUSTES) abrirPerfil = false }
 
     // Voltou ao app num dia novo: quem estava vendo "hoje" passa para o dia novo,
     // senão a comida seria gravada no dia de ontem.
     var ultimoHoje by rememberSaveable { mutableStateOf(hoje()) }
+    // A hora, para o botão de adicionar do Diário mostrar e abrir a refeição da hora.
+    var hora by remember { mutableIntStateOf(LocalTime.now().hour) }
     fun conferirODia() {
         val agora = hoje()
         dia = diaAoVoltar(dia, ultimoHoje, agora)
         ultimoHoje = agora
+        hora = LocalTime.now().hour
     }
     LifecycleResumeEffect(Unit) {
         conferirODia()
@@ -184,38 +199,34 @@ fun App() {
     // O voltar do sistema nos Ajustes também pergunta antes de perder o que não foi salvo.
     BackHandler(enabled = aba == Aba.AJUSTES && ajustesPendentes) { saindoPara = Aba.DIARIO }
 
+    val refeicaoDaHora = Refeicao.daHora(hora)
     Scaffold(
-        floatingActionButton = {
-            // Um toque lança na refeição da hora; dá para trocar no alto da tela seguinte.
-            if (aba == Aba.DIARIO) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        diaDaAdicao = dia
-                        adicionandoEm = Refeicao.daHora(LocalTime.now().hour)
-                    },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Comida") },
-                )
-            }
-        },
         bottomBar = {
-            NavigationBar {
-                Aba.entries.forEach { a ->
-                    NavigationBarItem(
-                        selected = aba == a,
-                        onClick = { if (aba == Aba.AJUSTES && a != aba && ajustesPendentes) saindoPara = a else aba = a },
-                        icon = {
-                            Icon(
+            Column {
+                // Um toque lança na refeição da hora; dá para trocar no alto da tela seguinte.
+                if (aba == Aba.DIARIO) {
+                    BarraDeAdicionar(refeicaoDaHora) {
+                        diaDaAdicao = dia
+                        adicionandoEm = refeicaoDaHora
+                    }
+                }
+                NavigationBar {
+                    Aba.entries.forEach { a ->
+                        NavigationBarItem(
+                            selected = aba == a,
+                            onClick = {
+                                if (aba == Aba.AJUSTES && a != aba && ajustesPendentes) saindoPara = a else aba = a
+                            },
+                            icon = {
                                 when (a) {
-                                    Aba.DIARIO -> Icons.Filled.DateRange
-                                    Aba.PESO -> Icons.Filled.Favorite
-                                    Aba.AJUSTES -> Icons.Filled.Settings
-                                },
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(a.titulo) },
-                    )
+                                    Aba.DIARIO -> Icon(Icons.Filled.DateRange, contentDescription = null)
+                                    Aba.PESO -> Icon(painterResource(R.drawable.ic_balanca), contentDescription = null)
+                                    Aba.AJUSTES -> Icon(Icons.Filled.Settings, contentDescription = null)
+                                }
+                            },
+                            label = { Text(a.titulo) },
+                        )
+                    }
                 }
             }
         },
@@ -235,10 +246,17 @@ fun App() {
                     aoMontarJornada = { montandoJornada = true },
                     lista = listaDoDiario,
                 )
-                Aba.PESO -> PesoTela(hojeTexto = ultimoHoje)
+                Aba.PESO -> PesoTela(
+                    aoAbrirAjustes = {
+                        abrirPerfil = true
+                        aba = Aba.AJUSTES
+                    },
+                    hojeTexto = ultimoHoje,
+                )
                 Aba.AJUSTES -> AjustesTela(
                     aoMontarJornada = { montandoJornada = true },
                     aoPendencia = { ajustesPendentes = it },
+                    abrirPerfil = abrirPerfil,
                 )
             }
         }
@@ -257,5 +275,22 @@ fun App() {
             },
             dismissButton = { TextButton(onClick = { saindoPara = null }) { Text("Ficar") } },
         )
+    }
+}
+
+/** O botão de adicionar do Diário, fixo acima das abas, com fundo próprio e o nome da refeição da hora. */
+@Composable
+private fun BarraDeAdicionar(refeicao: Refeicao, aoTocar: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Button(
+            onClick = aoTocar,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(refeicao.adicionarAo)
+        }
     }
 }

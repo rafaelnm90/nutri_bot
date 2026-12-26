@@ -7,13 +7,16 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -28,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -38,31 +42,43 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /*
  * A aba Ajustes: o perfil que calcula a meta de calorias, a fase da dieta, as
  * metas de água e de jejum, os lembretes, a chave do Gemini, a jornada de
- * hábitos e a cópia de segurança. Nada é gravado até tocar em Salvar (a barra
- * que aparece embaixo quando há mudança), menos o interruptor da jornada, que
- * vale na hora, e a restauração de uma cópia.
+ * hábitos e a cópia de segurança. O perfil, a atividade, o objetivo, a água e
+ * o jejum e os lembretes ficam fechados, com os valores numa linha, e abrem no
+ * toque. Nada é gravado até tocar em Salvar (a barra que aparece embaixo quando
+ * há mudança), menos o interruptor da jornada, que vale na hora, e a
+ * restauração de uma cópia.
  */
 
-/** [aoMontarJornada] abre a tela Montar a jornada, em tela cheia; [aoPendencia] diz se há algo não salvo. */
+/**
+ * [aoMontarJornada] abre a tela Montar a jornada, em tela cheia; [aoPendencia] diz se há algo não
+ * salvo; com [abrirPerfil], o Perfil já vem aberto (o "Definir" do peso meta, na aba Peso).
+ */
 @Composable
-fun AjustesTela(aoMontarJornada: () -> Unit, aoPendencia: (Boolean) -> Unit) {
+fun AjustesTela(aoMontarJornada: () -> Unit, aoPendencia: (Boolean) -> Unit, abrirPerfil: Boolean = false) {
     // Depois de restaurar uma cópia, os campos recomeçam do que voltou: senão o Salvar
     // gravaria por cima o que estava digitado antes.
     var restauracoes by rememberSaveable { mutableIntStateOf(0) }
-    key(restauracoes) { FormularioDeAjustes(aoMontarJornada, aoPendencia, aoRestaurar = { restauracoes++ }) }
+    key(restauracoes) {
+        FormularioDeAjustes(aoMontarJornada, aoPendencia, aoRestaurar = { restauracoes++ }, abrirPerfil = abrirPerfil)
+    }
 }
 
 @Composable
@@ -70,6 +86,7 @@ private fun FormularioDeAjustes(
     aoMontarJornada: () -> Unit,
     aoPendencia: (Boolean) -> Unit,
     aoRestaurar: () -> Unit,
+    abrirPerfil: Boolean,
 ) {
     val contexto = LocalContext.current
     val ajustes = remember { Ajustes.de(contexto) }
@@ -95,7 +112,16 @@ private fun FormularioDeAjustes(
     var lembretes by rememberSaveable { mutableStateOf(salvo.lembretes) }
     // A chave fica fora do estado guardado pelo Android: ela só mora nas preferências.
     var chave by remember { mutableStateOf(salvo.chaveGemini) }
-    var mostrarChave by remember { mutableStateOf(false) }
+    // Com a chave já salva, o passo a passo e o campo só aparecem no Trocar.
+    var trocandoChave by rememberSaveable { mutableStateOf(false) }
+
+    // Os quadros abertos no toque. O que se digita mora aqui, e não neles: fechar um quadro, girar
+    // a tela ou ir ao navegador e voltar não perde nada. Sem altura ou peso, o perfil já vem aberto.
+    var perfilAberto by rememberSaveable { mutableStateOf(!salvo.preenchido || abrirPerfil) }
+    var atividadeAberta by rememberSaveable { mutableStateOf(false) }
+    var objetivoAberto by rememberSaveable { mutableStateOf(false) }
+    var aguaAberta by rememberSaveable { mutableStateOf(false) }
+    var lembretesAbertos by rememberSaveable { mutableStateOf(false) }
 
     // O celular pode bloquear os avisos (permissão negada ou desligados no Android): a chave
     // ligada aqui não avisa sozinha. Confere de novo ao voltar das configurações.
@@ -165,6 +191,7 @@ private fun FormularioDeAjustes(
             return
         }
         ajustes.salvar(novo)
+        trocandoChave = false
         Lembrete.agendar(contexto, novo.lembretes)
         Toast.makeText(contexto, "Ajustes salvos", Toast.LENGTH_SHORT).show()
     }
@@ -189,26 +216,9 @@ private fun FormularioDeAjustes(
                 "Sua meta: ${inteiro(metaKcal.toDouble())} kcal por dia" + if (aindaNaoVale) " (depois de salvar)" else "",
                 fontWeight = FontWeight.Bold,
             )
-            Text("Faixa aceita: ${inteiro(faixa.min)} a ${inteiro(faixa.max)} kcal", style = MaterialTheme.typography.bodyMedium)
+            Text("Faixa do dia: ${inteiro(faixa.min)} a ${inteiro(faixa.max)} kcal", style = MaterialTheme.typography.bodyMedium)
             Text(
-                when {
-                    novo.metaManualKcal != null -> "Meta digitada por você."
-                    novo.preenchido -> "Gasto do dia ${inteiro(Calculos.gastoDiario(novo, anoAtual))} kcal " +
-                        "(fórmula de Mifflin-St Jeor) " + when (novo.objetivo) {
-                            Objetivo.PERDER -> "menos ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}"
-                            Objetivo.GANHAR -> "mais ${novo.fase.ajusteKcal} kcal da fase ${novo.fase.numero}"
-                            Objetivo.MANTER -> "para manter o peso"
-                        } + when {
-                            novo.objetivo == Objetivo.MANTER || novo.ajusteKcal == 0 -> ""
-                            novo.ajusteKcal > 0 -> ", e mais ${novo.ajusteKcal} kcal pela balança"
-                            else -> ", e menos ${-novo.ajusteKcal} kcal pela balança"
-                        } + if (Calculos.metaNoMinimoSeguro(novo, anoAtual)) {
-                            ", limitada ao mínimo seguro de ${inteiro(minimoSeguro(novo.sexo).toDouble())} kcal."
-                        } else {
-                            "."
-                        }
-                    else -> "Preencha altura e peso para calcular."
-                },
+                explicacaoDaMeta(novo, anoAtual) { inteiro(it.toDouble()) },
                 style = MaterialTheme.typography.bodySmall,
             )
             if (salvo.ajusteKcal != 0 && salvo.metaManualKcal == null && salvo.objetivo != Objetivo.MANTER) {
@@ -218,8 +228,13 @@ private fun FormularioDeAjustes(
             }
         }
 
-        Cartao {
-            Text("Perfil", fontWeight = FontWeight.Bold)
+        QuadroQueAbre(
+            titulo = "Perfil",
+            resumo = resumoDoPerfil(novo, anoAtual, ::paraCampo),
+            aberto = perfilAberto,
+            aoMudar = { perfilAberto = it },
+            precisaAbrir = listOf(erroAno, erroAltura, erroPeso, erroPesoMeta).any { it != null },
+        ) {
             Sexo.entries.forEach { s -> Opcao(s.titulo, sexo == s) { sexo = s } }
             Spacer(Modifier.height(4.dp))
             CampoNumero(ano, { ano = it }, "Ano de nascimento", erro = erroAno)
@@ -235,13 +250,23 @@ private fun FormularioDeAjustes(
             CampoNumero(pesoMeta, { pesoMeta = it }, "Peso meta", sufixo = "kg", erro = erroPesoMeta)
         }
 
-        Cartao {
-            Text("Atividade física", fontWeight = FontWeight.Bold)
+        QuadroQueAbre(
+            titulo = "Atividade física",
+            resumo = atividade.titulo,
+            aberto = atividadeAberta,
+            aoMudar = { atividadeAberta = it },
+        ) {
             Atividade.entries.forEach { a -> Opcao(a.titulo, atividade == a) { atividade = a } }
         }
 
-        Cartao {
-            Text("Objetivo", fontWeight = FontWeight.Bold)
+        QuadroQueAbre(
+            titulo = "Objetivo e fase",
+            resumo = resumoDoObjetivo(novo) { inteiro(it.toDouble()) },
+            aberto = objetivoAberto,
+            aoMudar = { objetivoAberto = it },
+            aviso = avisoDaMetaManual(lerInteiro(metaManual), sexo),
+            precisaAbrir = erroMeta != null,
+        ) {
             Objetivo.entries.forEach { o -> Opcao(o.titulo, objetivo == o) { objetivo = o } }
             if (objetivo != Objetivo.MANTER) {
                 Spacer(Modifier.height(8.dp))
@@ -272,8 +297,14 @@ private fun FormularioDeAjustes(
             )
         }
 
-        Cartao {
-            Text("Água e jejum", fontWeight = FontWeight.Bold)
+        QuadroQueAbre(
+            titulo = "Água e jejum",
+            resumo = resumoDaAguaEJejum(novo) { inteiro(it.toDouble()) },
+            aberto = aguaAberta,
+            aoMudar = { aguaAberta = it },
+            aviso = avisoDoJejum(lerNumero(metaJejum)),
+            precisaAbrir = listOf(erroAgua, erroCopo, erroJejum).any { it != null },
+        ) {
             CampoNumero(
                 metaAgua,
                 { metaAgua = it },
@@ -295,16 +326,21 @@ private fun FormularioDeAjustes(
             )
         }
 
-        Cartao {
+        QuadroQueAbre(
+            titulo = "Lembretes",
+            resumo = if (lembretes) "Ligados, das 8h às 22h" else "Desligados",
+            aberto = lembretesAbertos,
+            aoMudar = { lembretesAbertos = it },
+            // Ligados com os avisos bloqueados, nada avisa: é erro a resolver.
+            precisaAbrir = lembretes && avisosBloqueados,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Lembretes", fontWeight = FontWeight.Bold)
-                    Text(
-                        "Avisa da água e da comida atrasadas para a hora, do jejum cumprido, do check-in " +
-                            "semanal e do relatório do dia, das 8h às 22h. Nada de comida durante o jejum.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                Text(
+                    "Avisa da água e da comida atrasadas para a hora, do jejum cumprido, do check-in " +
+                        "semanal e do relatório do dia, das 8h às 22h. Nada de comida durante o jejum.",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Spacer(Modifier.width(8.dp))
                 Switch(
                     checked = lembretes,
@@ -332,26 +368,36 @@ private fun FormularioDeAjustes(
         }
 
         Cartao {
-            Text("Chave do Gemini (IA)", fontWeight = FontWeight.Bold)
-            Text(
-                "1. Entre em aistudio.google.com com a sua conta do Google.\n" +
-                    "2. Toque em Get API key e depois em Create API key.\n" +
-                    "3. Copie o código e cole aqui. Ele fica só neste celular.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-                value = chave,
-                onValueChange = { chave = it.trim() },
-                label = { Text("Chave") },
-                singleLine = true,
-                visualTransformation = if (mostrarChave) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    TextButton(onClick = { mostrarChave = !mostrarChave }) {
-                        Text(if (mostrarChave) "Ocultar" else "Ver")
+            val temChave = salvo.chaveGemini.isNotBlank()
+            if (temChave && !trocandoChave && chave == salvo.chaveGemini) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Chave do Gemini (IA)", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Chave cadastrada",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { trocandoChave = true }) { Text("Trocar") }
+                }
+            } else {
+                Text("Chave do Gemini (IA)", fontWeight = FontWeight.Bold)
+                Text(
+                    "1. Entre em aistudio.google.com com a sua conta do Google.\n" +
+                        "2. Toque em Get API key e depois em Create API key.\n" +
+                        "3. Copie o código e cole aqui. Ele fica só neste celular.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                CampoDaChave(chave) { chave = it }
+                if (temChave) {
+                    TextButton(onClick = {
+                        chave = salvo.chaveGemini
+                        trocandoChave = false
+                    }) { Text("Cancelar a troca") }
+                }
+            }
         }
 
         Cartao {
@@ -387,7 +433,7 @@ private fun FormularioDeAjustes(
 
         Text(
             "Alimentos: Tabela Brasileira de Composição de Alimentos (TACO, NEPA/UNICAMP) e " +
-                "Open Food Facts (licença ODbL). IA: Google Gemini.",
+                "Open Food Facts (licença ODbL). Gasto do corpo: fórmula de Mifflin-St Jeor. IA: Google Gemini.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -418,6 +464,94 @@ private fun FormularioDeAjustes(
         }
     }
     }
+}
+
+/**
+ * Um quadro de Ajustes que abre no toque: fechado, mostra os valores numa linha e, embaixo, o
+ * [aviso] (atenção sem ser erro). Com [precisaAbrir] (um erro), abre sozinho e não fecha;
+ * resolvido, continua aberto, para não sumir no meio da digitação.
+ */
+@Composable
+private fun QuadroQueAbre(
+    titulo: String,
+    resumo: String,
+    aberto: Boolean,
+    aoMudar: (Boolean) -> Unit,
+    aviso: String? = null,
+    precisaAbrir: Boolean = false,
+    conteudo: @Composable ColumnScope.() -> Unit,
+) {
+    SideEffect { if (precisaAbrir && !aberto) aoMudar(true) }
+    val mostrando = aberto || precisaAbrir
+    Cartao {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(
+                    enabled = !precisaAbrir,
+                    onClickLabel = if (mostrando) "Fechar" else "Abrir",
+                    role = Role.Button,
+                ) { aoMudar(!aberto) }
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(titulo, fontWeight = FontWeight.Bold)
+                if (!mostrando) {
+                    Text(
+                        resumo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO) }
+                }
+            }
+            if (!precisaAbrir) {
+                Spacer(Modifier.width(8.dp))
+                Text(if (mostrando) "Fechar ▴" else "Ver ▾", color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (mostrando) {
+            Spacer(Modifier.height(8.dp))
+            conteudo()
+        }
+    }
+}
+
+/**
+ * O campo da chave do Gemini, escondida até o "Ver". No toque, a chave que está nele vem toda
+ * selecionada: colar a nova troca em vez de emendar na antiga.
+ */
+@Composable
+private fun CampoDaChave(chave: String, aoMudar: (String) -> Unit) {
+    var mostrar by remember { mutableStateOf(false) }
+    var campo by remember { mutableStateOf(TextFieldValue(chave)) }
+    var focado by remember { mutableStateOf(false) }
+    LaunchedEffect(focado) {
+        if (focado) {
+            // O toque põe o cursor depois de focar: a seleção vem logo em seguida.
+            delay(50)
+            campo = campo.copy(selection = TextRange(0, campo.text.length))
+        }
+    }
+    OutlinedTextField(
+        value = campo,
+        onValueChange = { novo ->
+            campo = novo.copy(text = novo.text.trim())
+            aoMudar(campo.text)
+        },
+        label = { Text("Chave") },
+        singleLine = true,
+        visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            TextButton(onClick = { mostrar = !mostrar }) {
+                Text(if (mostrar) "Ocultar" else "Ver")
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focado = it.isFocused },
+    )
 }
 
 /**

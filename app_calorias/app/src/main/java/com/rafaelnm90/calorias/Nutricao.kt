@@ -156,6 +156,18 @@ const val ORIGEM_IA = "ia"
 const val ORIGEM_RECEITA = "receita"
 const val ORIGEM_RECEITA_INCOMPLETA = "receita_incompleta"
 
+/**
+ * De onde vem o alimento, na linha dele na lista. O da TACO fica sem nada: é o caso comum, e o que
+ * vale dizer é quando o valor veio de outro lugar.
+ */
+fun origemNaLinha(origem: String): String? = when (origem) {
+    ORIGEM_TACO -> null
+    ORIGEM_OFF -> "código de barras"
+    ORIGEM_IA -> "estimado pela IA"
+    ORIGEM_RECEITA, ORIGEM_RECEITA_INCOMPLETA -> "receita"
+    else -> "meu alimento"
+}
+
 enum class Refeicao(val titulo: String, val emoji: String, private val plural: Boolean = false) {
     CAFE("Café da manhã", "☕"),
     ALMOCO("Almoço", "🍛"),
@@ -170,7 +182,7 @@ enum class Refeicao(val titulo: String, val emoji: String, private val plural: B
     val oQueComeu get() = "O que você comeu ${if (plural) "nos" else "no"} ${titulo.lowercase()}?"
 
     companion object {
-        /** A refeição do botão "+ Comida", pela hora do dia: fora do café, do almoço e do jantar, lanche. */
+        /** A refeição do botão de adicionar do Diário, pela hora do dia: fora do café, do almoço e do jantar, lanche. */
         fun daHora(hora: Int): Refeicao = when (hora) {
             in 5..10 -> CAFE
             in 11..14 -> ALMOCO
@@ -263,6 +275,23 @@ data class RefeicaoSalva(val nome: String, val itens: List<Pair<Alimento, Double
 /** "3 itens · 420 kcal", para o botão de repetir e a lista das refeições salvas. */
 fun resumoDosItens(itens: Int, kcal: Double): String =
     "$itens ${if (itens == 1) "item" else "itens"} · ${kcal.roundToInt()} kcal"
+
+/**
+ * O rodapé da tela de adicionar: o que a refeição escolhida já tem e quanto o dia ainda pede,
+ * pela mesma conta do anel do Diário. [registros] são os do dia em que a comida está entrando.
+ */
+fun fraseAoAdicionar(refeicao: Refeicao, registros: List<Registro>, metaKcal: Int, escrever: (Int) -> String): String {
+    val daRefeicao = registros.filter { it.refeicao == refeicao }.somar().kcal.roundToInt()
+    val passou = passouDaMeta(registros.somar().kcal, metaKcal)
+    val doDia = if (passou > 0) {
+        "${escrever(passou)} kcal acima da meta no dia"
+    } else {
+        "faltam ${escrever(-passou)} kcal no dia"
+    }
+    // Os espaços que não quebram deixam a linha comprida se dividir só depois do ponto: a
+    // refeição em cima e o dia inteiro embaixo.
+    return "${refeicao.titulo}: ${escrever(daRefeicao)} kcal\u00A0· " + doDia.replace(' ', '\u00A0')
+}
 
 data class Exercicio(val id: Long, val dia: String, val descricao: String, val minutos: Int, val kcal: Int)
 
@@ -357,31 +386,49 @@ fun sinalDaFaixa(valor: Double, faixa: Faixa, diaEmCurso: Boolean): String = whe
     else -> "❌"
 }
 
-/** Quantas kcal passaram da meta (negativo: faltam). A bola e a frase do resumo mostram este número. */
+/** Quantas kcal passaram da meta (negativo: faltam). A bola do resumo mostra este número. */
 fun passouDaMeta(consumidas: Double, meta: Int): Int = (consumidas - meta).roundToInt()
 
 /**
- * A frase do resumo, comparando com a meta como a bola: com o teto da faixa, os dois mostravam
- * números diferentes. A faixa só diz se está dentro ou fora.
+ * A frase do resumo: onde o dia está na faixa, sem repetir o número da bola (a conta com a meta
+ * está nela). Abaixo da faixa, hoje ainda dá tempo de comer.
  */
 fun fraseDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String {
     val faixa = Calculos.faixaKcal(meta)
-    val passou = passouDaMeta(consumidas, meta)
     return when {
-        consumidas > faixa.max -> "Acima da faixa: passou ${escrever(passou)} kcal da meta."
+        consumidas > faixa.max -> "Acima da faixa."
         consumidas >= faixa.min -> "Na faixa ideal! Excelente controle."
         // Meta digitada abaixo do mínimo de 1.200: já passou dela e ainda está abaixo da faixa.
-        passou >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
-        diaEmCurso -> "Abaixo da faixa: faltam ${escrever(-passou)} kcal para a meta."
-        else -> "Abaixo da faixa: ficou ${escrever(-passou)} kcal abaixo da meta."
+        passouDaMeta(consumidas, meta) >= 0 -> "Abaixo do mínimo de ${escrever(faixa.min.roundToInt())} kcal."
+        diaEmCurso -> "Abaixo da faixa: ainda dá tempo."
+        else -> "Ficou abaixo da faixa."
     }
 }
 
-/** A linha que explica o "Gastas" do resumo: o basal e o exercício. */
+/**
+ * O recado embaixo dos macros, só quando o dia saiu mesmo da faixa: acima dela, ou abaixo num dia
+ * que já passou (hoje, abaixo, ainda dá tempo). Nos outros casos, null.
+ */
+fun lembreteDaFaixa(consumidas: Double, meta: Int, diaEmCurso: Boolean): String? {
+    val faixa = Calculos.faixaKcal(meta)
+    val fora = consumidas > faixa.max || (!diaEmCurso && consumidas < faixa.min)
+    return if (fora) "Um dia fora não estraga nada: o que muda o peso é a média das semanas." else null
+}
+
+/** A linha que explica o "Gastas" do resumo: o basal e o exercício, que não mexem na meta. */
 fun textoDoGasto(basal: Int, basalDoDia: Int, exercicio: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
     "🔥 Gastas: ${escrever(basal)} kcal do basal" +
         (if (diaEmCurso) " até agora (${escrever(basalDoDia)} no dia)" else "") +
-        " + ${escrever(exercicio)} de exercício."
+        " + ${escrever(exercicio)} de exercício. Não muda a meta."
+
+/** A água do dia no resumo, com ✅ na meta. */
+fun textoDaAgua(ml: Int, metaMl: Int, escrever: (Int) -> String): String =
+    "💧 ${escrever(ml)} / ${escrever(metaMl)} ml" + if (ml >= metaMl) " ✅" else ""
+
+/** Quanto a meta de água do dia cresceu por causa de bebida alcoólica ou refrigerante. */
+fun textoDaAguaExtra(extraMl: Int, diaEmCurso: Boolean, escrever: (Int) -> String): String =
+    "+${escrever(extraMl)} ml na meta ${if (diaEmCurso) "de hoje" else "do dia"} por causa de bebida " +
+        "alcoólica ou refrigerante."
 
 /**
  * Sinal da proteína, que é um mínimo (ela segura a massa magra na dieta): abaixo, ⏳ no
@@ -426,6 +473,13 @@ object Calculos {
         if (!p.preenchido) return META_SEM_PERFIL
         return max(metaDaFase(p, anoAtual), minimoSeguro(p.sexo).toDouble()).roundToInt()
     }
+
+    /**
+     * A meta de calorias que vale em [dia], como no Diário: hoje, a de agora; num dia passado, a
+     * anotada nele ou, sem ela, a de agora.
+     */
+    fun metaKcalNoDia(dia: String, hoje: String, metaDeAgora: Int, anotadas: Map<String, Int>): Int =
+        if (dia == hoje) metaDeAgora else anotadas[dia] ?: metaDeAgora
 
     /** A conta da fase, antes do mínimo seguro. */
     private fun metaDaFase(p: Perfil, anoAtual: Int): Double {
@@ -589,22 +643,58 @@ fun comNutrientesDaTabela(registros: List<Registro>, tabela: List<Alimento>): Li
     }
 }
 
-/** A frase do cartão de nutrientes, fechado: primeiro os limites, depois o que se quer alcançar. */
-fun resumoDosNutrientes(situacoes: List<Pair<MetaNutriente, SituacaoNutriente>>): String {
+/** Quantos nutrientes em falta o cartão fechado cita pelo nome. */
+private const val NUTRIENTES_EM_FALTA_CITADOS = 3
+
+/**
+ * O cartão de nutrientes fechado, em até 2 linhas. Na 1ª, os limites (açúcar e sódio, e as faixas
+ * que passaram do teto). Na 2ª, os mínimos mais longe de serem alcançados (a menor parte do alvo já
+ * comida), sem a vitamina D, que vem do sol, e sem os que estão com dado faltando. [valorDe]: o
+ * quanto entrou de cada um. Sem nada lançado ([lancou] falso), só isso.
+ */
+fun resumoDosNutrientes(
+    situacoes: List<Pair<MetaNutriente, SituacaoNutriente>>,
+    valorDe: (MetaNutriente) -> Double,
+    diaEmCurso: Boolean,
+    lancou: Boolean,
+): String {
+    if (!lancou) return "Nada lançado ainda."
+    // Só a primeira letra: "vitamina A", "vitamina B12".
+    fun nomes(lista: List<Pair<MetaNutriente, SituacaoNutriente>>) =
+        lista.map { it.first.nome.replaceFirstChar { c -> c.lowercase() } }
+    fun emLista(n: List<String>) =
+        if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString(", ") + " e " + n.last()
+    fun frase(n: List<String>) = emLista(n).replaceFirstChar { it.uppercase() }
+
     val limites = situacoes.filter { it.first.tipo == TipoMeta.MAXIMO }
-    fun nomes(s: SituacaoNutriente) = limites.filter { it.second == s }.map { it.first.nome.lowercase() }
-    fun juntar(n: List<String>) = n.joinToString(" e ").replaceFirstChar { it.uppercase() }
-    val acima = nomes(SituacaoNutriente.FORA)
-    val incompletos = nomes(SituacaoNutriente.SEM_DADO)
-    val partes = mutableListOf<String>()
-    if (acima.isNotEmpty()) partes += "${juntar(acima)} acima do limite"
-    if (incompletos.isNotEmpty()) partes += "${juntar(incompletos)} ${if (incompletos.size > 1) "incompletos" else "incompleto"}"
-    if (partes.isEmpty() && limites.isNotEmpty()) partes += "${juntar(limites.map { it.first.nome.lowercase() })} no limite"
-    val cobrados = situacoes.filter { it.first.tipo != TipoMeta.MAXIMO && !it.first.semCobranca }
-    if (cobrados.isNotEmpty()) {
-        partes += "${cobrados.count { it.second == SituacaoNutriente.OK }} de ${cobrados.size} na meta"
+    val passaram = situacoes.filter { (m, _) ->
+        when (m.tipo) {
+            TipoMeta.MAXIMO -> valorDe(m) > m.valor
+            TipoMeta.FAIXA -> valorDe(m) > (m.teto ?: Double.MAX_VALUE)
+            TipoMeta.MINIMO -> false
+        }
     }
-    return partes.joinToString(" · ")
+    val incompletos = limites.filter { it.second == SituacaoNutriente.SEM_DADO }
+    val primeira = buildList {
+        if (passaram.isNotEmpty()) add("${frase(nomes(passaram))} acima do limite")
+        if (incompletos.isNotEmpty()) {
+            add("${frase(nomes(incompletos))} ${if (incompletos.size > 1) "incompletos" else "incompleto"}")
+        }
+        if (isEmpty() && limites.isNotEmpty()) add("${frase(nomes(limites))} dentro do limite")
+    }.joinToString(" · ")
+
+    val faltam = situacoes.filter { (m, s) ->
+        m.tipo != TipoMeta.MAXIMO && !m.semCobranca && s != SituacaoNutriente.SEM_DADO && valorDe(m) < m.valor
+    }.sortedBy { valorDe(it.first) / it.first.valor }.take(NUTRIENTES_EM_FALTA_CITADOS)
+    // O mínimo sem dado fica fora das faltas, mas não dá para dizer que está na meta.
+    val semDado = situacoes.any { (m, s) -> m.tipo != TipoMeta.MAXIMO && s == SituacaoNutriente.SEM_DADO }
+    val segunda = when {
+        faltam.isEmpty() && semDado -> "O resto está na meta ou sem dado (❔)."
+        faltam.isEmpty() -> "O resto está na meta."
+        diaEmCurso -> "Falta mais: ${emLista(nomes(faltam))}"
+        else -> "Ficou mais longe: ${emLista(nomes(faltam))}"
+    }
+    return listOf(primeira, segunda).filter { it.isNotEmpty() }.joinToString("\n")
 }
 
 object MetasNutrientes {
@@ -760,6 +850,67 @@ fun avisoDaMetaManual(kcal: Int?, sexo: Sexo): String? =
     } else {
         null
     }
+
+// --- Ajustes: a meta explicada e os quadros fechados numa linha ---
+
+/**
+ * De onde sai a meta, em Ajustes: o gasto do dia, o que a fase tira ou soma, o ajuste da balança
+ * e o mínimo seguro. O nome da fórmula fica só nas fontes: não ajuda a entender a conta.
+ */
+fun explicacaoDaMeta(p: Perfil, anoAtual: Int, escrever: (Int) -> String): String {
+    if (p.metaManualKcal != null) return "Meta digitada por você."
+    if (!p.preenchido) return "Preencha altura e peso para calcular."
+    val gasto = "Você gasta cerca de ${escrever(Calculos.gastoDiario(p, anoAtual).roundToInt())} kcal por dia"
+    val noMinimo = Calculos.metaNoMinimoSeguro(p, anoAtual)
+    val minimo = "A meta parou no mínimo seguro de ${escrever(minimoSeguro(p.sexo))} kcal."
+    if (p.objetivo == Objetivo.MANTER) {
+        // No mínimo seguro a meta já não é o gasto.
+        return if (noMinimo) "$gasto. $minimo" else "$gasto; a meta é igual ao gasto."
+    }
+    val verbo = if (p.objetivo == Objetivo.PERDER) "tira" else "soma"
+    return listOfNotNull(
+        "$gasto; o app $verbo ${escrever(p.fase.ajusteKcal)} (fase ${p.fase.numero}).",
+        // Numa frase à parte: emendado no "tira", um "e mais 100" se leria como tirar mais 100.
+        p.ajusteKcal.takeIf { it != 0 }
+            ?.let { "Ajuste da balança: ${if (it > 0) "+" else "−"}${escrever(abs(it))} kcal." },
+        minimo.takeIf { noMinimo },
+    ).joinToString(" ")
+}
+
+/** O quadro Perfil fechado, numa linha. [numero] escreve o peso e a altura como na tela. */
+fun resumoDoPerfil(p: Perfil, anoAtual: Int, numero: (Double) -> String): String {
+    if (!p.preenchido) {
+        val falta = listOfNotNull("a altura".takeIf { p.alturaCm <= 0 }, "o peso".takeIf { p.pesoKg <= 0 })
+        return "Falta preencher ${falta.joinToString(" e ")}."
+    }
+    return listOfNotNull(
+        p.sexo.titulo,
+        "${p.idade(anoAtual)} anos",
+        "${numero(p.alturaCm)} cm",
+        "${numero(p.pesoKg)} kg",
+        p.pesoMetaKg.takeIf { it > 0 }?.let { "peso meta ${numero(it)} kg" },
+    ).joinToString(" · ")
+}
+
+/** O quadro Objetivo e fase fechado: o objetivo e o que acerta a meta, a fase ou o número à mão. */
+fun resumoDoObjetivo(p: Perfil, escrever: (Int) -> String): String {
+    val meta = p.metaManualKcal
+    val plano = when {
+        meta != null -> "meta à mão de ${escrever(meta)} kcal"
+        p.objetivo == Objetivo.MANTER -> null
+        else -> {
+            val sinal = if (p.objetivo == Objetivo.PERDER) "−" else "+"
+            // O espaço que não quebra deixa o número e o "kcal" na mesma linha.
+            "fase ${p.fase.numero}, ${p.fase.nome} ($sinal${escrever(p.fase.ajusteKcal)}\u00A0kcal)"
+        }
+    }
+    return listOfNotNull(p.objetivo.titulo, plano).joinToString(" · ")
+}
+
+/** O quadro Água e jejum fechado: a meta de água que vale (à mão ou pelo peso), o copo e o jejum. */
+fun resumoDaAguaEJejum(p: Perfil, escrever: (Int) -> String): String =
+    "Água ${escrever(Calculos.metaAguaMl(p))} ml por dia · copo de ${escrever(p.copoMl)} ml · " +
+        "jejum de ${p.metaJejumHoras} h"
 
 // --- Ajustes: valor fora da faixa é quase sempre erro de digitação ---
 
@@ -940,6 +1091,69 @@ fun semana(
     Balanca.media(pesos, hoje),
     Balanca.media(pesos, hoje.minusDays(DIAS_DA_MEDIA)),
 )
+
+/** "+0,6 kg", "−0,6 kg" ou "0,0 kg": quanto o peso mudou, com o sinal. [kg] escreve como a tela. */
+fun variacaoDoPeso(mudanca: Double, kg: (Double) -> String): String {
+    val tamanho = kg(abs(mudanca))
+    // O que arredonda para zero vai sem sinal: "-0,0" não quer dizer nada.
+    val sinal = when {
+        tamanho == kg(0.0) -> ""
+        mudanca > 0 -> "+"
+        else -> "−"
+    }
+    return "$sinal$tamanho kg"
+}
+
+/**
+ * O cartão "Sua semana" da aba Peso, em linhas curtas: os dias anotados, as médias contra o que
+ * vale hoje e o peso pela média. Sem dia anotado, uma frase só no lugar das calorias.
+ */
+fun linhasDaSemana(
+    s: Semana,
+    metaDeHoje: Int,
+    proteinaComTeto: Boolean,
+    inteiro: (Double) -> String,
+    kg: (Double) -> String,
+): List<String> = buildList {
+    val media = s.mediaKcal
+    if (media == null) {
+        add("Nenhum dia anotado nos 7 dias até ontem (vale o dia com 3 refeições ou mais).")
+    } else {
+        val faixa = Calculos.faixaKcal(metaDeHoje)
+        add("Os 7 dias até ontem")
+        add("Dias anotados: ${s.dias.size} · na faixa: ${s.diasNaFaixa}")
+        add("Média: ${inteiro(media)} kcal (faixa de hoje: ${inteiro(faixa.min)} a ${inteiro(faixa.max)})")
+        s.mediaProt?.let {
+            val prot = Calculos.faixaProt(Calculos.metaMacros(metaDeHoje))
+            // No modo seguro da jornada a proteína também tem teto.
+            val alvo = if (proteinaComTeto) {
+                "de ${inteiro(prot.min)} a ${inteiro(prot.max)} g"
+            } else {
+                "pelo menos ${inteiro(prot.min)} g"
+            }
+            add("Proteína: ${inteiro(it)} g por dia ($alvo)")
+        }
+    }
+    s.peso?.let { peso ->
+        val mudou = s.mudancaDoPeso?.let { " (${variacaoDoPeso(it, kg)} em uma semana)" }.orEmpty()
+        add("Peso pela média: ${kg(peso)} kg$mudou")
+    }
+}
+
+/**
+ * Onde escrever o maior e o menor peso à esquerda do gráfico: o alto de cada texto, em pixels,
+ * com [yMaior] e [yMenor] na altura de cada peso e [texto] a altura da letra. Quando os dois se
+ * atropelariam (pesos quase iguais, ou a meta longe espremendo a linha), o maior fica logo acima e
+ * o menor logo abaixo do meio deles; nenhum sai do gráfico.
+ */
+fun lugarDosPesos(yMaior: Float, yMenor: Float, texto: Float, altura: Float): Pair<Float, Float> {
+    val juntos = yMenor - yMaior < texto
+    val meio = (yMaior + yMenor) / 2
+    // Primeiro o maior, deixando lugar para o menor embaixo dele.
+    val maior = (if (juntos) meio - texto else yMaior - texto / 2).coerceIn(0f, max(0f, altura - 2 * texto))
+    val menor = if (juntos) maior + texto else yMenor - texto / 2
+    return maior to menor.coerceIn(maior + texto, max(maior + texto, altura - texto))
+}
 
 /** PARADO: a média quase não andou; CONTRARIO: andou para o outro lado do objetivo. */
 enum class SinalDaBalanca { PARADO, CONTRARIO, RAPIDO_DEMAIS }
@@ -4138,6 +4352,13 @@ object Jornada {
 
     /** Depois da linha "Semana passada": o toque nela abre os 7 dias da semana que fechou. */
     const val TEXTO_VER_SEMANA_PASSADA = "Toque para ver os dias e corrigir."
+
+    /** Em quantos dias de cada semana nova a linha "Semana passada" fica no cartão; depois, em Detalhes. */
+    private const val DIAS_COM_A_SEMANA_PASSADA = 2
+
+    /** No começo da semana nova, o que mais se corrige é o fim da que acabou de fechar. */
+    fun semanaPassadaAVista(p: ProgressoEtapa): Boolean =
+        p.ultimaCompleta != null && p.atual.dias.take(DIAS_COM_A_SEMANA_PASSADA).any { it.dia == p.hoje.dia }
 
     fun textoSemanaPassada(semana: SemanaDaEtapa, h: Habito, reduzir: Boolean = false): String {
         val regra = regra(h, if (reduzir) Escolha.REDUZIR else Escolha.ELIMINAR)

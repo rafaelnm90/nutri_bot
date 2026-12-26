@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A balança da aba Peso: o corpo, o visor em meia-lua (vazado) e o ponteiro. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M7,3H17C19.21,3 21,4.79 21,7V17C21,19.21 19.21,21 17,21H7C4.79,21 3,19.21 3,17V7C3,4.79 4.79,3 7,3ZM7,11A5,5 0 0,1 17,11Z" />
+    <path
+        android:pathData="M12,10.6L14.2,7.8"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.6" />
+</vector>
