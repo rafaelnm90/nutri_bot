@@ -156,6 +156,42 @@ class BalancaTeste {
     }
 
     @Test
+    fun corrigirSemMudarAQuantidadeDeixaABalancaMandando() {
+        // Arroz, feijão e frango estimados em 300 g, divididos num prato de 150 g.
+        val todos = List(3) { true }
+        var lista = Pesagem.repartir(listOf(120.0, 80.0, 100.0).map { Quantia(it) }, todos, 150.0)
+        assertEquals(listOf(60.0, 40.0, 50.0), lista.map { it.gramas })
+        // "Foi frito e não assado": o frango volta com os mesmos 50 g e não fica preso.
+        lista = lista.dropLast(1) + Pesagem.corrigidos(lista.last(), 50.0, listOf(50.0))
+        assertEquals(listOf(120.0, 80.0, 100.0), Pesagem.repartir(lista, todos, 300.0).map { it.gramas })
+        // Virando dois itens com a mesma soma, a estimativa se divide entre eles.
+        val dois = Pesagem.corrigidos(Quantia(100.0, 50.0), 50.0, listOf(30.0, 20.0))
+        assertEquals(listOf(60.0, 40.0), dois.map { it.base })
+        assertEquals(listOf(false, false), dois.map { it.fixa })
+    }
+
+    @Test
+    fun corrigirMudandoAQuantidadeOuUmItemDigitadoFicaComoAPessoaDisse() {
+        assertEquals(listOf(Quantia(100.0, fixa = true)), Pesagem.corrigidos(Quantia(100.0, 50.0), 50.0, listOf(100.0)))
+        assertEquals(listOf(Quantia(50.0, fixa = true)), Pesagem.corrigidos(Quantia(50.0, fixa = true), 50.0, listOf(50.0)))
+    }
+
+    @Test
+    fun aAguaDaBebidaEmTextoConta() {
+        val item = LeitorIa.ler(
+            """{"itens":[{"nome":"Cerveja","gramas":"330 ml","kcal":"140 kcal","agua_extra_ml":"330 ml"}]}""",
+        ).itens.single()
+        assertEquals(330.0, item.aguaExtraMl, 0.0)
+    }
+
+    @Test
+    fun oPedidoDaCorrecaoMandaManterAQuantidade() {
+        val item = ItemEstimado("Frango assado", 49.0, 80.0, 15.0, 0.0, 2.0)
+        val pedido = Gemini.textoCorrecao(item, "foi frito e não assado")
+        assertTrue(pedido.contains("mantenha os 49 g"))
+    }
+
+    @Test
     fun oPedidoDaFotoMandaOlharABalancaEATextualNao() {
         val original = Gemini.enviar
         var corpo = ""

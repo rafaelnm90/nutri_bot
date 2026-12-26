@@ -163,23 +163,22 @@ $FORMATO_ITENS""",
     )
 
     /** Corrige um item da revisão pelo que a pessoa escreveu ("não foi pão de queijo, foi pão de leite"). */
-    suspend fun corrigirItem(chave: String, item: ItemEstimado, correcao: String): RespostaIa = LeitorIa.ler(
-        pedir(
-            chave,
-            """Você é um nutricionista experiente ajudando a preencher um diário alimentar no Brasil.
+    suspend fun corrigirItem(chave: String, item: ItemEstimado, correcao: String): RespostaIa =
+        LeitorIa.ler(pedir(chave, textoCorrecao(item, correcao), null, json = true))
+
+    /** O pedido da correção de um item, à parte para o teste conferir o texto. */
+    fun textoCorrecao(item: ItemEstimado, correcao: String): String =
+        """Você é um nutricionista experiente ajudando a preencher um diário alimentar no Brasil.
 Um item foi estimado assim: ${item.nome}, ${item.gramas.toInt()} g, ${item.kcal.toInt()} kcal.
 A pessoa corrigiu: "${aspas(correcao)}"
 
 Entenda a troca de alimento ou o ajuste de quantidade (ex.: "não foi pão de queijo e sim pão de leite",
 "não foi 80 g e sim 100 g", "eram 2 pedaços", "foi frito e não assado") e devolva o item corrigido, com gramas,
 calorias e nutrientes recalculados. Se a correção pedir mais de um item, devolva todos.
+Se a correção não falar de quantidade, mantenha os ${item.gramas.toInt()} g (somando, se virarem vários itens).
 Não acrescente óleo nem acompanhamentos que a correção não pediu: os outros itens do prato já estão na lista.
 
-$FORMATO_ITENS""",
-            null,
-            json = true,
-        )
-    )
+$FORMATO_ITENS"""
 
     /**
      * [evitar]: o que a pessoa tirou da alimentação na jornada de hábitos

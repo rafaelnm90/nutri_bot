@@ -2385,6 +2385,21 @@ object Pesagem {
     }
 
     /**
+     * Os itens que voltam de um "Corrigir" no item [original], mandado para a IA com [enviadoG].
+     * Sem mexer na quantidade (as gramas somam o mesmo), a balança segue mandando neles, com a
+     * estimativa do original repartida na mesma proporção: "foi frito e não assado" não pode
+     * prender o item num peso que a balança vai mudar. Mexendo, a quantidade é a que a pessoa
+     * disse, como a de um item que ela digitou.
+     */
+    fun corrigidos(original: Quantia, enviadoG: Double, novas: List<Double>): List<Quantia> {
+        val soma = novas.sum()
+        // Menos de 1 g de diferença é o arredondamento: o pedido vai com as gramas inteiras.
+        val livre = !original.fixa && soma > 0 && abs(soma - enviadoG) < 1
+        val base = original.base.takeIf { it > 0 } ?: enviadoG
+        return novas.map { g -> if (livre) Quantia(base * g / soma, g) else Quantia(g, fixa = true) }
+    }
+
+    /**
      * As gramas de cada item para os de [pesar] somarem [comidaG], cada um na mesma proporção, em
      * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas. Quem tinha
      * alguma quantidade fica com ao menos 1 g, para não sumir do diário.
@@ -2474,7 +2489,7 @@ object LeitorIa {
                         vitaminaA = o.numero("vitamina_a_mcg"),
                     ),
                 ) { m, n -> n.com(m, o.informado(n.chaveIa)) },
-                aguaExtraMl = o.numero("agua_extra_ml"),
+                aguaExtraMl = o.medida("agua_extra_ml"),
             )
         }
         var visor = obj?.medida("balanca_g") ?: 0.0

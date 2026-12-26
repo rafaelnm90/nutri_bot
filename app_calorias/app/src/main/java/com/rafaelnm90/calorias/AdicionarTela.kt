@@ -219,17 +219,25 @@ fun AdicionarTela(
 
     fun corrigir(indice: Int, correcao: String) {
         val item = revisados.getOrNull(indice) ?: return
+        val enviado = item.comoEstimado()
         pedirIa(
             "Ajustando os valores conforme o seu pedido…",
-            { Gemini.corrigirItem(perfil.chaveGemini, item.comoEstimado(), correcao) },
+            { Gemini.corrigirItem(perfil.chaveGemini, enviado, correcao) },
         ) { resposta ->
             val posicao = revisados.indexOf(item)
             if (posicao >= 0) {
+                val quantias = Pesagem.corrigidos(
+                    Quantia(item.estimada, fixa = item.fixa), enviado.gramas, resposta.itens.map { it.gramas },
+                )
                 revisados.removeAt(posicao)
-                // A quantidade veio da correção da pessoa: a balança não a muda.
                 revisados.addAll(
                     posicao,
-                    resposta.itens.map { ItemRevisado.de(it, item.naBalanca).apply { fixa = true } },
+                    resposta.itens.zip(quantias) { novo, q ->
+                        ItemRevisado.de(novo, item.naBalanca).apply {
+                            estimada = q.base
+                            fixa = q.fixa
+                        }
+                    },
                 )
             }
         }

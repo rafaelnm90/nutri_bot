@@ -264,7 +264,7 @@ Pedido do Rafael: "A ia deveria observar qndo eu colocar uma foto, deveria levar
 - Se o prato está em cima da balança e o número parece incluí-lo, a IA estima o peso do prato vazio; a tela mostra, e dá para corrigir o peso e o prato ou marcar que o número não inclui o prato.
 - Sem balança na foto, "⚖️ Pesei na balança" deixa digitar o peso. Sem visor lido (e na descrição), a bebida começa fora da balança, a não ser que só haja bebida.
 - A foto vai maior (1.600 px) para os números do visor saírem legíveis.
-- A divisão parte sempre da estimativa da IA, nunca da divisão anterior, para um item pequeno não sumir enquanto o peso é digitado. O que a pessoa digita ou corrige num item fica como está, e o resto do peso é dividido entre os outros; quem tinha quantidade fica com ao menos 1 g.
+- A divisão parte sempre da estimativa da IA, nunca da divisão anterior, para um item pequeno não sumir enquanto o peso é digitado. O que a pessoa digita num item, ou muda pelo Corrigir, fica como está, e o resto do peso é dividido entre os outros; um Corrigir que não mexe na quantidade ("foi frito e não assado") não prende o item. Quem tinha quantidade fica com ao menos 1 g.
 - Com o quadro da balança aberto, cada item diz "⚖️ Na balança ✓" ou "⚖️ Fora da balança" (um toque troca; fora dela, volta a estimativa). A bebida incluída em "Esqueci um item" entra fora da balança.
 
 ### Minerais e vitaminas (26/12/2026)
