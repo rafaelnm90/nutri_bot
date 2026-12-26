@@ -73,15 +73,42 @@ def rolar(para_cima=False):
     time.sleep(1.5)
 
 
-def tocar_subindo(texto, rolagens=30):
-    """Para o que ficou acima depois de fotografar a tela inteira."""
+def subir_ate(texto, rolagens=30):
+    """Arrasta para cima até [texto] aparecer e devolve o nó dele, sem tocar."""
     for _ in range(rolagens + 1):
         no = achar(tela(), texto)
         if no is not None:
-            tocar_no(no)
-            return
+            return no
         rolar(para_cima=True)
     raise SystemExit(f"não achei {texto!r} subindo a tela")
+
+
+def tocar_subindo(texto, rolagens=30):
+    """Para o que ficou acima depois de fotografar a tela inteira."""
+    tocar_no(subir_ate(texto, rolagens))
+
+
+def subir_ate_o_alto(vezes=20):
+    """Arrasta para cima até a tela parar de mudar, que é o alto dela."""
+    anterior = None
+    for _ in range(vezes):
+        atual = ET.tostring(tela())
+        if atual == anterior:
+            return
+        anterior = atual
+        rolar(para_cima=True)
+
+
+def levar_para_o_alto(texto):
+    """Arrasta até [texto] ficar perto do alto, para o que abriu embaixo dele sair na foto."""
+    no = achar(tela(), texto)
+    if no is None:
+        return
+    sobe = limites(no)[1] - 400
+    if sobe > 100:
+        # Devagar para não dar impulso, e começando acima das barras de baixo.
+        adb("shell", "input", "swipe", "540", "1700", "540", str(max(1700 - sobe, 300)), "1500")
+        time.sleep(1.5)
 
 
 def foto(pasta, nome):
@@ -195,9 +222,24 @@ def conferir_a_medida_caseira(pasta):
     tocar("Cancelar")
 
 
+def fotografar_nutrientes(pasta):
+    """O cartão Nutrientes aberto e, depois, também com os Minerais e as Vitaminas abertos."""
+    # O cartão fica embaixo das refeições: a busca começa do alto e desce até ele.
+    subir_ate_o_alto()
+    tocar("Ver ▾", rolagens=12)
+    levar_para_o_alto("🔬 Nutrientes")
+    foto(pasta, "10-nutrientes")
+    tocar("Minerais")
+    tocar("Vitaminas", rolagens=12)
+    subir_ate("🔬 Nutrientes")
+    levar_para_o_alto("🔬 Nutrientes")
+    fotografar_rolando(pasta, "11-nutrientes-abertos", paginas=6)
+
+
 def fotografar_contagem(pasta):
-    """A busca com o cozido na frente, o aviso do peso cru, o óleo e o resumo com o que foi lançado."""
+    """A busca com o cozido na frente, o aviso do peso cru, o óleo e o Diário com o que foi lançado."""
     tocar("Diário")
+    # O "+" do cartão do Almoço; na hora do almoço, o botão fixo embaixo tem o mesmo texto e faz o mesmo.
     tocar("Adicionar ao Almoço")
     foto(pasta, "05-adicionar")
     conferir_a_medida_caseira(pasta)
@@ -211,14 +253,13 @@ def fotografar_contagem(pasta):
     foto(pasta, "08-gordura")
     tocar("Azeite")
     tocar("Adicionar", so_texto=True)
+    # O rodapé conta o que foi lançado e quanto ainda falta no dia.
+    foto(pasta, "08b-rodape-de-adicionar")
     tocar("Pronto")
-    foto(pasta, "09-diario-resumo")
-    # O diário guarda a rolagem, e o cartão da jornada o deixa mais comprido.
-    tocar_subindo("Ver ▾")
-    foto(pasta, "10-diario-nutrientes")
-    for i in range(11, 13):
-        rolar()
-        foto(pasta, f"{i}-diario-refeicoes")
+    # O Diário guarda a rolagem: sobe ao alto e fotografa o dia inteiro, com o lançado.
+    subir_ate_o_alto()
+    fotografar_rolando(pasta, "09-diario-lancado", paginas=8)
+    fotografar_nutrientes(pasta)
 
 
 def registrar_peso(kg, dias_antes=0):
@@ -241,6 +282,11 @@ def fotografar_peso(pasta):
     registrar_peso("82.4", dias_antes=3)
     registrar_peso("81.6")
     fotografar_rolando(pasta, "13-peso")
+    # O cartão "Sua semana" com a explicação da meta de exercício aberta.
+    tocar_subindo("Sobre a meta de exercício ▾")
+    subir_ate("📅 Sua semana")
+    levar_para_o_alto("📅 Sua semana")
+    foto(pasta, "13b-sua-semana")
 
 
 def exigir_o_aviso_de_sair(pasta, nome, onde):
@@ -295,6 +341,7 @@ def anotar_copo_pelo_aviso(pasta):
 def fotografar_resumo_com_perfil(pasta):
     """Com a altura (o peso vem da aba Peso), o resumo mostra o basal nas Gastas."""
     tocar("Ajustes")
+    # Enquanto falta a altura, o quadro "Perfil" dos Ajustes já abre sozinho.
     tocar("Altura")
     adb("shell", "input", "text", "175")
     time.sleep(1)
@@ -444,7 +491,10 @@ def pedir_ao_gemini_com_chave_falsa(pasta):
     time.sleep(1)
     fechar_teclado()
     tocar("Salvar")
+    # Com a chave salva, o quadro dela vira "Chave cadastrada" com o "Trocar".
+    foto(pasta, "04a-chave-cadastrada")
     tocar("Diário")
+    # O "Sugerir refeição" fica depois das refeições e dos Nutrientes.
     tocar("Sugerir refeição")
     for _ in range(45):
         arvore = tela()
@@ -514,6 +564,10 @@ def main():
 
     tocar("Ajustes")
     fotografar_rolando(pasta, "02-ajustes")
+    # Os quadros abrem no toque: a foto de um deles aberto.
+    tocar_subindo("Objetivo e fase")
+    levar_para_o_alto("Objetivo e fase")
+    fotografar_rolando(pasta, "02b-ajustes-objetivo", paginas=2)
 
     # A montagem da jornada tem as outras opções de escolha: liga o interruptor dela e abre.
     adb("shell", "am", "force-stop", PACOTE)
@@ -535,14 +589,25 @@ def main():
         raise SystemExit("não achei o interruptor da jornada")
     tocar("Montar a jornada")
     fotografar_rolando(pasta, "03-jornada")
+    # Um "Por quê e fontes" aberto, o do primeiro hábito.
+    subir_ate_o_alto()
+    tocar("Por quê e fontes ▾", rolagens=15)
+    levar_para_o_alto("Fechar ▴")
+    foto(pasta, "03a-jornada-por-que")
     # Responde o que falta, começa e fotografa o cartão da jornada no Diário.
     tocar_subindo("Não, nenhum desses")
-    # A montagem é longa: o cigarro e o botão de começar ficam a várias rolagens.
+    # A montagem é longa: o cigarro fica a várias rolagens. O botão de começar é fixo embaixo.
     tocar("Vou parar", rolagens=15)
-    tocar("Começar a jornada", rolagens=40)
+    tocar("Começar a jornada", rolagens=0)
     foto(pasta, "03b-cartao-jornada-01")
     rolar()
     foto(pasta, "03b-cartao-jornada-02")
+    # O cartão é curto; a meta, a legenda e as trocas ficam atrás de "Detalhes".
+    subir_ate_o_alto()
+    tocar("Detalhes ▾")
+    foto(pasta, "03c-cartao-jornada-detalhes-01")
+    levar_para_o_alto("Fechar ▴")
+    foto(pasta, "03c-cartao-jornada-detalhes-02")
 
     adb("shell", "am", "force-stop", PACOTE)
     adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
