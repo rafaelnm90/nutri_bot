@@ -254,3 +254,23 @@ Do ponto 3 da lista ("Não há medida caseira... um pão francês vira 300 kcal,
 - Alimento cru que se come cozido (arroz, feijão, carne) não tem medida. Na dúvida, a medida ficou de fora (o shoyu, por exemplo: 6 g por colher no IBGE, quando uma colher pesa quase o triplo).
 - Ponto fraco da tabela: 8 g por colher de sopa de óleo ou azeite (uma colher bem cheia passa disso) e 32 g de manteiga ou margarina (colher cheia).
 
+
+### A foto e a balança (26/12/2026)
+
+Pedido do Rafael: "A ia deveria observar qndo eu colocar uma foto, deveria levar em consideração tudo da foto, até mesmo balança caso o prato. Na foto tiver sobre a balança". Escolhas do Claude, a confirmar.
+
+- A IA olha a foto inteira (comida, recipiente, talheres, copos, embalagens, rótulos e, sobretudo, o visor de uma balança) e diz numa frase o que usou.
+- Com o visor legível, o peso vale mais que a estimativa pelo olho: o app divide o peso da comida entre os itens que estão na balança, na proporção das estimativas. O que está fora da balança (um copo ao lado, por exemplo) fica com a estimativa.
+- Se o prato está em cima da balança e o número parece incluí-lo, a IA estima o peso do prato vazio; a tela mostra, e dá para corrigir o peso e o prato ou marcar que o número não inclui o prato.
+- Sem balança na foto, "⚖️ Pesei na balança" deixa digitar o peso.
+- A foto vai maior (1.600 px) para os números do visor saírem legíveis.
+
+### Minerais e vitaminas (26/12/2026)
+
+Pedido do Rafael: "Já tenho um palpite até nessa parte dos minerais e vitaminas ficou faltando e poderia colocar mais". Escolhas do Claude, a confirmar.
+
+- Entram magnésio, fósforo, selênio, cobre, manganês e as vitaminas B1, B2, B3, B6, B9 (folato), B12, D e E, junto dos que já havia.
+- Metas por idade e sexo (DRIs). Selênio com teto de 400 mcg (poucas castanhas-do-pará passam dele). A vitamina D aparece sem cobrança: a maior parte vem do sol.
+- Os valores vêm da TACO (magnésio, fósforo, manganês, cobre, B1, B2, B3, B6) e, no que ela não analisou (selênio, B9, B12, D, E e as células vazias), da Tabela de Composição Nutricional dos Alimentos Consumidos no Brasil (IBGE, POF 2008-2009), pelo casamento em `ferramentas/nutrientes_mapa.tsv`. Nunca escritos à mão. No IBGE, "-" é dado que falta; na TACO, vazio e "*" também, e "Tr" e "NA" são zero. A IA e o código de barras trazem o que souberem.
+- Se mais de 25% das calorias do dia não têm o dado de um nutriente, ele aparece com ❔ (o total é o mínimo) em vez de ⏳ ou ❌; quem já alcançou o mínimo fica ✅.
+- Cartão Nutrientes: fibra, açúcar e sódio abertos; Minerais e Vitaminas fechados, mostrando quantos estão na meta. Os lançamentos da TACO de antes ganham os valores novos.
