@@ -113,7 +113,7 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 - Atalho "Óleo, azeite ou manteiga do preparo" na tela de adicionar, começando em 10 g (número escolhido pelo app, sem fonte oficial). A IA passa a listar o óleo, o molho e o açúcar do preparo como itens à parte, na foto e na descrição (na correção de um item, não, para não contar duas vezes).
 - Proteína é um mínimo: abaixo, ⏳ hoje e ❌ nos outros dias; acima, ✅. Com o sim na pergunta de saúde da jornada (que inclui doença nos rins), o teto da faixa continua.
 - Açúcar: a TACO não traz. Conta o açúcar livre, como na recomendação da OMS: o das frutas inteiras, das verduras e do leite não entra. O carboidrato do açúcar, mel, melado, rapadura, suco, caldo de cana, isotônico e refrigerante dela conta como açúcar; os doces e adoçados (paçoca, curau, bebida láctea...) aparecem como ❔, com o nome. Nos alimentos criados à mão e do código de barras sem o açúcar, o doce e a bebida adoçada também ficam ❔. Nada muda no que a IA estimou.
-- A frase embaixo da faixa passa a ser "A faixa é o alvo do dia. O que muda o peso é a média das semanas: um dia fora não estraga nada." (a de antes falava como se um dia já mudasse o peso).
+- ~~A frase embaixo da faixa passa a ser "A faixa é o alvo do dia. O que muda o peso é a média das semanas: um dia fora não estraga nada." (a de antes falava como se um dia já mudasse o peso).~~ (substituída em 26/12/2026: ver "Telas menos confusas")
 
 ### Jejum, lembretes e relatório
 
@@ -139,7 +139,7 @@ O Rafael perguntou o que eu melhoraria e consertaria no app e no conceito de ema
 
 ### Uso do dia a dia (pontos 11 a 15)
 
-- Botão "+ Comida" fixo embaixo no Diário: abre a tela de adicionar na refeição da hora (café das 5h às 10h59, almoço das 11h às 14h59, jantar das 18h às 22h59, lanche no resto). O nome no alto da tela troca a refeição. Na volta, o Diário fica onde estava.
+- ~~Botão "+ Comida" fixo embaixo no Diário~~ (substituída em 26/12/2026: barra "Adicionar ao Almoço" acima das abas) abre a tela de adicionar na refeição da hora (café das 5h às 10h59, almoço das 11h às 14h59, jantar das 18h às 22h59, lanche no resto). O nome no alto da tela troca a refeição. Na volta, o Diário fica onde estava.
 - Refeição vazia com a do dia anterior anotada: "Repetir de ontem" (vendo um dia passado, "Repetir do dia anterior") lança os mesmos itens com um toque.
 - "⭐ Salvar refeição" guarda os itens da refeição com um nome; as salvas aparecem na tela de adicionar e entram com um toque. Salvar com um nome que já existe troca; apagar uma salva não mexe no diário.
 - "+ Criar receita": nome, ingredientes com a quantidade, peso pronto (opcional; sem ele vale a soma) e porções. A receita vira um alimento de "Meus alimentos", com a porção; se algum ingrediente não tem o açúcar sabido, a receita mostra ❔.
@@ -158,7 +158,7 @@ Pedido dele: "Vc tem liberdade de melhorar e corrigir o app analisando ele". Esc
 - "Encerrar jejum" antes da meta pede confirmação.
 - Horários aceitam "2030", sem os dois pontos.
 - Nomes compridos aparecem em duas linhas.
-- A água de hoje aparece também no resumo, com o botão do copo.
+- ~~A água de hoje aparece também no resumo, com o botão do copo.~~ (substituída em 26/12/2026: a água fica só no resumo)
 - No quadro de nutrientes, o mínimo ainda não alcançado hoje aparece com ⏳, não como erro.
 - A espera da IA e da internet tem "Cancelar" (o voltar também cancela). Quando falha, o aviso oferece "Tentar de novo" com a mesma foto ou o mesmo texto; a descrição digitada fica guardada até virar itens.
 - Na busca, "✨ Calcular com a IA" o que foi digitado, e "+ Criar alimento" já vem com o nome. "miojo" e "torresmo" também acham na tabela TACO.
@@ -230,7 +230,7 @@ Com a mesma liberdade para melhorar e corrigir. Escolhas do Claude, a confirmar.
 
 Pedido do Rafael, com um print (a bola "294 Acima" e a frase "passou 194 kcal do teto"): "Um fala q eu passei 294 o outro fala q eu passei 194, padronize isso e outra os gastos calóricos coloque o gasto basal não foi zero msm".
 
-- A bola e a frase comparam com a meta (a bola diz "Acima da meta" quando passa); a faixa decide só o ✅ ou ❌ e a cor. Escolha do Claude, a confirmar (a outra era comparar com o teto).
+- ~~A bola e a frase comparam com a meta (a bola diz "Acima da meta" quando passa); a faixa decide só o ✅ ou ❌ e a cor. Escolha do Claude, a confirmar (a outra era comparar com o teto).~~ (substituída em 26/12/2026) A bola compara com a meta (diz "Acima da meta" quando passa) e a frase não repete o número; a faixa decide o ✅ ou ❌ e a cor. Escolha do Claude, a confirmar (a outra era comparar com o teto).
 - "Gastas" soma o metabolismo basal (Mifflin-St Jeor) e o exercício: hoje, o basal até a hora; num dia passado, o do dia inteiro, pelo peso que valia nele. Uma linha embaixo mostra as duas partes. A meta não muda. Escolha do Claude, a confirmar.
 
 ### O app se atualiza pelo próprio app (25/12/2026)
@@ -264,6 +264,8 @@ Pedido do Rafael: "A ia deveria observar qndo eu colocar uma foto, deveria levar
 - Se o prato está em cima da balança e o número parece incluí-lo, a IA estima o peso do prato vazio; a tela mostra, e dá para corrigir o peso e o prato ou marcar que o número não inclui o prato.
 - Sem balança na foto, "⚖️ Pesei na balança" deixa digitar o peso.
 - A foto vai maior (1.600 px) para os números do visor saírem legíveis.
+- A divisão parte sempre da estimativa da IA (ou do que a pessoa digitou), nunca da divisão anterior, para um item pequeno não sumir enquanto o peso é digitado.
+- Com o quadro da balança aberto, cada item diz "⚖️ Na balança ✓" ou "⚖️ Fora da balança" (um toque troca; fora dela, volta a estimativa). A bebida incluída em "Esqueci um item" entra fora da balança.
 
 ### Minerais e vitaminas (26/12/2026)
 
@@ -274,3 +276,18 @@ Pedido do Rafael: "Já tenho um palpite até nessa parte dos minerais e vitamina
 - Os valores vêm da TACO (magnésio, fósforo, manganês, cobre, B1, B2, B3, B6) e, no que ela não analisou (selênio, B9, B12, D, E e as células vazias), da Tabela de Composição Nutricional dos Alimentos Consumidos no Brasil (IBGE, POF 2008-2009), pelo casamento em `ferramentas/nutrientes_mapa.tsv`. Nunca escritos à mão. No IBGE, "-" é dado que falta; na TACO, vazio e "*" também, e "Tr" e "NA" são zero. A IA e o código de barras trazem o que souberem.
 - Se mais de 25% das calorias do dia não têm o dado de um nutriente, ele aparece com ❔ (o total é o mínimo) em vez de ⏳ ou ❌; quem já alcançou o mínimo fica ✅.
 - Cartão Nutrientes: fibra, açúcar e sódio abertos; Minerais e Vitaminas fechados, mostrando quantos estão na meta. Os lançamentos da TACO de antes ganham os valores novos.
+
+### Telas menos confusas (26/12/2026)
+
+Pedido do Rafael: "Oq vc melhoraria? Oq vc faria para ficar menos confuso ou melhor o app?" e "Sinta-se livre para modificar, até mesmo layout caso queira". Escolhas do Claude, a confirmar. Nenhuma função saiu.
+
+- Diário nesta ordem: data, avisos, jornada, resumo com a água, jejum (só se estiver contando), refeições, exercícios, nutrientes, ferramentas e o jejum parado. Dia passado sem jornada, jejum e ferramentas.
+- A água fica só no resumo, também nos dias passados.
+- "+ Comida" virou a barra "Adicionar ao Almoço" (a refeição da hora), acima das abas.
+- A frase do resumo não repete o número do anel ("Na faixa ideal! Excelente controle.", "Abaixo da faixa: ainda dá tempo.", "Ficou abaixo da faixa.", "Acima da faixa."); o mínimo de calorias continua com o número. "Um dia fora não estraga nada: o que muda o peso é a média das semanas." só aparece depois de passar da faixa, ou num dia passado abaixo dela. Em "Gastas": "Não muda a meta."
+- Jornada em curso em cartão curto (etapa, os 7 dias, semanas boas, hoje e os botões, mantidos; a semana passada só nos 2 primeiros dias da semana), com meta, legenda e trocas em "Detalhes ▾". Na montagem, motivo, troca e fontes em "Por quê e fontes ▾", e o botão de começar fixo embaixo.
+- Nutrientes fechado em 2 linhas: os limites ("Açúcar e sódio dentro do limite", "Sódio acima do limite") e os 3 mínimos mais longe ("Falta mais: …"; dia passado, "Ficou mais longe: …"; sem nenhum, "O resto está na meta.", ou "O resto está na meta ou sem dado (❔)." quando falta o dado de algum).
+- Refeição vazia sem "0 kcal". O jejum parado se chama "Jejum"; como o cartão muda de lugar, começar e encerrar mostram um aviso curto.
+- Adicionar: o rodapé diz o que há na refeição e o que falta no dia; a descrição, "Salvar como…" e o treino abrem com o teclado; as linhas não repetem "TACO"; com o teclado aberto, o rodapé esconde a contagem.
+- Peso: ícone de balança na aba; sem peso meta, "Definir" abre o Perfil nos Ajustes; "Sua semana" em linhas curtas, com o texto da OMS em "Sobre a meta de exercício ▾"; o gráfico mostra o maior, o menor e o último peso.
+- Ajustes: "Faixa do dia"; a meta explicada como o gasto mais ou menos a fase; chave cadastrada com "Trocar"; Perfil, Atividade, Objetivo e fase, Água e jejum e Lembretes fechados numa linha, abertos no toque (o perfil vazio e a seção com erro abrem sozinhos).
