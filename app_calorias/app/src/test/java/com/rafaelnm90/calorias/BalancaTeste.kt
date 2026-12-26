@@ -62,13 +62,108 @@ class BalancaTeste {
     }
 
     @Test
+    fun semVisorAMarcaDaIaNaoValeESobraABebidaFora() {
+        // Sem balança na foto, a IA costuma dizer que tudo está fora dela: digitar o peso não mudaria nada.
+        val semVisor = LeitorIa.ler(
+            """{"balanca_g":0,"itens":[{"nome":"Arroz","gramas":150,"kcal":192,"na_balanca":false},
+               {"nome":"Feijão","gramas":100,"kcal":76,"na_balanca":false}]}""",
+        )
+        assertEquals(listOf(true, true), semVisor.itens.map { it.naBalanca })
+        // Na descrição, a IA não diz: o copo ao lado não divide o peso do prato.
+        val descrito = LeitorIa.ler(
+            """{"itens":[{"nome":"Arroz","gramas":150,"kcal":192},
+               {"nome":"Suco de laranja","gramas":200,"kcal":90},
+               {"nome":"Cerveja","gramas":350,"kcal":150,"agua_extra_ml":350}]}""",
+        )
+        assertEquals(listOf(true, false, false), descrito.itens.map { it.naBalanca })
+        // Só bebida: é ela que está sendo pesada.
+        val soSuco = LeitorIa.ler("""{"itens":[{"nome":"Suco de laranja","gramas":200,"kcal":90}]}""")
+        assertEquals(listOf(true), soSuco.itens.map { it.naBalanca })
+        // Com visor, a bebida que a IA não marcou também fica fora; a marcada nele, dentro.
+        val comVisor = LeitorIa.ler(
+            """{"balanca_g":532,"itens":[{"nome":"Arroz","gramas":150,"kcal":192,"na_balanca":true},
+               {"nome":"Suco","gramas":200,"kcal":90},{"nome":"Leite","gramas":100,"kcal":60,"na_balanca":true}]}""",
+        )
+        assertEquals(listOf(true, false, true), comVisor.itens.map { it.naBalanca })
+    }
+
+    @Test
+    fun aMedidaEmTextoOuEmQuilosEEntendida() {
+        fun itens(balanca: String, prato: String = "0") = LeitorIa.ler(
+            """{"balanca_g":$balanca,"recipiente_g":$prato,"itens":[{"nome":"Arroz","gramas":200,"kcal":256},
+               {"nome":"Feijão","gramas":180,"kcal":140},{"nome":"Frango","gramas":152,"kcal":240}]}""",
+        ).balanca
+        assertEquals(LeituraBalanca(532.0), itens("0.532"))
+        assertEquals(LeituraBalanca(532.0), itens("\"532 g\""))
+        assertEquals(LeituraBalanca(532.0), itens("\"532,0\""))
+        assertEquals(LeituraBalanca(532.0), itens("\"0,532 kg\""))
+        assertEquals(LeituraBalanca(1250.0, 380.0), itens("\"1.250 kg\"", "\"380 g\""))
+        assertEquals(LeituraBalanca(532.0, 380.0), itens("532", "0.38"))
+        assertEquals(LeituraBalanca(532.0, 380.0), itens("532", "\"0,38 kg\""))
+        // Um dígito a menos não é quilo: 8 kg não cabem no prato.
+        assertEquals(LeituraBalanca(8.0), itens("8"))
+        // O copo grande ao lado não impede a salada de 100 g de ser lida em quilos.
+        val salada = LeitorIa.ler(
+            """{"balanca_g":0.1,"itens":[{"nome":"Salada","gramas":90,"kcal":20},
+               {"nome":"Suco","gramas":1000,"kcal":450}]}""",
+        )
+        assertEquals(LeituraBalanca(100.0), salada.balanca)
+        val r = LeitorIa.ler(
+            """{"itens":[{"nome":"Arroz","gramas":"150 g","kcal":"192 kcal","proteina":"3,8 g"},
+               {"nome":"Ovo","gramas":"2 unidades","kcal":140}]}""",
+        )
+        assertEquals(listOf("Arroz"), r.itens.map { it.nome })
+        assertEquals(150.0, r.itens[0].gramas, 0.0)
+        assertEquals(192.0, r.itens[0].kcal, 0.0)
+        assertEquals(3.8, r.itens[0].prot, 1e-9)
+    }
+
+    @Test
+    fun oCampoNuloNaoViraAPalavraNull() {
+        val r = LeitorIa.ler(
+            """{"resposta":null,"observacao":null,"itens":[{"nome":null,"gramas":10,"kcal":1},
+               {"nome":"Arroz","gramas":100,"kcal":128,"na_balanca":null}]}""",
+        )
+        assertEquals("", r.resposta)
+        assertEquals("", r.observacao)
+        assertEquals(listOf("Arroz"), r.itens.map { it.nome })
+        assertEquals("", LeitorIa.lerExercicio("""{"e_exercicio":false,"resposta":null}""").second)
+    }
+
+    @Test
+    fun oQueAPessoaDigitouFicaEORestoDividePelasEstimativas() {
+        // Visor 532 e prato 380: 152 g de comida. Digitado o arroz e consertado o prato para 180, o
+        // arroz fica nos 150 g e o feijão e o frango dividem os 202 g que sobram.
+        val todos = List(3) { true }
+        var lista = Pesagem.repartir(listOf(150.0, 120.0, 130.0).map { Quantia(it) }, todos, 152.0)
+        assertEquals(listOf(57.0, 46.0, 49.0), lista.map { it.gramas })
+        lista = listOf(Quantia(150.0, fixa = true), lista[1], lista[2])
+        assertEquals(listOf(150.0, 97.0, 105.0), Pesagem.repartir(lista, todos, 352.0).map { it.gramas })
+        // Sem peso, ou com o digitado já somando mais que ele, os outros voltam à estimativa.
+        assertEquals(listOf(150.0, 120.0, 130.0), Pesagem.repartir(lista, todos, 0.0).map { it.gramas })
+        assertEquals(listOf(150.0, 120.0, 130.0), Pesagem.repartir(lista, todos, 100.0).map { it.gramas })
+        // Visor lido 8 em vez de 532, o arroz digitado e o visor consertado.
+        lista = Pesagem.repartir(listOf(300.0, 200.0, 5.0).map { Quantia(it) }, todos, 8.0)
+        lista = listOf(Quantia(300.0, fixa = true), lista[1], lista[2])
+        assertEquals(listOf(300.0, 226.0, 6.0), Pesagem.repartir(lista, todos, 532.0).map { it.gramas })
+    }
+
+    @Test
+    fun oItemPequenoNaoSomeNaDivisao() {
+        val novas = Pesagem.dividir(listOf(300.0, 250.0, 0.5), List(3) { true }, 532.0)
+        assertTrue("$novas", novas[2] >= 1.0)
+        assertEquals(532.0, novas.sum(), 0.0)
+    }
+
+    @Test
     fun oPedidoDaFotoMandaOlharABalancaEATextualNao() {
         val original = Gemini.enviar
         var corpo = ""
         Gemini.enviar = { _, c, _ -> corpo = c; Resposta(200, "{}") }
         try {
             runCatching { runBlocking { Gemini.estimarFoto("chave-do-teste", byteArrayOf(1, 2, 3)) } }
-            assertTrue(corpo, "balanca_g" in corpo)
+            // Também no exemplo do formato, que a IA segue de perto.
+            assertTrue(corpo, "\\\"balanca_g\\\": 0" in corpo && "\\\"na_balanca\\\": true}" in corpo)
             runCatching { runBlocking { Gemini.estimarTexto("chave-do-teste", "arroz") } }
             assertTrue(corpo, "balanca_g" !in corpo && "vitamina_b12_mcg" in corpo)
         } finally {

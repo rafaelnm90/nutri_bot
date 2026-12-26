@@ -226,8 +226,11 @@ fun AdicionarTela(
             val posicao = revisados.indexOf(item)
             if (posicao >= 0) {
                 revisados.removeAt(posicao)
-                revisados.addAll(posicao, resposta.itens.map { ItemRevisado.de(it, item.naBalanca) })
-                fixarBase(revisados)
+                // A quantidade veio da correção da pessoa: a balança não a muda.
+                revisados.addAll(
+                    posicao,
+                    resposta.itens.map { ItemRevisado.de(it, item.naBalanca).apply { fixa = true } },
+                )
             }
         }
     }
@@ -248,7 +251,6 @@ fun AdicionarTela(
             if (unidade(novo.alimento) == "ml") novo.naBalanca = false
             revisados.add(novo)
         }
-        fixarBase(revisados)
     }
 
     val uriFoto = remember {
@@ -832,11 +834,14 @@ class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, naB
     var gramas by mutableStateOf(gramas)
     var naBalanca by mutableStateOf(naBalanca)
 
-    /** De onde a balança reparte o peso: a lista como ficou na última mexida de quem a usa. */
-    var base = lerNumero(gramas) ?: 0.0
+    /**
+     * A quantidade do item sem a balança, de onde ela reparte o peso: a estimativa da IA ou a que a
+     * pessoa digitou nele.
+     */
+    var estimada = lerNumero(gramas) ?: 0.0
 
-    /** A quantidade do item sem a balança: a estimativa da IA ou a que a pessoa digitou nele. */
-    var estimada = base
+    /** A pessoa digitou ou corrigiu a quantidade: a balança não a muda. */
+    var fixa by mutableStateOf(false)
 
     /** Como a IA vê o item agora, com a quantidade ajustada, para pedir uma correção. */
     fun comoEstimado(): ItemEstimado {
@@ -859,16 +864,11 @@ class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, naB
     }
 }
 
-/** Divide o peso da comida entre os itens marcados que estavam na balança. */
+/** Divide o peso da comida entre os itens marcados que estavam na balança (ver Pesagem.repartir). */
 private fun pesar(revisados: List<ItemRevisado>, comidaG: Double) {
     val pesados = revisados.map { it.marcado && it.naBalanca }
-    val novas = Pesagem.repartir(revisados.map { Quantia(it.base) }, pesados, comidaG)
-    revisados.forEachIndexed { i, r -> if (pesados[i]) r.gramas = paraCampo(novas[i].gramas) }
-}
-
-/** A pessoa mexeu na lista: a balança passa a repartir a partir do que está na tela. */
-private fun fixarBase(revisados: List<ItemRevisado>) {
-    revisados.forEach { it.base = lerNumero(it.gramas) ?: 0.0 }
+    val novas = Pesagem.repartir(revisados.map { Quantia(it.estimada, fixa = it.fixa) }, pesados, comidaG)
+    revisados.forEachIndexed { i, r -> if (pesados[i] && !r.fixa) r.gramas = paraCampo(novas[i].gramas) }
 }
 
 /**
@@ -882,9 +882,10 @@ private fun QuadroDaBalanca(
     aberto: Boolean,
     aoAbrir: () -> Unit,
 ) {
-    var visor by rememberSaveable(balanca) { mutableStateOf(balanca?.let { paraCampo(it.visorG) }.orEmpty()) }
-    var comPrato by rememberSaveable(balanca) { mutableStateOf((balanca?.recipienteG ?: 0.0) > 0) }
-    var prato by rememberSaveable(balanca) {
+    // remember, como a revisão: um valor guardado pelo Android voltaria na análise seguinte.
+    var visor by remember(balanca) { mutableStateOf(balanca?.let { paraCampo(it.visorG) }.orEmpty()) }
+    var comPrato by remember(balanca) { mutableStateOf((balanca?.recipienteG ?: 0.0) > 0) }
+    var prato by remember(balanca) {
         mutableStateOf(balanca?.recipienteG?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
     }
     if (!aberto) {
@@ -894,7 +895,10 @@ private fun QuadroDaBalanca(
     val lido = lerNumero(visor) ?: 0.0
     val recipiente = if (comPrato) lerNumero(prato) ?: 0.0 else 0.0
     val comida = LeituraBalanca(lido).comidaG(recipiente)
-    val soma = revisados.filter { it.marcado && it.naBalanca }.sumOf { lerNumero(it.gramas) ?: 0.0 }
+    val naBalanca = revisados.filter { it.marcado && it.naBalanca }
+    val soma = naBalanca.sumOf { lerNumero(it.gramas) ?: 0.0 }
+    // O que a pessoa digitou fica: sem outro item, ou sem peso que sobre, não há o que dividir.
+    val daParaDividir = naBalanca.any { !it.fixa } && comida > naBalanca.filter { it.fixa }.sumOf { it.estimada }
 
     // Sem peso (campo apagado), as quantidades voltam à estimativa.
     fun aplicar(total: Double) = pesar(revisados, total)
@@ -914,14 +918,22 @@ private fun QuadroDaBalanca(
         if (comPrato) {
             CampoNumero(prato, { prato = it; aplicar(LeituraBalanca(lido).comidaG(lerNumero(it) ?: 0.0)) }, "Prato vazio", sufixo = "g")
         }
-        if (comida > 0 && soma > 0) {
+        val problema = when {
+            lido <= 0 -> null
+            comida <= 0 -> "O prato pesa tanto quanto o visor ou mais: confira os dois pesos."
+            naBalanca.isEmpty() -> "Nenhum item está na balança: toque em \"Fora da balança\" no que está nela."
+            else -> null
+        }
+        if (problema != null) {
+            Text(problema, style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
+        } else if (comida > 0) {
             Text(
                 "A comida na balança pesa ${inteiro(comida)} g" +
                     if (abs(soma - comida) >= 1) ", e os itens somam ${inteiro(soma)} g." else ", já dividida nos itens.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (abs(soma - comida) >= 1) {
+            if (abs(soma - comida) >= 1 && daParaDividir) {
                 TextButton(onClick = { aplicar(comida) }) { Text("Dividir os ${inteiro(comida)} g nos itens") }
             }
         }
@@ -944,7 +956,7 @@ private fun RevisaoIa(
     }
     val totalKcal = escolhas.sumOf { (a, g) -> a.kcal(g) }
     // Com o quadro da balança aberto, cada item também diz se está nela.
-    var balancaAberta by rememberSaveable(balanca) { mutableStateOf(balanca != null) }
+    var balancaAberta by remember(balanca) { mutableStateOf(balanca != null) }
     // A análise custou um pedido à IA: um toque fora ou o voltar sem querer não a apagam.
     AlertDialog(
         onDismissRequest = aoFechar,
@@ -997,7 +1009,7 @@ private fun RevisaoIa(
                                 if (texto != r.gramas) {
                                     r.gramas = texto
                                     r.estimada = lerNumero(texto) ?: 0.0
-                                    fixarBase(revisados)
+                                    r.fixa = true
                                 }
                             },
                             unidade(r.alimento),

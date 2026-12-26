@@ -2366,21 +2366,28 @@ data class LeituraBalanca(val visorG: Double, val recipienteG: Double = 0.0) {
 
 /**
  * A quantidade de um item na revisão da IA: a [base] é a estimativa dela ou o que a pessoa digitou,
- * e [gramas] é o que aparece no campo.
+ * [gramas] é o que aparece no campo e a [fixa] é a que a pessoa disse, que a balança não muda.
  */
-data class Quantia(val base: Double, val gramas: Double = base)
+data class Quantia(val base: Double, val gramas: Double = base, val fixa: Boolean = false)
 
 object Pesagem {
     /**
-     * [dividir] sempre a partir da base de cada item, nunca da divisão anterior: cada tecla no peso
-     * reparte de novo e, partindo do resultado, um item pequeno sumiria. Sem peso, voltam as bases.
+     * As fixas ficam como estão e o resto do peso vai para os outros itens de [pesar], sempre a partir
+     * da base de cada um, nunca da divisão anterior: cada tecla no peso reparte de novo e, partindo
+     * do resultado, um item pequeno sumiria. Sem peso, ou com as fixas já somando o peso, voltam as
+     * bases.
      */
-    fun repartir(quantias: List<Quantia>, pesar: List<Boolean>, comidaG: Double): List<Quantia> =
-        dividir(quantias.map { it.base }, pesar, comidaG).mapIndexed { i, g -> quantias[i].copy(gramas = g) }
+    fun repartir(quantias: List<Quantia>, pesar: List<Boolean>, comidaG: Double): List<Quantia> {
+        val livres = quantias.indices.map { pesar[it] && !quantias[it].fixa }
+        val fixas = quantias.indices.filter { pesar[it] && quantias[it].fixa }.sumOf { quantias[it].base }
+        val novas = dividir(quantias.map { it.base }, livres, comidaG - fixas)
+        return quantias.mapIndexed { i, q -> if (q.fixa) q else q.copy(gramas = novas[i]) }
+    }
 
     /**
      * As gramas de cada item para os de [pesar] somarem [comidaG], cada um na mesma proporção, em
-     * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas.
+     * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas. Quem tinha
+     * alguma quantidade fica com ao menos 1 g, para não sumir do diário.
      */
     fun dividir(gramas: List<Double>, pesar: List<Boolean>, comidaG: Double): List<Double> {
         val alvo = comidaG.roundToInt()
@@ -2391,9 +2398,23 @@ object Pesagem {
         // O que o arredondamento deixou vai, de 1 em 1 g, para quem perdeu a maior fração.
         val sobra = alvo - inteiras.indices.filter { pesar[it] }.sumOf { inteiras[it] }.roundToInt()
         val maiores = gramas.indices.filter { pesar[it] }.sortedByDescending { exatas[it] - inteiras[it] }.take(sobra)
-        return inteiras.mapIndexed { i, g -> if (i in maiores) g + 1 else g }
+        val novas = inteiras.mapIndexed { i, g -> if (i in maiores) g + 1 else g }.toMutableList()
+        for (i in novas.indices) {
+            if (!pesar[i] || gramas[i] <= 0 || novas[i] > 0) continue
+            novas[i] = 1.0
+            // O grama sai do item maior, para a soma continuar a mesma.
+            val maior = novas.indices.filter { pesar[it] && novas[it] > 1 }.maxByOrNull { novas[it] }
+            if (maior != null) novas[maior] = novas[maior] - 1
+        }
+        return novas
     }
 }
+
+/**
+ * O texto de um campo da resposta, ou vazio sem ele: no Android, o optString de um campo null
+ * devolve a palavra "null".
+ */
+internal fun JSONObject.texto(chave: String): String = if (isNull(chave)) "" else optString(chave)
 
 object LeitorIa {
     /** Tira bloco ```json e devolve o primeiro objeto ou lista JSON do texto, ou null. */
@@ -2422,20 +2443,24 @@ object LeitorIa {
             is JSONObject -> raiz.optJSONArray("itens") ?: JSONArray()
             else -> JSONArray()
         }
-        val resposta = (raiz as? JSONObject)?.optString("resposta").orEmpty().trim()
+        val obj = raiz as? JSONObject
+        val resposta = obj?.texto("resposta").orEmpty().trim()
         val itens = mutableListOf<ItemEstimado>()
+        // O que a IA disse de cada item sobre a balança; nulo quando não disse.
+        val marcas = mutableListOf<Boolean?>()
         for (i in 0 until lista.length()) {
             val o = lista.optJSONObject(i) ?: continue
-            val nome = o.optString("nome").trim()
-            val gramas = o.numero("gramas")
+            val nome = o.texto("nome").trim()
+            val gramas = o.medida("gramas")
             if (nome.isEmpty() || gramas <= 0) continue
+            marcas += if (o.isNull("na_balanca")) null else o.optBoolean("na_balanca", true)
             itens += ItemEstimado(
                 nome = nome.replaceFirstChar { it.uppercase() },
                 gramas = gramas,
-                kcal = o.numero("kcal"),
-                prot = o.numero("proteina"),
-                carb = o.numero("carboidrato"),
-                gord = o.numero("gordura"),
+                kcal = o.medida("kcal"),
+                prot = o.medida("proteina"),
+                carb = o.medida("carboidrato"),
+                gord = o.medida("gordura"),
                 micros = Nutriente.entries.fold(
                     Micros(
                         fibra = o.numero("fibra"),
@@ -2450,15 +2475,32 @@ object LeitorIa {
                     ),
                 ) { m, n -> n.com(m, o.informado(n.chaveIa)) },
                 aguaExtraMl = o.numero("agua_extra_ml"),
-                naBalanca = o.optBoolean("na_balanca", true),
             )
         }
-        val obj = raiz as? JSONObject
-        val visor = obj?.numero("balanca_g") ?: 0.0
-        val recipiente = obj?.numero("recipiente_g") ?: 0.0
+        var visor = obj?.medida("balanca_g") ?: 0.0
+        var recipiente = obj?.medida("recipiente_g") ?: 0.0
+        // A balança em quilos mostra "0,532" e a IA às vezes não converte: um número abaixo de 10 que,
+        // em quilos, não passa de 5 vezes a soma dos itens é quilo (um dígito a menos, como 8 em vez de
+        // 532, passaria). Um prato de menos de 2 g também está em quilos.
+        if (visor < 10 && visor * 1000 <= itens.sumOf { it.gramas } * 5) visor *= 1000
+        if (recipiente < 2) recipiente *= 1000
         // Recipiente mais pesado que o visor não existe: a balança foi zerada com ele.
         val balanca = if (visor > 0) LeituraBalanca(visor, recipiente.takeIf { it < visor } ?: 0.0) else null
-        return RespostaIa(itens, resposta, balanca, obj?.optString("observacao").orEmpty().trim())
+
+        // Sem dizer nada, a bebida fica fora da balança (costuma estar num copo ao lado), a não ser
+        // que só haja bebida. A marca da IA só vale com um visor lido e algum item nela: sem balança
+        // na foto, ela costuma responder que está tudo fora.
+        fun bebida(item: ItemEstimado) = item.aguaExtraMl > 0 || Bebidas.ehBebida(item.nome)
+        val soBebida = itens.all { bebida(it) }
+        val padrao = itens.map { soBebida || !bebida(it) }
+        val daIa = itens.indices.map { marcas[it] ?: padrao[it] }
+        val naBalanca = if (balanca != null && daIa.any { it }) daIa else padrao
+        return RespostaIa(
+            itens.mapIndexed { i, item -> item.copy(naBalanca = naBalanca[i]) },
+            resposta,
+            balanca,
+            obj?.texto("observacao").orEmpty().trim(),
+        )
     }
 
     /**
@@ -2467,8 +2509,8 @@ object LeitorIa {
      */
     fun lerExercicio(texto: String): Pair<Exercicio?, String> {
         val o = json(texto) as? JSONObject ?: return null to ""
-        val resposta = o.optString("resposta").trim()
-        val descricao = o.optString("descricao").trim()
+        val resposta = o.texto("resposta").trim()
+        val descricao = o.texto("descricao").trim()
         val kcal = o.numero("kcal").roundToInt()
         if (!o.optBoolean("e_exercicio", false) || descricao.isEmpty() || kcal <= 0) return null to resposta
         val minutos = o.numero("minutos").roundToInt().takeIf { it > 0 } ?: 30
@@ -2478,6 +2520,32 @@ object LeitorIa {
     private fun JSONObject.numero(chave: String): Double {
         val v = optDouble(chave, 0.0)
         return if (v.isNaN() || v < 0) 0.0 else v
+    }
+
+    /**
+     * O número que a IA manda como medida. O pedido não impede o texto com a unidade ("532 g",
+     * "0,5 kg", "532,0"), que o optDouble leria como zero. Unidade que não é de peso nem de volume
+     * ("2 colheres") fica zero.
+     */
+    private fun JSONObject.medida(chave: String): Double {
+        val v = when (val cru = opt(chave)) {
+            is Number -> cru.toDouble()
+            is String -> emNumero(cru)
+            else -> 0.0
+        }
+        return if (v.isNaN() || v < 0) 0.0 else v
+    }
+
+    private val MEDIDA = Regex("""^~?\s*(\d+(?:[.,]\d+)*)\s*(\p{L}*)""")
+
+    private fun emNumero(texto: String): Double {
+        val (numero, unidade) = MEDIDA.find(texto.trim())?.destructured ?: return 0.0
+        return when (unidade.lowercase()) {
+            // Em quilos ou litros, o ponto é o decimal ("0.532 kg"), e não o do milhar.
+            "kg", "l", "litro", "litros" -> (numero.replace(',', '.').toDoubleOrNull() ?: 0.0) * 1000
+            "", "g", "gr", "grama", "gramas", "ml", "kcal", "cal" -> lerNumero(numero) ?: 0.0
+            else -> 0.0
+        }
     }
 
     /** O número que veio na resposta, com o zero marcado como informado; sem ele, sem o dado. */

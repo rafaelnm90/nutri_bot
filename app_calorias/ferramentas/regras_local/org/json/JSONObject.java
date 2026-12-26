@@ -5,9 +5,10 @@ import java.util.Map;
 
 /**
  * Imitação mínima do org.json só para compilar e testar as regras do app nesta
- * máquina (o Maven Central está bloqueado). Segue a semântica dos métodos opt*
- * do org.json real: chave ausente ou null devolve o padrão; texto numérico
- * vale como número.
+ * máquina (o Maven Central está bloqueado). Segue a semântica do org.json do
+ * Android: nos métodos opt*, chave ausente devolve o padrão e texto numérico vale
+ * como número; num null explícito, o optString devolve a palavra "null", e o put
+ * de um valor nulo tira a chave.
  */
 public class JSONObject {
     public static final Object NULL = new Object() {
@@ -24,7 +25,7 @@ public class JSONObject {
         mapa.putAll(((JSONObject) v).mapa);
     }
 
-    public JSONObject put(String k, Object v) { mapa.put(k, v == null ? NULL : v); return this; }
+    public JSONObject put(String k, Object v) { if (v == null) mapa.remove(k); else mapa.put(k, v); return this; }
     public JSONObject put(String k, double v) { mapa.put(k, v); return this; }
     public JSONObject put(String k, int v) { mapa.put(k, v); return this; }
     public JSONObject put(String k, long v) { mapa.put(k, v); return this; }
@@ -33,6 +34,7 @@ public class JSONObject {
     public Object opt(String k) { return mapa.get(k); }
     public java.util.Iterator<String> keys() { return mapa.keySet().iterator(); }
     public boolean has(String k) { return mapa.containsKey(k); }
+    public boolean isNull(String k) { Object v = mapa.get(k); return v == null || v == NULL; }
     public int length() { return mapa.size(); }
 
     public String optString(String k) { return optString(k, ""); }

@@ -260,11 +260,11 @@ Do ponto 3 da lista ("Não há medida caseira... um pão francês vira 300 kcal,
 Pedido do Rafael: "A ia deveria observar qndo eu colocar uma foto, deveria levar em consideração tudo da foto, até mesmo balança caso o prato. Na foto tiver sobre a balança". Escolhas do Claude, a confirmar.
 
 - A IA olha a foto inteira (comida, recipiente, talheres, copos, embalagens, rótulos e, sobretudo, o visor de uma balança) e diz numa frase o que usou.
-- Com o visor legível, o peso vale mais que a estimativa pelo olho: o app divide o peso da comida entre os itens que estão na balança, na proporção das estimativas. O que está fora da balança (um copo ao lado, por exemplo) fica com a estimativa.
+- Com o visor legível, o peso vale mais que a estimativa pelo olho: o app divide o peso da comida entre os itens que estão na balança, na proporção das estimativas. O que está fora da balança (um copo ao lado, por exemplo) fica com a estimativa. Número em quilos ("0,532") ou texto com a unidade também vale.
 - Se o prato está em cima da balança e o número parece incluí-lo, a IA estima o peso do prato vazio; a tela mostra, e dá para corrigir o peso e o prato ou marcar que o número não inclui o prato.
-- Sem balança na foto, "⚖️ Pesei na balança" deixa digitar o peso.
+- Sem balança na foto, "⚖️ Pesei na balança" deixa digitar o peso. Sem visor lido (e na descrição), a bebida começa fora da balança, a não ser que só haja bebida.
 - A foto vai maior (1.600 px) para os números do visor saírem legíveis.
-- A divisão parte sempre da estimativa da IA (ou do que a pessoa digitou), nunca da divisão anterior, para um item pequeno não sumir enquanto o peso é digitado.
+- A divisão parte sempre da estimativa da IA, nunca da divisão anterior, para um item pequeno não sumir enquanto o peso é digitado. O que a pessoa digita ou corrige num item fica como está, e o resto do peso é dividido entre os outros; quem tinha quantidade fica com ao menos 1 g.
 - Com o quadro da balança aberto, cada item diz "⚖️ Na balança ✓" ou "⚖️ Fora da balança" (um toque troca; fora dela, volta a estimativa). A bebida incluída em "Esqueci um item" entra fora da balança.
 
 ### Minerais e vitaminas (26/12/2026)

@@ -76,8 +76,9 @@ object Gemini {
     /** Envio do pedido; o teste troca por um que imita as falhas de rede. */
     internal var enviar: (String, String, Map<String, String>) -> Resposta = ::postar
 
-    private const val FORMATO_ITENS = """Responda só com JSON, neste formato:
-{"e_comida": true, "resposta": "", "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "magnesio_mg": 6, "fosforo_mg": 40, "manganes_mg": 0.5, "cobre_mg": 0.1, "selenio_mcg": 11, "vitamina_b1_mg": 0.02, "vitamina_b2_mg": 0.01, "niacina_mg": 0.6, "vitamina_b6_mg": 0.08, "folato_mcg": 5, "vitamina_b12_mcg": 0, "vitamina_d_mcg": 0, "vitamina_e_mg": 0.1, "agua_extra_ml": 0}]}
+    /** [doTopo] e [doItem] são os campos a mais do exemplo, que só a foto tem. */
+    private fun formatoDosItens(doTopo: String = "", doItem: String = "") = """Responda só com JSON, neste formato:
+{"e_comida": true, "resposta": "",$doTopo "itens": [{"nome": "Arroz branco cozido", "gramas": 150, "kcal": 192, "proteina": 3.8, "carboidrato": 42.1, "gordura": 0.3, "fibra": 2.4, "acucar": 0, "sodio_mg": 300, "calcio_mg": 6, "ferro_mg": 0.2, "zinco_mg": 0.8, "potassio_mg": 23, "vitamina_c_mg": 0, "vitamina_a_mcg": 0, "magnesio_mg": 6, "fosforo_mg": 40, "manganes_mg": 0.5, "cobre_mg": 0.1, "selenio_mcg": 11, "vitamina_b1_mg": 0.02, "vitamina_b2_mg": 0.01, "niacina_mg": 0.6, "vitamina_b6_mg": 0.08, "folato_mcg": 5, "vitamina_b12_mcg": 0, "vitamina_d_mcg": 0, "vitamina_e_mg": 0.1, "agua_extra_ml": 0$doItem}]}
 Os valores são da quantidade do item (não de 100 g). Use nomes curtos em português.
 Use como referência a Tabela Brasileira de Composição de Alimentos (TACO) e, para produtos
 industrializados, o rótulo comum no Brasil. Alimentos cozidos: valores do alimento cozido.
@@ -86,6 +87,13 @@ leite e iogurte natural são 0. No "sodio_mg" da comida preparada, conte o sal d
 Preencha todos os minerais e vitaminas, com a sua melhor estimativa; 0 só quando o alimento não tem.
 REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante (mesmo zero),
 "agua_extra_ml" é igual ao volume bebido em ml (ex.: 330 ml de cerveja = 330). Para o resto, 0."""
+
+    private val FORMATO_ITENS = formatoDosItens()
+
+    private val FORMATO_DA_FOTO = formatoDosItens(
+        doTopo = " \"balanca_g\": 0, \"recipiente_g\": 0, \"observacao\": \"\",",
+        doItem = ", \"na_balanca\": true",
+    )
 
     /** Só na foto e na descrição: na correção de um item, os outros já estão na lista. */
     private const val REGRA_DO_PREPARO =
@@ -105,8 +113,8 @@ peso dele, o peso estimado do recipiente vazio; se a balança foi zerada com ele
 "observacao": uma frase curta sobre o que da foto você usou (ex.: "A balança marca 532 g; tirei 380 g
 do prato").
 Em cada item, "na_balanca": true se ele está sobre a balança (o óleo e os molhos do preparo também) e
-false se está fora dela. Com balança, as gramas dos itens sobre ela somam "balanca_g" menos
-"recipiente_g"."""
+false se está fora dela. Sem balança na foto, true em todos. Com balança, as gramas dos itens sobre
+ela somam "balanca_g" menos "recipiente_g"."""
 
     private const val TEXTO_SIMPLES =
         "Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e alguns emojis."
@@ -130,7 +138,7 @@ $REGRA_DA_BALANCA
 
 $REGRA_DO_PREPARO
 
-$FORMATO_ITENS""",
+$FORMATO_DA_FOTO""",
             jpeg,
             json = true,
         )
@@ -482,9 +490,9 @@ object OpenFoodFacts {
         val raiz = JSONObject(json)
         if (raiz.optInt("status", 0) != 1) return null
         val produto = raiz.optJSONObject("product") ?: return null
-        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        val nome = produto.texto("product_name_pt").ifBlank { produto.texto("product_name") }
         if (nome.isBlank()) return null
-        return nomeComMarca(nome, produto.optString("brands"))
+        return nomeComMarca(nome, produto.texto("brands"))
     }
 
     /**
@@ -522,7 +530,7 @@ object OpenFoodFacts {
             if (kj.isNaN()) return null
             kcal = kj / 4.184
         }
-        val nome = produto.optString("product_name_pt").ifBlank { produto.optString("product_name") }
+        val nome = produto.texto("product_name_pt").ifBlank { produto.texto("product_name") }
             .ifBlank { "Produto $codigo" }
         val porcao = produto.optDouble("serving_quantity", Double.NaN)
         // Sódio 0 na base é informado; sem o campo, ele é desconhecido.
@@ -531,7 +539,7 @@ object OpenFoodFacts {
         val bebidaQuePedeAgua = categorias != null &&
             (0 until categorias.length()).any { categorias.optString(it) in CATEGORIAS_QUE_PEDEM_AGUA }
         return Alimento(
-            nome = nomeComMarca(nome, produto.optString("brands")),
+            nome = nomeComMarca(nome, produto.texto("brands")),
             kcal100 = kcal,
             prot100 = n.zeroSeFaltar("proteins_100g"),
             carb100 = n.zeroSeFaltar("carbohydrates_100g"),
@@ -555,7 +563,7 @@ object OpenFoodFacts {
             },
             pedeAgua = bebidaQuePedeAgua || Bebidas.pedeAgua(nome),
             porcaoG = porcao.takeIf { !it.isNaN() && it > 0 },
-            porcaoNome = produto.optString("serving_size").ifBlank { null },
+            porcaoNome = produto.texto("serving_size").ifBlank { null },
             origem = ORIGEM_OFF,
             codigoBarras = codigo,
         )
