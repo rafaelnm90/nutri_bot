@@ -1,0 +1,130 @@
+# Alimentos da TACO só de origem vegetal (ou mineral) e sem fortificação com vitamina B12:
+# neles a B12 é zero, e o gerar_taco.py grava o 0 quando nenhuma tabela a mediu.
+# Na dúvida o alimento fica de fora (pão, biscoito, bolo e massa podem levar leite ou ovo;
+# cereal matinal e mingau costumam ser fortificados). Um nome da TACO por linha.
+Arroz, integral, cozido
+Arroz, integral, cru
+Arroz, tipo 1, cozido
+Arroz, tipo 1, cru
+Arroz, tipo 2, cozido
+Arroz, tipo 2, cru
+Canjica, branca, crua
+Farinha, de centeio, integral
+Farinha, de milho, amarela
+Farinha, de trigo
+Macarrão, trigo, cru
+Milho, amido, cru
+Milho, fubá, cru
+Milho, verde, cru
+Abóbora, cabotian, crua
+Abóbora, menina brasileira, crua
+Abóbora, moranga, crua
+Abóbora, pescoço, crua
+Abobrinha, italiana, crua
+Abobrinha, paulista, crua
+Aipo, cru
+Alfavaca, crua
+Alho-poró, cru
+Batata, baroa, crua
+Batata, doce, crua
+Batata, inglesa, crua
+Berinjela, crua
+Brócolis, cru
+Cará, cru
+Caruru, cru
+Catalonha, crua
+Chuchu, cru
+Couve-flor, crua
+Espinafre, Nova Zelândia, cru
+Espinafre, Nova Zelândia, refogado
+Farinha, de mandioca, crua
+Farinha, de mandioca, torrada
+Fécula, de mandioca
+Inhame, cru
+Jiló, cru
+Jurubeba, crua
+Mandioca, cozida
+Mandioca, crua
+Mandioca, frita
+Manjericão, cru
+Maxixe, cru
+Nabo, cru
+Polvilho, doce
+Quiabo, cru
+Salsa, crua
+Serralha, crua
+Taioba, crua
+Vagem, crua
+Abacaxi, polpa, congelada
+Abiu, cru
+Açaí, polpa, com xarope de guaraná e glucose
+Açaí, polpa, congelada
+Acerola, polpa, congelada
+Ameixa, calda, enlatada
+Ameixa, em calda, enlatada, drenada
+Banana, pacova, crua
+Cacau, cru
+Cajá-Manga, cru
+Cajá, polpa, congelada
+Caju, cru
+Caju, polpa, congelada
+Caju, suco concentrado, envasado
+Ciriguela, crua
+Cupuaçu, cru
+Cupuaçu, polpa, congelada
+Figo, enlatado, em calda
+Graviola, crua
+Graviola, polpa, congelada
+Jambo, cru
+Limão, cravo, suco
+Limão, galego, suco
+Macaúba, crua
+Mamão, doce em calda, drenado
+Mamão verde, doce em calda, drenado
+Manga, polpa, congelada
+Maracujá, polpa, congelada
+Maracujá, suco concentrado, envasado
+Pequi, cru
+Pitanga, crua
+Pitanga, polpa, congelada
+Romã, crua
+Tangerina, Poncã, suco
+Tucumã, cru
+Umbu, cru
+Umbu, polpa, congelada
+Uva, suco concentrado, envasado
+Óleo, de babaçu
+Óleo, de canola
+Óleo, de girassol
+Óleo, de milho
+Óleo, de pequi
+Cana, aguardente 1
+Refrigerante, tipo guaraná
+Doce, de abóbora, cremoso
+Glicose de milho
+Melado
+Rapadura
+Café, pó, torrado
+Fermento em pó, químico
+Sal, dietético
+Sal, grosso
+Tabule
+Amendoim, torrado, salgado
+Ervilha, em vagem
+Feijão, carioca, cru
+Feijão, fradinho, cozido
+Feijão, fradinho, cru
+Feijão, jalo, cru
+Feijão, preto, cru
+Feijão, rajado, cru
+Feijão, rosinha, cru
+Feijão, roxo, cru
+Grão-de-bico, cru
+Guandu, cru
+Lentilha, crua
+Soja, farinha
+Tremoço, cru
+Tremoço, em conserva
+Farinha, de mesocarpo de babaçu, crua
+Pinhão, cozido
+Pupunha, cozida

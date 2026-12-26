@@ -23,7 +23,8 @@
 "vitamina_b3": 0.0,
 "vitamina_b6": 0.08,
 "selenio": 0.4,
-"vitamina_e": 0.08
+"vitamina_e": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Arroz, integral, cru",
@@ -47,7 +48,8 @@
 "vitamina_b1": 0.26,
 "vitamina_b2": 0.0,
 "vitamina_b3": 4.18,
-"vitamina_b6": 0.17
+"vitamina_b6": 0.17,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Arroz, tipo 1, cozido",
@@ -73,7 +75,8 @@
 "vitamina_b3": 0.0,
 "vitamina_b6": 0.0,
 "selenio": 0.4,
-"vitamina_e": 0.08
+"vitamina_e": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Arroz, tipo 1, cru",
@@ -97,7 +100,8 @@
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.12,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Arroz, tipo 2, cozido",
@@ -123,7 +127,8 @@
 "vitamina_b3": 0.0,
 "vitamina_b6": 0.0,
 "selenio": 0.4,
-"vitamina_e": 0.08
+"vitamina_e": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Arroz, tipo 2, cru",
@@ -147,7 +152,8 @@
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.92,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Aveia, flocos, crua",
@@ -484,7 +490,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Canjica, com leite integral",
@@ -804,7 +811,8 @@
 "vitamina_b1": 0.29,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, de milho, amarela",
@@ -828,7 +836,8 @@
 "vitamina_b1": 0.25,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.25
+"vitamina_b6": 0.25,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, de rosca",
@@ -876,7 +885,8 @@
 "vitamina_b1": 0.31,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.89,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, láctea, de cereais",
@@ -998,7 +1008,8 @@
 "vitamina_b1": 0.18,
 "vitamina_b2": 0.02,
 "vitamina_b3": 3.57,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Macarrão, trigo, cru, com ovos",
@@ -1046,7 +1057,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Milho, fubá, cru",
@@ -1070,7 +1082,8 @@
 "vitamina_b1": 0.25,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.75,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Milho, verde, cru",
@@ -1094,7 +1107,8 @@
 "vitamina_b1": 0.3,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Milho, verde, enlatado, drenado",
@@ -1648,7 +1662,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1
+"vitamina_b6": 0.1,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abóbora, menina brasileira, crua",
@@ -1672,7 +1687,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abóbora, moranga, crua",
@@ -1696,7 +1712,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abóbora, moranga, refogada",
@@ -1749,7 +1766,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abobrinha, italiana, cozida",
@@ -1802,7 +1820,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abobrinha, italiana, refogada",
@@ -1855,7 +1874,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Acelga, crua",
@@ -1937,7 +1957,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.18
+"vitamina_b6": 0.18,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Alface, americana, crua",
@@ -2077,7 +2098,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.12,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.56
+"vitamina_b6": 0.56,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Alho, cru",
@@ -2130,7 +2152,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.34,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Almeirão, cru",
@@ -2241,7 +2264,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.12
+"vitamina_b6": 0.12,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Batata, doce, cozida",
@@ -2294,7 +2318,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1
+"vitamina_b6": 0.1,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Batata, frita, tipo chips, industrializada",
@@ -2376,7 +2401,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.15
+"vitamina_b6": 0.15,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Batata, inglesa, frita",
@@ -2487,7 +2513,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Beterraba, cozida",
@@ -2622,7 +2649,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.18,
 "vitamina_b3": 1.39,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cará, cozido",
@@ -2675,7 +2703,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02
+"vitamina_b6": 0.02,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Caruru, cru",
@@ -2699,7 +2728,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.11
+"vitamina_b6": 0.11,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Catalonha, crua",
@@ -2723,7 +2753,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 1.54,
-"vitamina_b6": 0.36
+"vitamina_b6": 0.36,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Catalonha, refogada",
@@ -2950,7 +2981,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Coentro, folhas desidratadas",
@@ -3061,7 +3093,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1
+"vitamina_b6": 0.1,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Couve-flor, cozida",
@@ -3114,7 +3147,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.21,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Espinafre, Nova Zelândia, refogado",
@@ -3138,7 +3172,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.13,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.13
+"vitamina_b6": 0.13,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, de mandioca, crua",
@@ -3162,7 +3197,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, de mandioca, torrada",
@@ -3186,7 +3222,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.81
+"vitamina_b6": 0.81,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Farinha, de puba",
@@ -3234,7 +3271,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, broto, cru",
@@ -3287,7 +3325,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.11
+"vitamina_b6": 0.11,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Jiló, cru",
@@ -3311,7 +3350,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Jurubeba, crua",
@@ -3335,7 +3375,8 @@
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.2
+"vitamina_b6": 0.2,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mandioca, cozida",
@@ -3359,7 +3400,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mandioca, crua",
@@ -3383,7 +3425,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mandioca, farofa, temperada",
@@ -3433,7 +3476,8 @@
 "vitamina_b3": 0.0,
 "vitamina_b6": 0.04,
 "selenio": 2.3,
-"vitamina_e": 0.41
+"vitamina_e": 0.41,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Manjericão, cru",
@@ -3457,7 +3501,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.21,
 "vitamina_b3": 0.9,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Maxixe, cru",
@@ -3481,7 +3526,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mostarda, folha, crua",
@@ -3558,7 +3604,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Palmito, juçara, em conserva",
@@ -3804,7 +3851,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Quiabo, cru",
@@ -3828,7 +3876,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Rabanete, cru",
@@ -3997,7 +4046,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.15,
 "vitamina_b3": 0.72,
-"vitamina_b6": 0.47
+"vitamina_b6": 0.47,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Seleta de legumes, enlatada",
@@ -4050,7 +4100,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.11,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Taioba, crua",
@@ -4074,7 +4125,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1
+"vitamina_b6": 0.1,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Tomate, com semente, cru",
@@ -4243,7 +4295,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abacate, cru",
@@ -4325,7 +4378,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Abiu, cru",
@@ -4349,7 +4403,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Açaí, polpa, com xarope de guaraná e glucose",
@@ -4373,7 +4428,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Açaí, polpa, congelada",
@@ -4397,7 +4453,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Acerola, crua",
@@ -4450,7 +4507,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Ameixa, calda, enlatada",
@@ -4474,7 +4532,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.23,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.37
+"vitamina_b6": 0.37,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Ameixa, crua",
@@ -4527,7 +4586,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.22,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Atemóia, crua",
@@ -4754,7 +4814,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.17
+"vitamina_b6": 0.17,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Banana, prata, crua",
@@ -4807,7 +4868,8 @@
 "vitamina_b1": 0.25,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cajá-Manga, cru",
@@ -4831,7 +4893,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cajá, polpa, congelada",
@@ -4855,7 +4918,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Caju, cru",
@@ -4879,7 +4943,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Caju, polpa, congelada",
@@ -4903,7 +4968,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.02,
 "vitamina_b3": 2.25,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Caju, suco concentrado, envasado",
@@ -4927,7 +4993,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Caqui, chocolate, cru",
@@ -5009,7 +5076,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cupuaçu, cru",
@@ -5033,7 +5101,8 @@
 "vitamina_b1": 0.37,
 "vitamina_b2": 0.04,
 "vitamina_b3": 4.34,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cupuaçu, polpa, congelada",
@@ -5057,7 +5126,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.07,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Figo, cru",
@@ -5110,7 +5180,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Fruta-pão, crua",
@@ -5279,7 +5350,8 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.12,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Graviola, polpa, congelada",
@@ -5303,7 +5375,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Jabuticaba, crua",
@@ -5385,7 +5458,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.18,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Jamelão, cru",
@@ -5757,7 +5831,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Limão, galego, suco",
@@ -5781,7 +5856,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Limão, tahiti, cru",
@@ -5892,7 +5968,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.11,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mamão, doce em calda, drenado",
@@ -5916,7 +5993,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Mamão, Formosa, cru",
@@ -5998,7 +6076,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Manga, Haden, crua",
@@ -6080,7 +6159,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.07,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Manga, Tommy Atkins, crua",
@@ -6162,7 +6242,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Maracujá, suco concentrado, envasado",
@@ -6186,7 +6267,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 1.92,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Melancia, crua",
@@ -6384,7 +6466,8 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.48,
 "vitamina_b3": 2.57,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Pêra, Park, crua",
@@ -6553,7 +6636,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Pitanga, polpa, congelada",
@@ -6577,7 +6661,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Romã, crua",
@@ -6601,7 +6686,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.17,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Tamarindo, cru",
@@ -6683,7 +6769,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Tucumã, cru",
@@ -6707,7 +6794,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.11
+"vitamina_b6": 0.11,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Umbu, cru",
@@ -6731,7 +6819,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Umbu, polpa, congelada",
@@ -6755,7 +6844,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Uva, Itália, crua",
@@ -6837,7 +6927,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05
+"vitamina_b6": 0.05,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Azeite, de dendê",
@@ -7085,7 +7176,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Óleo, de canola",
@@ -7101,7 +7193,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Óleo, de girassol",
@@ -7117,7 +7210,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Óleo, de milho",
@@ -7133,7 +7227,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Óleo, de pequi",
@@ -7149,7 +7244,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Óleo, de soja",
@@ -12401,7 +12497,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Cana, caldo de",
@@ -12653,7 +12750,8 @@
 "magnesio": 0.0,
 "fosforo": 0.0,
 "manganes": 0.0,
-"cobre": 0.0
+"cobre": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Refrigerante, tipo laranja",
@@ -13179,7 +13277,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Doce, de leite, cremoso",
@@ -13257,7 +13356,8 @@
 "magnesio": 1.9,
 "fosforo": 4.8,
 "manganes": 0.0,
-"cobre": 0.0
+"cobre": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Maria mole",
@@ -13387,7 +13487,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.2
+"vitamina_b6": 0.2,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Quindim",
@@ -13435,7 +13536,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04
+"vitamina_b6": 0.04,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Café, pó, torrado",
@@ -13459,7 +13561,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 11.89,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Capuccino, pó",
@@ -13499,7 +13602,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Fermento, biológico, levedura, tablete",
@@ -13563,7 +13667,8 @@
 "zinco": 0.0,
 "potassio": 20467.6,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Sal, grosso",
@@ -13579,7 +13684,8 @@
 "zinco": 0.0,
 "potassio": 0.0,
 "vitamina_c": 0.0,
-"vitamina_a": 0.0
+"vitamina_a": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Shoyu",
@@ -14423,7 +14529,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.6,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Tacacá",
@@ -14658,7 +14765,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 7.47,
-"vitamina_b6": 0.21
+"vitamina_b6": 0.21,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Ervilha, em vagem",
@@ -14682,7 +14790,8 @@
 "vitamina_b1": 0.27,
 "vitamina_b2": 0.07,
 "vitamina_b3": 1.16,
-"vitamina_b6": 0.06
+"vitamina_b6": 0.06,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Ervilha, enlatada, drenada",
@@ -14764,7 +14873,8 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.0,
 "vitamina_b3": 4.02,
-"vitamina_b6": 0.65
+"vitamina_b6": 0.65,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, fradinho, cozido",
@@ -14788,7 +14898,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, fradinho, cru",
@@ -14812,7 +14923,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.26
+"vitamina_b6": 0.26,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, jalo, cozido",
@@ -14865,7 +14977,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.12
+"vitamina_b6": 0.12,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, preto, cozido",
@@ -14918,7 +15031,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 4.6,
-"vitamina_b6": 0.59
+"vitamina_b6": 0.59,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, rajado, cozido",
@@ -14971,7 +15085,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, rosinha, cozido",
@@ -15024,7 +15139,8 @@
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.03,
 "vitamina_b3": 3.92,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Feijão, roxo, cozido",
@@ -15077,7 +15193,8 @@
 "vitamina_b1": 0.26,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08
+"vitamina_b6": 0.08,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Grão-de-bico, cru",
@@ -15101,7 +15218,8 @@
 "vitamina_b1": 0.52,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.75
+"vitamina_b6": 0.75,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Guandu, cru",
@@ -15125,7 +15243,8 @@
 "vitamina_b1": 1.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.69,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Lentilha, cozida",
@@ -15178,7 +15297,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.0,
 "vitamina_b3": 5.07,
-"vitamina_b6": 0.42
+"vitamina_b6": 0.42,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Paçoca, amendoim",
@@ -15260,7 +15380,8 @@
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Soja, extrato solúvel, natural, fluido",
@@ -15370,7 +15491,8 @@
 "vitamina_b1": 0.24,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07
+"vitamina_b6": 0.07,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Tremoço, em conserva",
@@ -15393,7 +15515,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Amêndoa, torrada, salgada",
@@ -15533,7 +15656,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.58,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Gergelim, semente",
@@ -15615,7 +15739,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b6": 0.0,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Pupunha, cozida",
@@ -15639,7 +15764,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03
+"vitamina_b6": 0.03,
+"vitamina_b12": 0.0
 },
 {
 "nome": "Noz, crua",

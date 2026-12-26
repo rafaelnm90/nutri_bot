@@ -18,6 +18,8 @@ pelo par de ferramentas/nutrientes_mapa.tsv (nome na TACO, código e preparo no 
 No IBGE, o "-" das linhas cuja referência é o NDSR (código 1) é o zero exato da
 publicação; nas outras referências, é dado que falta. Um dado do IBGE claramente errado
 num alimento pode ser deixado de fora no mapa; um da TACO, em SEM_NA_TACO.
+Alimento só vegetal não tem vitamina B12: os de ferramentas/vegetais.txt ficam com 0
+quando nenhuma tabela a mediu.
 
     pip install pandas xlrd openpyxl requests
     python ferramentas/gerar_taco.py SAIDA.json              # baixa as planilhas
@@ -60,6 +62,7 @@ ZIP_DO_IBGE = (
     "Tabelas_de_Composicao_Nutricional_dos_Alimentos_Consumidos_no_Brasil/tabelacompleta.zip"
 )
 MAPA_NUTRIENTES = Path(__file__).resolve().parent / "nutrientes_mapa.tsv"
+VEGETAIS = Path(__file__).resolve().parent / "vegetais.txt"
 
 # Campo do taco.json -> (padrão no título da TACO, padrão no título do IBGE, casas decimais).
 # Sem o padrão da TACO, a TACO não analisa o nutriente.
@@ -336,6 +339,27 @@ def tirar_erros_da_taco(alimentos):
             a.pop(campo, None)
 
 
+def ler_vegetais(texto):
+    """vegetais.txt: um nome da TACO por linha; vazias e comentários (#) não contam."""
+    return {l.strip() for l in texto.splitlines() if l.strip() and not l.startswith("#")}
+
+
+def zerar_b12_dos_vegetais(alimentos, vegetais):
+    """
+    Põe B12 0 nos alimentos de vegetais.txt sem o dado. Falha com nome que não é da TACO
+    ou que tem B12 na tabela (então não é só vegetal).
+    """
+    sobrando = sorted(vegetais - {a["nome"] for a in alimentos})
+    if sobrando:
+        raise SystemExit(f"vegetais.txt: não existe na TACO: {sobrando[:10]}")
+    for a in alimentos:
+        if a["nome"] not in vegetais:
+            continue
+        if a.get("vitamina_b12", 0) > 0:
+            raise SystemExit(f"vegetais.txt: {a['nome']} tem B12 na tabela")
+        a["vitamina_b12"] = 0.0
+
+
 def completar(alimentos, ibge, mapa):
     """Põe nos alimentos o dado do IBGE que falta na TACO, pelo mapa. Falha com par errado."""
     nomes = {a["nome"] for a in alimentos}
@@ -414,6 +438,7 @@ def main():
                 ler_ibge(planilha_do_ibge(sys.argv[2] if len(sys.argv) > 2 else None)),
                 ler_mapa(MAPA_NUTRIENTES.read_text(encoding="utf-8")),
             )
+            zerar_b12_dos_vegetais(unicos, ler_vegetais(VEGETAIS.read_text(encoding="utf-8")))
             # A pasta assets não existe no checkout enquanto não há arquivo nela.
             os.makedirs(os.path.dirname(saida) or ".", exist_ok=True)
             with open(saida, "w", encoding="utf-8") as f:

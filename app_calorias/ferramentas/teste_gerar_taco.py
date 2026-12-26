@@ -152,6 +152,21 @@ def testar_os_erros_da_taco_saem():
     raise AssertionError("o nome que sumiu da TACO passou")
 
 
+def testar_b12_zero_nos_vegetais():
+    alimentos = [{"nome": "Arroz"}, {"nome": "Feijão", "vitamina_b12": 0.0}, {"nome": "Frango"}]
+    vegetais = gerar_taco.ler_vegetais("# comentário\nArroz\n\nFeijão\n")
+    gerar_taco.zerar_b12_dos_vegetais(alimentos, vegetais)
+    assert alimentos == [{"nome": "Arroz", "vitamina_b12": 0.0}, {"nome": "Feijão", "vitamina_b12": 0.0},
+                         {"nome": "Frango"}], alimentos
+    for errado, motivo in (({"Jiló"}, "nome fora da TACO"), ({"Arroz"}, "B12 na tabela")):
+        com_b12 = [{"nome": "Arroz", "vitamina_b12": 0.2}]
+        try:
+            gerar_taco.zerar_b12_dos_vegetais(com_b12, errado)
+        except SystemExit:
+            continue
+        raise AssertionError(f"passou: {motivo}")
+
+
 def testar_coluna_que_falta_nao_passa():
     sem_sodio = [linha[:7] + linha[8:] for linha in linhas_de_teste()]
     assert gerar_taco.ler_planilha(planilha(sem_sodio)) == []
