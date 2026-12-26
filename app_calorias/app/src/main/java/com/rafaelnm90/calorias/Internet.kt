@@ -1,6 +1,5 @@
 package com.rafaelnm90.calorias
 
-import android.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -15,6 +14,7 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
+import java.util.Base64
 
 /*
  * As consultas do app pela internet: o Gemini (alimentos de uma foto ou
@@ -348,7 +348,8 @@ Responda só com JSON:
                         "inline_data",
                         JSONObject()
                             .put("mime_type", "image/jpeg")
-                            .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP)),
+                            // O Base64 do Java: o do Android não roda nos testes das regras.
+                            .put("data", Base64.getEncoder().encodeToString(jpeg)),
                     )
                 )
             }
