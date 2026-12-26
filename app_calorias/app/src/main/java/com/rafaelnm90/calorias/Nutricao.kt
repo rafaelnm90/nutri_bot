@@ -1988,6 +1988,8 @@ data class ItemEstimado(
     val gord: Double,
     val micros: Micros = Micros.ZERO,
     val aguaExtraMl: Double = 0.0,
+    /** Falso no que a IA viu fora da balança da foto (ex.: um copo ao lado do prato). */
+    val naBalanca: Boolean = true,
 ) {
     /** Passa para valores de 100 g, para o diário poder mudar a quantidade depois. */
     fun comoAlimento(): Alimento {
@@ -2007,8 +2009,40 @@ data class ItemEstimado(
     }
 }
 
-/** O que a IA devolveu: os itens, ou só uma resposta em texto quando não era comida. */
-data class RespostaIa(val itens: List<ItemEstimado>, val resposta: String)
+/**
+ * O que a IA devolveu: os itens, ou só uma resposta em texto quando não era comida. Na foto, também
+ * o que ela leu na balança e uma frase sobre o que usou da imagem.
+ */
+data class RespostaIa(
+    val itens: List<ItemEstimado>,
+    val resposta: String,
+    val balanca: LeituraBalanca? = null,
+    val observacao: String = "",
+)
+
+/** O número do visor da balança na foto e o peso do recipiente, quando a IA acha que ele está na conta. */
+data class LeituraBalanca(val visorG: Double, val recipienteG: Double = 0.0) {
+    /** Só a comida: o visor, menos o recipiente quando ele está na conta. */
+    fun comidaG(recipiente: Double): Double = (visorG - recipiente.coerceAtLeast(0.0)).coerceAtLeast(0.0)
+}
+
+object Pesagem {
+    /**
+     * As gramas de cada item para os de [pesar] somarem [comidaG], cada um na mesma proporção, em
+     * gramas inteiras. Os outros ficam como estão. Sem o que dividir, voltam as mesmas.
+     */
+    fun dividir(gramas: List<Double>, pesar: List<Boolean>, comidaG: Double): List<Double> {
+        val alvo = comidaG.roundToInt()
+        val soma = gramas.indices.filter { pesar[it] }.sumOf { gramas[it] }
+        if (soma <= 0 || alvo <= 0) return gramas
+        val exatas = gramas.mapIndexed { i, g -> if (pesar[i]) g * alvo / soma else g }
+        val inteiras = exatas.mapIndexed { i, g -> if (pesar[i]) floor(g) else g }
+        // O que o arredondamento deixou vai, de 1 em 1 g, para quem perdeu a maior fração.
+        val sobra = alvo - inteiras.indices.filter { pesar[it] }.sumOf { inteiras[it] }.roundToInt()
+        val maiores = gramas.indices.filter { pesar[it] }.sortedByDescending { exatas[it] - inteiras[it] }.take(sobra)
+        return inteiras.mapIndexed { i, g -> if (i in maiores) g + 1 else g }
+    }
+}
 
 object LeitorIa {
     /** Tira bloco ```json e devolve o primeiro objeto ou lista JSON do texto, ou null. */
@@ -2065,9 +2099,15 @@ object LeitorIa {
                     ),
                 ) { m, n -> n.com(m, o.informado(n.chaveIa)) },
                 aguaExtraMl = o.numero("agua_extra_ml"),
+                naBalanca = o.optBoolean("na_balanca", true),
             )
         }
-        return RespostaIa(itens, resposta)
+        val obj = raiz as? JSONObject
+        val visor = obj?.numero("balanca_g") ?: 0.0
+        val recipiente = obj?.numero("recipiente_g") ?: 0.0
+        // Recipiente mais pesado que o visor não existe: a balança foi zerada com ele.
+        val balanca = if (visor > 0) LeituraBalanca(visor, recipiente.takeIf { it < visor } ?: 0.0) else null
+        return RespostaIa(itens, resposta, balanca, obj?.optString("observacao").orEmpty().trim())
     }
 
     /**

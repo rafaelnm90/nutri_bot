@@ -71,6 +71,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -124,6 +125,9 @@ fun AdicionarTela(
     var escolhido by remember { mutableStateOf<Alimento?>(null) }
     val revisados = remember { mutableStateListOf<ItemRevisado>() }
     var revisando by remember { mutableStateOf(false) }
+    // O que a IA leu na balança da foto e a frase sobre o que usou da imagem.
+    var balanca by remember { mutableStateOf<LeituraBalanca?>(null) }
+    var observacao by remember { mutableStateOf("") }
     var corrigindo by remember { mutableStateOf<Int?>(null) }
     var acrescentando by remember { mutableStateOf(false) }
     val pedidos = rememberPedidos()
@@ -164,7 +168,7 @@ fun AdicionarTela(
     }
 
     /** Chama a IA; com itens, entrega a aoReceber; sem itens, mostra o que ela respondeu. */
-    fun pedirIa(mensagem: String, pedido: suspend () -> RespostaIa, aoReceber: (List<ItemEstimado>) -> Unit) {
+    fun pedirIa(mensagem: String, pedido: suspend () -> RespostaIa, aoReceber: (RespostaIa) -> Unit) {
         if (perfil.chaveGemini.isBlank()) {
             aviso = "Para usar a IA, cadastre a chave do Gemini em Ajustes (aba Ajustes, no fim da página)."
             return
@@ -176,22 +180,26 @@ fun AdicionarTela(
                     "A IA não reconheceu nenhum alimento. Tente de novo ou busque pelo nome."
                 }
             } else {
-                aoReceber(resposta.itens)
+                aoReceber(resposta)
             }
         }
     }
 
-    /** Abre a revisão com os itens novos da IA. */
-    fun revisar(itens: List<ItemEstimado>) {
+    /** Abre a revisão com os itens novos da IA; com balança, já somando o peso que ela mostra. */
+    fun revisar(resposta: RespostaIa) {
         revisados.clear()
-        revisados.addAll(itens.map { ItemRevisado.de(it) })
+        revisados.addAll(resposta.itens.map { ItemRevisado.de(it) })
+        balanca = resposta.balanca
+        observacao = resposta.observacao
+        resposta.balanca?.let { pesar(revisados, it.comidaG(it.recipienteG)) }
         revisando = true
     }
 
     fun analisarFoto(uri: Uri) = pedirIa(
         "Analisando a sua imagem…",
         {
-            val jpeg = withContext(Dispatchers.IO) { Imagens.jpegReduzido(contexto, uri) }
+            // Maior que o padrão: os números do visor da balança são pequenos na foto.
+            val jpeg = withContext(Dispatchers.IO) { Imagens.jpegReduzido(contexto, uri, ladoMax = 1600) }
             Gemini.estimarFoto(perfil.chaveGemini, jpeg)
         },
         ::revisar,
@@ -202,11 +210,11 @@ fun AdicionarTela(
         pedirIa(
             "Ajustando os valores conforme o seu pedido…",
             { Gemini.corrigirItem(perfil.chaveGemini, item.comoEstimado(), correcao) },
-        ) { novos ->
+        ) { resposta ->
             val posicao = revisados.indexOf(item)
             if (posicao >= 0) {
                 revisados.removeAt(posicao)
-                revisados.addAll(posicao, novos.map { ItemRevisado.de(it) })
+                revisados.addAll(posicao, resposta.itens.map { ItemRevisado.de(it, item.naBalanca) })
             }
         }
     }
@@ -220,7 +228,7 @@ fun AdicionarTela(
     fun acrescentar(descricao: String) = pedirIa(
         "Incluindo no prato…",
         { Gemini.estimarTexto(perfil.chaveGemini, descricao) },
-    ) { novos -> revisados.addAll(novos.map { ItemRevisado.de(it) }) }
+    ) { resposta -> revisados.addAll(resposta.itens.map { ItemRevisado.de(it) }) }
 
     val uriFoto = remember {
         val pasta = File(contexto.cacheDir, "fotos").apply { mkdirs() }
@@ -515,6 +523,8 @@ fun AdicionarTela(
     if (revisando) {
         RevisaoIa(
             revisados = revisados,
+            balanca = balanca,
+            observacao = observacao,
             aoCorrigir = { corrigindo = it },
             aoAcrescentar = { acrescentando = true },
             aoAdicionar = { escolhas ->
@@ -588,9 +598,9 @@ fun AdicionarTela(
             inicial = descricao,
             aoEnviar = { texto ->
                 descricao = texto
-                pedirIa("Lendo a sua mensagem…", { Gemini.estimarTexto(perfil.chaveGemini, texto) }) { itens ->
+                pedirIa("Lendo a sua mensagem…", { Gemini.estimarTexto(perfil.chaveGemini, texto) }) { resposta ->
                     descricao = ""
-                    revisar(itens)
+                    revisar(resposta)
                 }
             },
             aoFechar = { descrevendo = false },
@@ -790,7 +800,7 @@ internal fun Quantidade(
 }
 
 /** Uma linha da revisão: marcada ou não, e a quantidade que a pessoa ajustou. */
-class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String) {
+class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String, val naBalanca: Boolean = true) {
     var marcado by mutableStateOf(marcado)
     var gramas by mutableStateOf(gramas)
 
@@ -810,13 +820,80 @@ class ItemRevisado(val alimento: Alimento, marcado: Boolean, gramas: String) {
     }
 
     companion object {
-        fun de(item: ItemEstimado) = ItemRevisado(item.comoAlimento(), true, paraCampo(item.gramas))
+        fun de(item: ItemEstimado, naBalanca: Boolean = item.naBalanca) =
+            ItemRevisado(item.comoAlimento(), true, paraCampo(item.gramas), naBalanca)
+    }
+}
+
+/** Divide o peso da comida entre os itens marcados que estavam na balança. */
+private fun pesar(revisados: List<ItemRevisado>, comidaG: Double) {
+    val novas = Pesagem.dividir(
+        revisados.map { lerNumero(it.gramas) ?: 0.0 },
+        revisados.map { it.marcado && it.naBalanca },
+        comidaG,
+    )
+    revisados.forEachIndexed { i, r -> if (r.marcado && r.naBalanca) r.gramas = paraCampo(novas[i]) }
+}
+
+/**
+ * O peso que manda na divisão: o que a foto mostrou ou o que a pessoa digita. Com o prato na conta,
+ * desconta o prato vazio.
+ */
+@Composable
+private fun QuadroDaBalanca(revisados: List<ItemRevisado>, balanca: Balanca?) {
+    var aberto by rememberSaveable(balanca) { mutableStateOf(balanca != null) }
+    var visor by rememberSaveable(balanca) { mutableStateOf(balanca?.let { paraCampo(it.visorG) }.orEmpty()) }
+    var comPrato by rememberSaveable(balanca) { mutableStateOf((balanca?.recipienteG ?: 0.0) > 0) }
+    var prato by rememberSaveable(balanca) {
+        mutableStateOf(balanca?.recipienteG?.takeIf { it > 0 }?.let { paraCampo(it) }.orEmpty())
+    }
+    if (!aberto) {
+        TextButton(onClick = { aberto = true }) { Text("⚖️ Pesei na balança") }
+        return
+    }
+    val lido = lerNumero(visor) ?: 0.0
+    val recipiente = if (comPrato) lerNumero(prato) ?: 0.0 else 0.0
+    val comida = LeituraBalanca(lido).comidaG(recipiente)
+    val soma = revisados.filter { it.marcado && it.naBalanca }.sumOf { lerNumero(it.gramas) ?: 0.0 }
+
+    fun aplicar(total: Double) {
+        if (total > 0) pesar(revisados, total)
+    }
+
+    Column(Modifier.padding(bottom = 8.dp)) {
+        CampoNumero(visor, { visor = it; aplicar(LeituraBalanca(lerNumero(it) ?: 0.0).comidaG(recipiente)) }, "Peso na balança", sufixo = "g")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = comPrato,
+                onCheckedChange = {
+                    comPrato = it
+                    aplicar(LeituraBalanca(lido).comidaG(if (it) lerNumero(prato) ?: 0.0 else 0.0))
+                },
+            )
+            Text("O peso inclui o prato", Modifier.weight(1f))
+        }
+        if (comPrato) {
+            CampoNumero(prato, { prato = it; aplicar(LeituraBalanca(lido).comidaG(lerNumero(it) ?: 0.0)) }, "Prato vazio", sufixo = "g")
+        }
+        if (comida > 0) {
+            Text(
+                "A comida na balança pesa ${inteiro(comida)} g" +
+                    if (abs(soma - comida) >= 1) ", e os itens somam ${inteiro(soma)} g." else ", já dividida nos itens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (abs(soma - comida) >= 1) {
+                TextButton(onClick = { aplicar(comida) }) { Text("Dividir os ${inteiro(comida)} g nos itens") }
+            }
+        }
     }
 }
 
 @Composable
 private fun RevisaoIa(
     revisados: List<ItemRevisado>,
+    balanca: LeituraBalanca?,
+    observacao: String,
     aoCorrigir: (Int) -> Unit,
     aoAcrescentar: () -> Unit,
     aoAdicionar: (List<Pair<Alimento, Double>>) -> Unit,
@@ -834,6 +911,11 @@ private fun RevisaoIa(
         title = { Text("A IA encontrou") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (observacao.isNotBlank()) {
+                    Text("👀 $observacao", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                }
+                QuadroDaBalanca(revisados, balanca)
                 revisados.forEachIndexed { i, r ->
                   // A chave leva o campo de gramas junto do item, mesmo com um corrigido no meio.
                   key(r) {
@@ -860,7 +942,11 @@ private fun RevisaoIa(
                 }
                 TextButton(onClick = aoAcrescentar) { Text("➕ Esqueci um item") }
                 Text(
-                    "Total: ${inteiro(totalKcal)} kcal. Confira as quantidades: a IA estima pelo tamanho na foto.",
+                    "Total: ${inteiro(totalKcal)} kcal. " + if (balanca != null) {
+                        "Confira o peso lido e os itens."
+                    } else {
+                        "Confira as quantidades: a IA estima pelo tamanho na foto."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

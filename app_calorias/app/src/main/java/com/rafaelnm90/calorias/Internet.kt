@@ -93,6 +93,21 @@ REGRA DA ÁGUA: se o item for bebida alcoólica de qualquer tipo ou refrigerante
 traz no valor (arroz, feijão, salada, café): itens à parte, com uma quantidade comum (ex.: "Óleo
 do preparo", 5 g), para a pessoa tirar o que não teve. Nos fritos, o valor já inclui o óleo."""
 
+    /** Só na foto: tudo o que aparece nela conta, principalmente o visor de uma balança. */
+    private const val REGRA_DA_BALANCA =
+        """Antes de estimar, olhe a foto inteira: a comida, o recipiente, os talheres, os copos, as
+embalagens, os rótulos, a mesa e, principalmente, se há uma balança com o visor à vista. O número de
+um visor legível é o peso de verdade e vale mais que o seu olho.
+Junto de "itens", devolva:
+"balanca_g": o número do visor em gramas (converta kg); 0 se não houver balança legível;
+"recipiente_g": se o prato, a tigela ou o copo está em cima da balança e o número parece incluir o
+peso dele, o peso estimado do recipiente vazio; se a balança foi zerada com ele, 0;
+"observacao": uma frase curta sobre o que da foto você usou (ex.: "A balança marca 532 g; tirei 380 g
+do prato").
+Em cada item, "na_balanca": true se ele está sobre a balança (o óleo e os molhos do preparo também) e
+false se está fora dela. Com balança, as gramas dos itens sobre ela somam "balanca_g" menos
+"recipiente_g"."""
+
     private const val TEXTO_SIMPLES =
         "Responda em texto simples, sem markdown e sem asteriscos, com linhas curtas e alguns emojis."
 
@@ -110,6 +125,8 @@ CENÁRIO 2, embalagem com tabela nutricional visível: leia os valores da tabela
 
 CENÁRIO 3, não é comida (ou é só um código de barras): "e_comida": false, "itens": [] e, em "resposta",
 um comentário curto e amigável.
+
+$REGRA_DA_BALANCA
 
 $REGRA_DO_PREPARO
 
