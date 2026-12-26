@@ -82,12 +82,24 @@ NUTRIENTES = {
     "vitamina_e": (None, r"\bvitamina e\b", 2),
 }
 
-# Valores da TACO visivelmente errados: B1 de 1 a 3 mg em 100 g de chá pronto (um copo de mate
-# passaria a meta do dia). Sem eles, vale o do IBGE, ou o alimento fica sem o dado.
+# Valores da TACO visivelmente errados: muitas vezes acima do IBGE e dos alimentos parecidos da
+# própria TACO (o mamão papaia tem 0,02 mg de cobre e o formosa, 1,36), a ponto de marcar a meta
+# do dia como alcançada (um copo de mate na B1, uma garrafa de cerveja na niacina). Sem eles, vale
+# o do IBGE, ou o alimento fica sem o dado.
 SEM_NA_TACO = {
     "Chá, erva-doce, infusão 5%": {"vitamina_b1", "vitamina_b2"},
     "Chá, mate, infusão 5%": {"vitamina_b1"},
     "Chá, preto, infusão 5%": {"vitamina_b1", "vitamina_b2"},
+    "Biscoito, doce, wafer, recheado de morango": {"vitamina_b6"},
+    "Cerveja, pilsen 2": {"vitamina_b3"},
+    "Charuto, de repolho": {"cobre"},
+    "Chocolate, ao leite": {"vitamina_b6"},
+    "Cocada branca": {"fosforo"},
+    "Leite, condensado": {"vitamina_b6"},
+    "Mamão, Formosa, cru": {"cobre"},
+    "Paçoca, amendoim": {"vitamina_b6"},
+    "Repolho, roxo, cru": {"cobre"},
+    "Shoyu": {"vitamina_b1"},
 }
 
 

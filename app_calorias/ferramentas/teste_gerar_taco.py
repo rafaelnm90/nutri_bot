@@ -138,15 +138,17 @@ def testar_o_traco_do_ndsr_e_zero():
 
 
 def testar_os_erros_da_taco_saem():
-    chas = [{"nome": "Chá, erva-doce, infusão 5%", "vitamina_b1": 1.23, "vitamina_b2": 0.23, "folato": 5.0},
-            {"nome": "Chá, mate, infusão 5%", "vitamina_b1": 0.89, "vitamina_b2": 0.0},
-            {"nome": "Chá, preto, infusão 5%", "vitamina_b1": 3.11, "vitamina_b2": 0.48}]
-    gerar_taco.tirar_erros_da_taco(chas)
-    assert chas[0] == {"nome": "Chá, erva-doce, infusão 5%", "folato": 5.0}, chas[0]
-    assert chas[1] == {"nome": "Chá, mate, infusão 5%", "vitamina_b2": 0.0}, chas[1]
-    assert chas[2] == {"nome": "Chá, preto, infusão 5%"}, chas[2]
+    # Um alimento por nome de SEM_NA_TACO, cada um com os campos que saem e o folato, que fica.
+    todos = [{"nome": nome, "folato": 5.0, **{campo: 1.0 for campo in campos}}
+             for nome, campos in gerar_taco.SEM_NA_TACO.items()]
+    mamao = next(a for a in todos if a["nome"] == "Mamão, Formosa, cru")
+    cerveja = next(a for a in todos if a["nome"] == "Cerveja, pilsen 2")
+    assert "cobre" in mamao and "vitamina_b3" in cerveja, (mamao, cerveja)
+    gerar_taco.tirar_erros_da_taco(todos)
+    for a in todos:
+        assert a == {"nome": a["nome"], "folato": 5.0}, a
     try:
-        gerar_taco.tirar_erros_da_taco(chas[:2])
+        gerar_taco.tirar_erros_da_taco(todos[1:])
     except SystemExit:
         return
     raise AssertionError("o nome que sumiu da TACO passou")
