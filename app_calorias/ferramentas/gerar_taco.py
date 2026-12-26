@@ -15,7 +15,9 @@ Os outros minerais e vitaminas (NUTRIENTES) só entram quando há o dado: a chav
 falta quer dizer "não se sabe", e o 0 é zero mesmo. O que a TACO não analisou
 (selênio, folato, vitaminas B12, D e E, e as células vazias) vem da tabela do IBGE,
 pelo par de ferramentas/nutrientes_mapa.tsv (nome na TACO, código e preparo no IBGE).
-Um dado do IBGE claramente errado num alimento pode ser deixado de fora no mapa.
+No IBGE, o "-" das linhas cuja referência é o NDSR (código 1) é o zero exato da
+publicação; nas outras referências, é dado que falta. Um dado do IBGE claramente errado
+num alimento pode ser deixado de fora no mapa; um da TACO, em SEM_NA_TACO.
 
     pip install pandas xlrd openpyxl requests
     python ferramentas/gerar_taco.py SAIDA.json              # baixa as planilhas
@@ -77,6 +79,14 @@ NUTRIENTES = {
     "vitamina_e": (None, r"\bvitamina e\b", 2),
 }
 
+# Valores da TACO visivelmente errados: B1 de 1 a 3 mg em 100 g de chá pronto (um copo de mate
+# passaria a meta do dia). Sem eles, vale o do IBGE, ou o alimento fica sem o dado.
+SEM_NA_TACO = {
+    "Chá, erva-doce, infusão 5%": {"vitamina_b1", "vitamina_b2"},
+    "Chá, mate, infusão 5%": {"vitamina_b1"},
+    "Chá, preto, infusão 5%": {"vitamina_b1", "vitamina_b2"},
+}
+
 
 def sem_acento(texto):
     return unicodedata.normalize("NFD", str(texto)).encode("ascii", "ignore").decode().lower()
@@ -132,7 +142,8 @@ def achar_planilhas():
 def dado(valor):
     """
     Número de uma célula dos NUTRIENTES, ou None sem o dado. Na TACO, vazio e "*" são sem
-    dado, e "Tr" (traço) e "NA" (não se aplica) são zero; no IBGE, "-" é sem dado.
+    dado, e "Tr" (traço) e "NA" (não se aplica) são zero. O "-" do IBGE depende da
+    referência da linha: ver ler_ibge.
     """
     if isinstance(valor, (int, float)) and not pd.isna(valor):
         return float(valor)
@@ -266,7 +277,8 @@ def ler_aba(tabela):
 def ler_ibge(conteudo):
     """
     A tabela do IBGE: {(codigo, preparo): (nome, {campo de NUTRIENTES: valor})}, só com os
-    campos que têm o dado. Falha se o cabeçalho não tiver todas as colunas.
+    campos que têm o dado. Na linha do NDSR (referência 1), o "-" é zero. Falha se o
+    cabeçalho não tiver todas as colunas.
     """
     linhas = pd.read_excel(io.BytesIO(conteudo), header=None).fillna("").astype(object).values.tolist()
     inicio = next(i for i, l in enumerate(linhas[:10]) if any("magnesio" in sem_acento(c) for c in l))
@@ -277,12 +289,16 @@ def ler_ibge(conteudo):
 
     codigo, preparo = coluna(r"codigo do alimento"), coluna(r"codigo da preparacao")
     nome = coluna(r"descricao do alimento")
+    # "REFERÊNCIA" vem partida em duas linhas na célula.
+    referencia = coluna(r"^refe ?rencia$")
     colunas = {campo: coluna(ibge) for campo, (_, ibge, _) in NUTRIENTES.items()}
     tabela = {}
     for l in linhas[inicio + 1:]:
         if dado(l[codigo]) is None:
             continue
-        valores = {campo: dado(l[c]) for campo, c in colunas.items()}
+        ndsr = dado(l[referencia]) == 1
+        valores = {campo: 0.0 if ndsr and str(l[c]).strip() == "-" else dado(l[c])
+                   for campo, c in colunas.items()}
         tabela[(int(dado(l[codigo])), int(dado(l[preparo])))] = (
             str(l[nome]).strip(),
             {campo: round(v, NUTRIENTES[campo][2]) for campo, v in valores.items() if v is not None},
@@ -308,6 +324,16 @@ def ler_mapa(texto):
             raise SystemExit(f"nutrientes_mapa.tsv: {nome} com campo desconhecido: {sorted(sem - set(NUTRIENTES))}")
         mapa[nome] = (int(codigo), int(preparo), nome_ibge, sem)
     return mapa
+
+
+def tirar_erros_da_taco(alimentos):
+    """Tira os valores de SEM_NA_TACO. Falha se o nome não estiver mais na TACO."""
+    sobrando = sorted(set(SEM_NA_TACO) - {a["nome"] for a in alimentos})
+    if sobrando:
+        raise SystemExit(f"SEM_NA_TACO: não existe na TACO: {sobrando}")
+    for a in alimentos:
+        for campo in SEM_NA_TACO.get(a["nome"], ()):
+            a.pop(campo, None)
 
 
 def completar(alimentos, ibge, mapa):
@@ -381,6 +407,8 @@ def main():
                 if a["nome"] not in vistos:
                     vistos.add(a["nome"])
                     unicos.append(a)
+            # Antes de completar: o que sai pode vir do IBGE.
+            tirar_erros_da_taco(unicos)
             completar(
                 unicos,
                 ler_ibge(planilha_do_ibge(sys.argv[2] if len(sys.argv) > 2 else None)),

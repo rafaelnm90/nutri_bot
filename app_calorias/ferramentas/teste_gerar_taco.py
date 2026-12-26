@@ -88,18 +88,18 @@ def testar_nutrientes_sem_dado_ficam_de_fora():
 
 def planilha_do_ibge(linhas):
     titulos = ["CÓDIGO DO ALIMENTO ", "DESCRIÇÃO DO ALIMENTO", "CÓDIGO            DA PREPARAÇÃO ",
-               "DESCRIÇÃO DA PREPARAÇÃO", "MAGNÉSIO (mg)", "MANGANÊS (mg)", "FÓSFORO (mg)", "COBRE (mg)",
+               "DESCRIÇÃO DA PREPARAÇÃO", "REFE      RÊNCIA", "MAGNÉSIO (mg)", "MANGANÊS (mg)", "FÓSFORO (mg)", "COBRE (mg)",
                "SELÊNIO (mcg)", "TIAMINA (VITAMINA B1) (mg)", "RIBOFLAVINA (VITAMINA B2) (mg)",
                "NIACINA (VITAMINA B3) (mg)", "EQUIVALENTE DE NIACINA (VITAMINA B3) (mg)",
                "PIRIDOXINA (VITAMINA B6) (mg)", "COBALAMINA (VITAMINA B12) (mcg)",
                "FOLATO (EQUIVALENTE DIETÉTICO DE FOLATO) (mcg)", "VITAMINA D (CALCIFEROL) (mcg)",
                "VITAMINA E (TOTAL DE ALPHA-TOCOPHEROL) (mg)"]
-    return planilha([["TABELA DE COMPOSIÇÃO"] + [""] * 17, titulos] + linhas)
+    return planilha([["TABELA DE COMPOSIÇÃO"] + [""] * 18, titulos] + linhas)
 
 
 def testar_o_ibge_completa_so_o_que_falta():
     ibge = gerar_taco.ler_ibge(planilha_do_ibge(
-        [[6300101, "ARROZ (POLIDO)", 99, "NAO SE APLICA", 2.2, "-", 17, 0.01, 7.5, "-", "-", 0.5, 9.9,
+        [[6300101, "ARROZ (POLIDO)", 99, "NAO SE APLICA", 2, 2.2, "-", 17, 0.01, 7.5, "-", "-", 0.5, 9.9,
           "-", 0, 58, "-", 0.04]],
     ))
     nome, valores = ibge[(6300101, 99)]
@@ -121,6 +121,35 @@ def testar_o_ibge_completa_so_o_que_falta():
         except SystemExit:
             continue
         raise AssertionError(f"o par errado passou: {errado}")
+
+
+def testar_o_traco_do_ndsr_e_zero():
+    # Referência 1 (NDSR): o "-" é zero exato. Nas outras, é dado que falta.
+    ibge = gerar_taco.ler_ibge(planilha_do_ibge(
+        [[8000101, "BANANA", 99, "NAO SE APLICA", 1, 27, "-", 22, 0.08, 1.0, 0.03, 0.07, 0.6, 0.9,
+          0.4, "-", 20, "-", 0.1],
+         [8000201, "PAO", 99, "NAO SE APLICA", 2, 25, 0.5, 90, 0.1, 17, 0.1, 0.03, 3.0, 4.0,
+          0.05, "-", 40, "-", 0.3]],
+    ))
+    banana = ibge[(8000101, 99)][1]
+    assert banana["vitamina_b12"] == 0.0 and banana["vitamina_d"] == 0.0 and banana["manganes"] == 0.0, banana
+    pao = ibge[(8000201, 99)][1]
+    assert "vitamina_b12" not in pao and "vitamina_d" not in pao, pao
+
+
+def testar_os_erros_da_taco_saem():
+    chas = [{"nome": "Chá, erva-doce, infusão 5%", "vitamina_b1": 1.23, "vitamina_b2": 0.23, "folato": 5.0},
+            {"nome": "Chá, mate, infusão 5%", "vitamina_b1": 0.89, "vitamina_b2": 0.0},
+            {"nome": "Chá, preto, infusão 5%", "vitamina_b1": 3.11, "vitamina_b2": 0.48}]
+    gerar_taco.tirar_erros_da_taco(chas)
+    assert chas[0] == {"nome": "Chá, erva-doce, infusão 5%", "folato": 5.0}, chas[0]
+    assert chas[1] == {"nome": "Chá, mate, infusão 5%", "vitamina_b2": 0.0}, chas[1]
+    assert chas[2] == {"nome": "Chá, preto, infusão 5%"}, chas[2]
+    try:
+        gerar_taco.tirar_erros_da_taco(chas[:2])
+    except SystemExit:
+        return
+    raise AssertionError("o nome que sumiu da TACO passou")
 
 
 def testar_coluna_que_falta_nao_passa():
