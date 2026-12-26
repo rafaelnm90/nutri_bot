@@ -3,11 +3,12 @@ Instala o app num emulador já ligado, percorre as telas e tira fotos delas, par
 conferir o visual (a sessão na nuvem não roda Android): monta a jornada e fotografa
 o cartão dela, e pede uma sugestão ao Gemini com uma chave falsa, para conferir que o
 pedido chega lá. Com o APK_NOVO (o mesmo app com versão 1.2), confere que o app acha a
-versão nova numa lista local, baixa e instala por cima. Falha se o app fechar sozinho, se o
-pedido nem chegar ao Gemini ou se a atualização não acontecer. Usado pelo workflow App
-Calorias: Telas.
+versão nova numa lista local, baixa e instala por cima. Com o APK_ANTIGO (o app da main), antes
+de tudo confere que instalar o novo por cima dele não perde o que foi lançado (o banco muda de
+versão). Falha se o app fechar sozinho, se o lançamento sumir, se o pedido nem chegar ao Gemini
+ou se a atualização não acontecer. Usado pelo workflow App Calorias: Telas.
 
-    python ferramentas/telas.py APK PASTA [APK_NOVO]
+    python ferramentas/telas.py APK PASTA [APK_NOVO [APK_ANTIGO]]
 """
 import hashlib
 import json
@@ -457,6 +458,34 @@ def pedir_ao_gemini_com_chave_falsa(pasta):
         raise SystemExit("o pedido ao Gemini não voltou como chave recusada")
 
 
+def abrir_do_zero():
+    adb("shell", "am", "force-stop", PACOTE)
+    adb("shell", "am", "start", "-W", "-n", f"{PACOTE}/.MainActivity")
+    time.sleep(8)
+
+
+def conferir_que_a_atualizacao_guarda_o_diario(pasta, apk_antigo, apk):
+    """Lança um item no app da main, instala o novo por cima e procura o item no diário."""
+    adb("install", "-r", apk_antigo)
+    adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")
+    abrir_do_zero()
+    tocar("Adicionar ao Almoço")
+    buscar_alimento("feijao")
+    adicionar_da_busca(pasta, "Feijão, carioca, cozido")
+    adb("install", "-r", apk)
+    abrir_do_zero()
+    for _ in range(9):
+        if achar(tela(), "Feijão, carioca, cozido") is not None:
+            break
+        rolar()
+    else:
+        foto(pasta, "99-falha")
+        raise SystemExit("o lançamento sumiu depois de atualizar o app")
+    foto(pasta, "00-diario-depois-de-atualizar")
+    conferir_que_nao_fechou()
+    adb("uninstall", PACOTE)
+
+
 def conferir_que_nao_fechou():
     log = adb("logcat", "-d", "-s", "AndroidRuntime:E").decode(errors="replace")
     if "FATAL EXCEPTION" in log:
@@ -467,11 +496,15 @@ def conferir_que_nao_fechou():
 def main():
     apk, pasta = sys.argv[1], sys.argv[2]
     apk_novo = sys.argv[3] if len(sys.argv) > 3 else None
+    apk_antigo = sys.argv[4] if len(sys.argv) > 4 else None
     os.makedirs(pasta, exist_ok=True)
     # A largura do celular do Rafael (uns 379 dp) com letra grande (ele usa a normal): o que
     # couber aqui cabe no dele.
     adb("shell", "wm", "density", "456")
     adb("shell", "settings", "put", "system", "font_scale", "1.3")
+    adb("logcat", "-c")
+    if apk_antigo:
+        conferir_que_a_atualizacao_guarda_o_diario(pasta, apk_antigo, apk)
     adb("install", "-r", apk)
     adb("shell", "pm", "grant", PACOTE, "android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-c")
