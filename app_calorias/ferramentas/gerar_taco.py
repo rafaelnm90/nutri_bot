@@ -1,6 +1,7 @@
 """
 Gera o app/src/main/assets/taco.json a partir da planilha oficial da TACO
-(Tabela Brasileira de Composição de Alimentos, 4ª edição, NEPA/UNICAMP).
+(Tabela Brasileira de Composição de Alimentos, 4ª edição, NEPA/UNICAMP), completada
+com a tabela de composição do IBGE (POF 2008-2009).
 
 Roda no GitHub Actions (workflow App Calorias: TACO, .github/workflows/app_calorias_taco.yml
 na raiz do repositório), que tem acesso ao site da UNICAMP:
@@ -10,7 +11,15 @@ carboidrato, gordura, fibra, sódio, cálcio, ferro, zinco, potássio e vitamina
 e C de 100 g (minerais e vitamina C em mg, vitamina A em mcg). O alimento sem a
 energia na tabela ("*", em reavaliação) fica de fora.
 
-    python ferramentas/gerar_taco.py SAIDA.json
+Os outros minerais e vitaminas (NUTRIENTES) só entram quando há o dado: a chave que
+falta quer dizer "não se sabe", e o 0 é zero mesmo. O que a TACO não analisou
+(selênio, folato, vitaminas B12, D e E, e as células vazias) vem da tabela do IBGE,
+pelo par de ferramentas/nutrientes_mapa.tsv (nome na TACO, código e preparo no IBGE).
+Um dado do IBGE claramente errado num alimento pode ser deixado de fora no mapa.
+
+    pip install pandas xlrd openpyxl requests
+    python ferramentas/gerar_taco.py SAIDA.json              # baixa as planilhas
+    python ferramentas/gerar_taco.py SAIDA.json IBGE.xls     # a do IBGE já baixada
 """
 import io
 import json
@@ -18,6 +27,8 @@ import os
 import re
 import sys
 import unicodedata
+import zipfile
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import pandas as pd
@@ -41,6 +52,30 @@ PAGINAS = [
     "https://www.nepa.unicamp.br/taco/tabela.php?ativo=tabela",
 ]
 MAX_PAGINAS = 40
+
+ZIP_DO_IBGE = (
+    "https://ftp.ibge.gov.br/Orcamentos_Familiares/Pesquisa_de_Orcamentos_Familiares_2008_2009/"
+    "Tabelas_de_Composicao_Nutricional_dos_Alimentos_Consumidos_no_Brasil/tabelacompleta.zip"
+)
+MAPA_NUTRIENTES = Path(__file__).resolve().parent / "nutrientes_mapa.tsv"
+
+# Campo do taco.json -> (padrão no título da TACO, padrão no título do IBGE, casas decimais).
+# Sem o padrão da TACO, a TACO não analisa o nutriente.
+NUTRIENTES = {
+    "magnesio": (r"\bmagnesio\b", r"\bmagnesio\b", 1),
+    "fosforo": (r"\bfosforo\b", r"\bfosforo\b", 1),
+    "manganes": (r"\bmanganes\b", r"\bmanganes\b", 2),
+    "cobre": (r"\bcobre\b", r"\bcobre\b", 2),
+    "selenio": (None, r"\bselenio\b", 1),
+    "vitamina_b1": (r"\btiamina\b", r"\btiamina\b", 2),
+    "vitamina_b2": (r"\briboflavina\b", r"\briboflavina\b", 2),
+    "vitamina_b3": (r"\bniacina\b", r"^niacina\b", 2),
+    "vitamina_b6": (r"\bpiridoxina\b", r"\bpiridoxina\b", 2),
+    "folato": (None, r"\bfolato\b", 1),
+    "vitamina_b12": (None, r"\bcobalamina\b", 2),
+    "vitamina_d": (None, r"\bvitamina d\b", 2),
+    "vitamina_e": (None, r"\bvitamina e\b", 2),
+}
 
 
 def sem_acento(texto):
@@ -94,8 +129,24 @@ def achar_planilhas():
                 fila.append(link)
 
 
+def dado(valor):
+    """
+    Número de uma célula dos NUTRIENTES, ou None sem o dado. Na TACO, vazio e "*" são sem
+    dado, e "Tr" (traço) e "NA" (não se aplica) são zero; no IBGE, "-" é sem dado.
+    """
+    if isinstance(valor, (int, float)) and not pd.isna(valor):
+        return float(valor)
+    texto = str(valor).strip().lower().replace(",", ".")
+    if texto in ("tr", "na"):
+        return 0.0
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+
 def numero(valor):
-    """Número da célula; "Tr" (traço), "NA" (não analisado), "*" e vazio viram 0."""
+    """Número da célula; "Tr" (traço), "NA" (não se aplica), "*" e vazio viram 0."""
     if isinstance(valor, (int, float)) and not pd.isna(valor):
         return float(valor)
     texto = str(valor).strip().replace(",", ".")
@@ -175,11 +226,13 @@ def ler_aba(tabela):
             col_numero = 0
         campos = {campo: colunas(padroes) for campo, padroes in COLUNAS.items()}
         campos = {k: v for k, v in campos.items() if v}
-        print(f"    colunas: numero={col_numero}, nome={col_nome}, {campos}")
+        extras = {campo: coluna([taco]) for campo, (taco, _, _) in NUTRIENTES.items() if taco}
+        extras = {k: v for k, v in extras.items() if v is not None}
+        print(f"    colunas: numero={col_numero}, nome={col_nome}, {campos}, {extras}")
 
         alimentos, categoria = {}, None
         for l in linhas[i + 1:]:
-            if len(l) <= max([col_numero, col_nome] + [c for v in campos.values() for c in v]):
+            if len(l) <= max([col_numero, col_nome] + [c for v in campos.values() for c in v] + list(extras.values())):
                 continue
             ident = numero(l[col_numero])
             if ident <= 0:
@@ -201,14 +254,94 @@ def ler_aba(tabela):
                 if campo == "kcal" and str(l[c]).strip() == "*":
                     continue
                 item[campo] = round(numero(l[c]), CASAS.get(campo, 2))
+            for campo, c in extras.items():
+                v = dado(l[c])
+                if v is not None:
+                    item[campo] = round(v, NUTRIENTES[campo][2])
             alimentos.setdefault(int(ident), item)
         return alimentos
     return {}
 
 
+def ler_ibge(conteudo):
+    """
+    A tabela do IBGE: {(codigo, preparo): (nome, {campo de NUTRIENTES: valor})}, só com os
+    campos que têm o dado. Falha se o cabeçalho não tiver todas as colunas.
+    """
+    linhas = pd.read_excel(io.BytesIO(conteudo), header=None).fillna("").astype(object).values.tolist()
+    inicio = next(i for i, l in enumerate(linhas[:10]) if any("magnesio" in sem_acento(c) for c in l))
+    titulos = [re.sub(r"\s+", " ", sem_acento(c)).strip() for c in linhas[inicio]]
+
+    def coluna(padrao):
+        return next(c for c, t in enumerate(titulos) if re.search(padrao, t))
+
+    codigo, preparo = coluna(r"codigo do alimento"), coluna(r"codigo da preparacao")
+    nome = coluna(r"descricao do alimento")
+    colunas = {campo: coluna(ibge) for campo, (_, ibge, _) in NUTRIENTES.items()}
+    tabela = {}
+    for l in linhas[inicio + 1:]:
+        if dado(l[codigo]) is None:
+            continue
+        valores = {campo: dado(l[c]) for campo, c in colunas.items()}
+        tabela[(int(dado(l[codigo])), int(dado(l[preparo])))] = (
+            str(l[nome]).strip(),
+            {campo: round(v, NUTRIENTES[campo][2]) for campo, v in valores.items() if v is not None},
+        )
+    return tabela
+
+
+def ler_mapa(texto):
+    """
+    nutrientes_mapa.tsv: nome na TACO, código, preparo, nome e preparo no IBGE e, se houver,
+    os campos de NUTRIENTES que não valem para o alimento (separados por vírgula).
+    """
+    mapa = {}
+    for linha in texto.splitlines():
+        if not linha.strip() or linha.startswith("#"):
+            continue
+        colunas = linha.split("\t")
+        nome, codigo, preparo, nome_ibge = colunas[:4]
+        if nome in mapa:
+            raise SystemExit(f"nutrientes_mapa.tsv: {nome} repetido")
+        sem = {c.strip() for c in colunas[5].split(",") if c.strip()} if len(colunas) > 5 else set()
+        if sem - set(NUTRIENTES):
+            raise SystemExit(f"nutrientes_mapa.tsv: {nome} com campo desconhecido: {sorted(sem - set(NUTRIENTES))}")
+        mapa[nome] = (int(codigo), int(preparo), nome_ibge, sem)
+    return mapa
+
+
+def completar(alimentos, ibge, mapa):
+    """Põe nos alimentos o dado do IBGE que falta na TACO, pelo mapa. Falha com par errado."""
+    nomes = {a["nome"] for a in alimentos}
+    sobrando = sorted(set(mapa) - nomes)
+    if sobrando:
+        raise SystemExit(f"nutrientes_mapa.tsv: não existe na TACO: {sobrando[:10]}")
+    for a in alimentos:
+        if a["nome"] not in mapa:
+            continue
+        codigo, preparo, nome_ibge, sem = mapa[a["nome"]]
+        achado = ibge.get((codigo, preparo))
+        if achado is None or sem_acento(achado[0]) != sem_acento(nome_ibge):
+            raise SystemExit(f"nutrientes_mapa.tsv: {a['nome']} -> {codigo}/{preparo} não é {nome_ibge}")
+        for campo, valor in achado[1].items():
+            if campo not in sem:
+                a.setdefault(campo, valor)
+
+
+def planilha_do_ibge(caminho):
+    if caminho:
+        return Path(caminho).read_bytes()
+    r = baixar(ZIP_DO_IBGE)
+    if r is None:
+        raise SystemExit("Não deu para baixar a tabela do IBGE.")
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        return z.read(next(n for n in z.namelist() if n.lower().endswith((".xls", ".xlsx"))))
+
+
 def ler_planilha(conteudo):
     """Junta as abas pelo número do alimento: a primeira que traz um campo é a que vale."""
-    abas = pd.read_excel(io.BytesIO(conteudo), sheet_name=None, header=None)
+    # Sem os padrões do pandas, o "NA" ("não se aplica", zero) não vira célula vazia (sem dado).
+    abas = pd.read_excel(io.BytesIO(conteudo), sheet_name=None, header=None, keep_default_na=False)
     juntos = {}
     for nome, tabela in abas.items():
         print(f"  aba '{nome}': {tabela.shape[0]} linhas x {tabela.shape[1]} colunas")
@@ -248,6 +381,11 @@ def main():
                 if a["nome"] not in vistos:
                     vistos.add(a["nome"])
                     unicos.append(a)
+            completar(
+                unicos,
+                ler_ibge(planilha_do_ibge(sys.argv[2] if len(sys.argv) > 2 else None)),
+                ler_mapa(MAPA_NUTRIENTES.read_text(encoding="utf-8")),
+            )
             # A pasta assets não existe no checkout enquanto não há arquivo nela.
             os.makedirs(os.path.dirname(saida) or ".", exist_ok=True)
             with open(saida, "w", encoding="utf-8") as f:
@@ -256,6 +394,8 @@ def main():
             print(f"OK: {len(unicos)} alimentos, {len(categorias)} categorias -> {saida}")
             for campo in COLUNAS:
                 print(f"  {campo}: {sum(1 for a in unicos if a.get(campo))} alimentos com valor")
+            for campo in NUTRIENTES:
+                print(f"  {campo}: {sum(1 for a in unicos if campo in a)} alimentos com o dado")
             print("Categorias:", categorias)
             for a in unicos[:5] + unicos[-3:]:
                 print("  exemplo:", a)
