@@ -141,16 +141,54 @@ class UsoTeste {
         val minimo = MetaNutriente("Fibra", "🌾", "g", TipoMeta.MINIMO, 25.0) { it.fibra }
         val maximo = MetaNutriente("Sódio", "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio }
         assertTrue(aAlcancar(minimo, 10.0, diaEmCurso = true))
+        fun situacao(m: MetaNutriente, v: Double, emCurso: Boolean = true, falta: Boolean = false) =
+            m to situacaoDoNutriente(m, v, emCurso, falta)
+        assertEquals(SituacaoNutriente.A_ALCANCAR, situacao(minimo, 10.0).second)
+        assertEquals(SituacaoNutriente.FORA, situacao(minimo, 10.0, emCurso = false).second)
+        assertEquals("Sódio no limite · 0 de 1 na meta", resumoDosNutrientes(listOf(situacao(minimo, 0.0), situacao(maximo, 0.0))))
         assertEquals(
-            "Nada passou do limite · 1 a alcançar",
-            resumoDosNutrientes(listOf(minimo to 0.0, maximo to 0.0), diaEmCurso = true),
+            "Sódio acima do limite · 0 de 1 na meta",
+            resumoDosNutrientes(listOf(situacao(minimo, 10.0), situacao(maximo, 2500.0))),
         )
+        assertEquals("1 de 1 na meta", resumoDosNutrientes(listOf(situacao(minimo, 30.0))))
+        val acucar = MetaNutriente("Açúcar", "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar }
         assertEquals(
-            "1 fora da meta · 1 a alcançar",
-            resumoDosNutrientes(listOf(minimo to 10.0, maximo to 2500.0), diaEmCurso = true),
+            "Açúcar acima do limite · Sódio incompleto",
+            resumoDosNutrientes(listOf(situacao(acucar, 60.0), situacao(maximo, 100.0, falta = true))),
         )
-        assertEquals("1 fora da meta", resumoDosNutrientes(listOf(minimo to 10.0), diaEmCurso = false))
-        assertEquals("Todos dentro da meta", resumoDosNutrientes(listOf(minimo to 30.0), diaEmCurso = true))
+    }
+
+    @Test
+    fun oQueFaltaDeDadoNaoContaComoFalha() {
+        val metas = MetasNutrientes.de(Perfil(), 2026)
+        val magnesio = metas.first { it.nome == "Magnésio" }
+        val vitaminaD = metas.first { it.nome == "Vitamina D" }
+        val selenio = metas.first { it.nome == "Selênio" }
+        assertEquals(SituacaoNutriente.SEM_DADO, situacaoDoNutriente(magnesio, 100.0, false, faltaDado = true))
+        assertEquals(SituacaoNutriente.OK, situacaoDoNutriente(magnesio, 500.0, false, faltaDado = true))
+        assertEquals(SituacaoNutriente.SO_INFORMA, situacaoDoNutriente(vitaminaD, 1.0, false, faltaDado = false))
+        assertEquals(SituacaoNutriente.FORA, situacaoDoNutriente(selenio, 500.0, true, faltaDado = false))
+
+        fun registro(kcal: Double, magnesio100: Double) =
+            Registro(1, "2026-12-26", Refeicao.ALMOCO, Alimento("x", kcal, 0.0, 0.0, 0.0, Micros(magnesio = magnesio100)), 100.0)
+        assertFalse(faltaDadoNoDia(magnesio, listOf(registro(800.0, 30.0), registro(200.0, 0.0))))
+        assertTrue(faltaDadoNoDia(magnesio, listOf(registro(600.0, ZERO_INFORMADO), registro(400.0, 0.0))))
+        assertFalse(faltaDadoNoDia(metas.first { it.nome == "Cálcio" }, listOf(registro(400.0, 0.0))))
+    }
+
+    @Test
+    fun osRegistrosDaTacoGanhamOsNutrientesNovos() {
+        val tabela = listOf(Alimento("Arroz", 128.0, 2.5, 28.0, 0.2, Micros(magnesio = 6.0, ferro = 0.1)))
+        fun registro(origem: String, micros: Micros) =
+            Registro(1, "2026-12-25", Refeicao.ALMOCO, Alimento("Arroz", 128.0, 2.5, 28.0, 0.2, micros, origem = origem), 100.0)
+        val antigo = registro(ORIGEM_TACO, Micros(ferro = 0.2))
+        val novo = registro(ORIGEM_TACO, Micros(cobre = 0.1))
+        val daIa = registro(ORIGEM_IA, Micros.ZERO)
+        val resultado = comNutrientesDaTabela(listOf(antigo, novo, daIa), tabela)
+        // Só os minerais e vitaminas novos vêm da tabela; o resto fica como foi lançado.
+        assertEquals(Micros(ferro = 0.2, magnesio = 6.0), resultado[0].alimento.micros100)
+        assertEquals(novo, resultado[1])
+        assertEquals(daIa, resultado[2])
     }
 
     @Test

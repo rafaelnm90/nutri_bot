@@ -501,6 +501,13 @@ object Calculos {
 
 enum class TipoMeta { MINIMO, MAXIMO, FAIXA }
 
+/** Os grupos do cartão de nutrientes, na ordem em que aparecem. */
+enum class GrupoNutriente(val titulo: String) {
+    CONTROLAR("Fibras e limites"),
+    MINERAIS("Minerais"),
+    VITAMINAS("Vitaminas"),
+}
+
 /** A meta de um nutriente monitorado no resumo do dia. */
 data class MetaNutriente(
     val nome: String,
@@ -511,6 +518,11 @@ data class MetaNutriente(
     val valor: Double,
     /** O teto, só na FAIXA. */
     val teto: Double? = null,
+    val grupo: GrupoNutriente = GrupoNutriente.CONTROLAR,
+    /** Nos minerais e vitaminas novos, o que ler para saber de que alimentos falta o dado. */
+    val nutriente: Nutriente? = null,
+    /** Sem ❌: o alvo aparece, mas a comida não é a fonte principal (vitamina D, do sol). */
+    val semCobranca: Boolean = false,
     val ler: (Micros) -> Double,
 ) {
     fun ok(consumido: Double): Boolean = when (tipo) {
@@ -524,16 +536,75 @@ data class MetaNutriente(
 fun aAlcancar(m: MetaNutriente, consumido: Double, diaEmCurso: Boolean): Boolean =
     diaEmCurso && m.tipo != TipoMeta.MAXIMO && consumido < m.valor
 
-/** A frase do cartão de nutrientes, fechado. */
-fun resumoDosNutrientes(valores: List<Pair<MetaNutriente, Double>>, diaEmCurso: Boolean): String {
-    val faltam = valores.count { (m, v) -> aAlcancar(m, v, diaEmCurso) }
-    val fora = valores.count { (m, v) -> !m.ok(v) && !aAlcancar(m, v, diaEmCurso) }
+/** ✅ OK, ⏳ a alcançar hoje, ❌ fora, ❔ sem dado para julgar, ou só informativo. */
+enum class SituacaoNutriente { OK, A_ALCANCAR, FORA, SEM_DADO, SO_INFORMA }
+
+/**
+ * [faltaDado]: o total pode ser maior do que o somado (falta o dado de parte do dia). Um máximo
+ * abaixo do limite fica em dúvida, e um mínimo não alcançado também; o que já passou ou já
+ * alcançou continua valendo.
+ */
+fun situacaoDoNutriente(
+    m: MetaNutriente,
+    consumido: Double,
+    diaEmCurso: Boolean,
+    faltaDado: Boolean,
+): SituacaoNutriente {
+    val passouDoTeto = m.tipo == TipoMeta.FAIXA && consumido > (m.teto ?: Double.MAX_VALUE)
     return when {
-        faltam == 0 && fora == 0 -> "Todos dentro da meta"
-        faltam == 0 -> "$fora fora da meta"
-        fora == 0 -> "Nada passou do limite · $faltam a alcançar"
-        else -> "$fora fora da meta · $faltam a alcançar"
+        passouDoTeto || m.tipo == TipoMeta.MAXIMO && consumido > m.valor -> SituacaoNutriente.FORA
+        m.ok(consumido) -> if (faltaDado && m.tipo == TipoMeta.MAXIMO) SituacaoNutriente.SEM_DADO else SituacaoNutriente.OK
+        m.semCobranca -> SituacaoNutriente.SO_INFORMA
+        faltaDado -> SituacaoNutriente.SEM_DADO
+        aAlcancar(m, consumido, diaEmCurso) -> SituacaoNutriente.A_ALCANCAR
+        else -> SituacaoNutriente.FORA
     }
+}
+
+/** Acima dessa parte das calorias do dia sem o dado, um total baixo não quer dizer que faltou. */
+const val PARTE_SEM_DADO = 0.25
+
+/** Se falta o dado deste nutriente em alimentos que somam mais de [PARTE_SEM_DADO] do dia. */
+fun faltaDadoNoDia(m: MetaNutriente, registros: List<Registro>): Boolean {
+    val n = m.nutriente ?: return false
+    val sem = registros.filter { n.ler(it.alimento.micros100) == 0.0 }.sumOf { it.kcal }
+    return sem > registros.sumOf { it.kcal } * PARTE_SEM_DADO
+}
+
+/**
+ * Os registros da TACO gravados antes dos minerais e vitaminas novos ganham os da tabela de agora,
+ * pelo nome. Os outros ficam como estão: o dado deles não existe.
+ */
+fun comNutrientesDaTabela(registros: List<Registro>, tabela: List<Alimento>): List<Registro> {
+    val porNome = tabela.associateBy { it.nome }
+    return registros.map { r ->
+        val a = r.alimento
+        val atual = porNome[a.nome]
+        if (atual == null || a.origem != ORIGEM_TACO || Nutriente.entries.any { it.ler(a.micros100) != 0.0 }) {
+            r
+        } else {
+            val micros = Nutriente.entries.fold(a.micros100) { m, n -> n.com(m, n.ler(atual.micros100)) }
+            r.copy(alimento = a.copy(micros100 = micros))
+        }
+    }
+}
+
+/** A frase do cartão de nutrientes, fechado: primeiro os limites, depois o que se quer alcançar. */
+fun resumoDosNutrientes(situacoes: List<Pair<MetaNutriente, SituacaoNutriente>>): String {
+    val limites = situacoes.filter { it.first.tipo == TipoMeta.MAXIMO }
+    fun nomes(s: SituacaoNutriente) = limites.filter { it.second == s }.map { it.first.nome.lowercase() }
+    fun juntar(n: List<String>) = n.joinToString(" e ").replaceFirstChar { it.uppercase() }
+    val acima = nomes(SituacaoNutriente.FORA)
+    val incompletos = nomes(SituacaoNutriente.SEM_DADO)
+    val partes = mutableListOf<String>()
+    if (acima.isNotEmpty()) partes += "${juntar(acima)} acima do limite"
+    if (incompletos.isNotEmpty()) partes += "${juntar(incompletos)} ${if (incompletos.size > 1) "incompletos" else "incompleto"}"
+    if (partes.isEmpty() && limites.isNotEmpty()) partes += "${juntar(limites.map { it.first.nome.lowercase() })} no limite"
+    val cobrados = situacoes.filter { it.first.tipo != TipoMeta.MAXIMO && !it.first.semCobranca }
+    if (cobrados.isNotEmpty()) {
+        partes += "${cobrados.count { it.second == SituacaoNutriente.OK }} de ${cobrados.size} na meta"
+    }
+    return partes.joinToString(" · ")
 }
 
 object MetasNutrientes {
@@ -546,19 +617,72 @@ object MetasNutrientes {
     fun de(p: Perfil, anoAtual: Int): List<MetaNutriente> {
         val idade = p.idade(anoAtual)
         val mulher = p.sexo == Sexo.FEMININO
+        val minerais = GrupoNutriente.MINERAIS
+        val vitaminas = GrupoNutriente.VITAMINAS
+
+        /** Mineral ou vitamina dos novos: mínimo (ou faixa) e o dado conferido alimento por alimento. */
+        fun novo(
+            nome: String,
+            emoji: String,
+            n: Nutriente,
+            alvo: Double,
+            grupo: GrupoNutriente,
+            unidade: String = "mg",
+            teto: Double? = null,
+            semCobranca: Boolean = false,
+        ) = MetaNutriente(
+            nome, emoji, unidade, if (teto == null) TipoMeta.MINIMO else TipoMeta.FAIXA, alvo, teto, grupo, n,
+            semCobranca, n.ler,
+        )
+
+        fun minimo(
+            nome: String,
+            emoji: String,
+            alvo: Double,
+            grupo: GrupoNutriente,
+            ler: (Micros) -> Double,
+        ) = MetaNutriente(nome, emoji, "mg", TipoMeta.MINIMO, alvo, grupo = grupo, ler = ler)
+
         return listOf(
             MetaNutriente("Fibras", "🌾", "g", TipoMeta.MINIMO, FIBRA_MINIMA) { it.fibra },
             MetaNutriente(ACUCAR, "🍬", "g", TipoMeta.MAXIMO, 50.0) { it.acucar },
             MetaNutriente(SODIO, "🧂", "mg", TipoMeta.MAXIMO, 2000.0) { it.sodio },
-            MetaNutriente(
-                "Cálcio", "🥛", "mg", TipoMeta.MINIMO,
+            minimo(
+                "Cálcio", "🥛",
                 if (mulher) (if (idade >= 51) 1200.0 else 1000.0) else (if (idade >= 71) 1200.0 else 1000.0),
+                minerais,
             ) { it.calcio },
-            MetaNutriente("Ferro", "🧲", "mg", TipoMeta.MINIMO, if (mulher && idade < 51) 18.0 else 8.0) { it.ferro },
-            MetaNutriente("Zinco", "🥩", "mg", TipoMeta.MINIMO, if (mulher) 8.0 else 11.0) { it.zinco },
-            MetaNutriente("Potássio", "🍌", "mg", TipoMeta.MINIMO, 3500.0) { it.potassio },
-            MetaNutriente("Vitamina C", "🍊", "mg", TipoMeta.MINIMO, if (mulher) 75.0 else 90.0) { it.vitaminaC },
-            MetaNutriente("Vitamina A", "🥕", "mcg", TipoMeta.FAIXA, if (mulher) 700.0 else 900.0, 3000.0) { it.vitaminaA },
+            minimo("Ferro", "🧲", if (mulher && idade < 51) 18.0 else 8.0, minerais) { it.ferro },
+            novo(
+                "Magnésio", "🥜", Nutriente.MAGNESIO,
+                if (mulher) (if (idade <= 30) 310.0 else 320.0) else (if (idade <= 30) 400.0 else 420.0),
+                minerais,
+            ),
+            minimo("Zinco", "🥩", if (mulher) 8.0 else 11.0, minerais) { it.zinco },
+            minimo("Potássio", "🍌", 3500.0, minerais) { it.potassio },
+            novo("Fósforo", "🐟", Nutriente.FOSFORO, 700.0, minerais),
+            // Castanha-do-pará passa do teto com poucas unidades.
+            novo("Selênio", "🌰", Nutriente.SELENIO, 55.0, minerais, "mcg", teto = 400.0),
+            novo("Cobre", "🫘", Nutriente.COBRE, 0.9, minerais),
+            novo("Manganês", "🍍", Nutriente.MANGANES, if (mulher) 1.8 else 2.3, minerais),
+            MetaNutriente(
+                "Vitamina A", "🥕", "mcg", TipoMeta.FAIXA, if (mulher) 700.0 else 900.0, 3000.0, vitaminas,
+            ) { it.vitaminaA },
+            minimo("Vitamina C", "🍊", if (mulher) 75.0 else 90.0, vitaminas) { it.vitaminaC },
+            novo(
+                "Vitamina D", "☀️", Nutriente.VITAMINA_D, if (idade > 70) 20.0 else 15.0, vitaminas, "mcg",
+                semCobranca = true,
+            ),
+            novo("Vitamina E", "🥑", Nutriente.VITAMINA_E, 15.0, vitaminas),
+            novo("Vitamina B1", "🍚", Nutriente.VITAMINA_B1, if (mulher) 1.1 else 1.2, vitaminas),
+            novo("Vitamina B2", "🥚", Nutriente.VITAMINA_B2, if (mulher) 1.1 else 1.3, vitaminas),
+            novo("Vitamina B3", "🍗", Nutriente.VITAMINA_B3, if (mulher) 14.0 else 16.0, vitaminas),
+            novo(
+                "Vitamina B6", "🍠", Nutriente.VITAMINA_B6,
+                if (idade <= 50) 1.3 else if (mulher) 1.5 else 1.7, vitaminas,
+            ),
+            novo("Folato (B9)", "🥬", Nutriente.FOLATO, 400.0, vitaminas, "mcg"),
+            novo("Vitamina B12", "🍤", Nutriente.VITAMINA_B12, 2.4, vitaminas, "mcg"),
         )
     }
 }
@@ -2173,7 +2297,7 @@ object Taco {
                         vitaminaC = o.valor("vitamina_c"),
                         vitaminaA = o.valor("vitamina_a"),
                     ),
-                ) { m, n -> n.com(m, o.valor(n.chaveTabela)) },
+                ) { m, n -> n.com(m, if (o.has(n.chaveTabela)) zeroInformado(o.valor(n.chaveTabela)) else 0.0) },
                 pedeAgua = Bebidas.pedeAgua(nome),
                 origem = ORIGEM_TACO,
                 categoria = categoria,

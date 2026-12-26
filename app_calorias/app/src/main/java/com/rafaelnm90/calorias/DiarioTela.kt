@@ -82,6 +82,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /*
@@ -138,7 +139,9 @@ fun DiarioTela(
         if (dia == hoje()) metaKcal else banco.metasEntre(dia, dia)[dia] ?: metaKcal
     }
     val total = registros.somar()
-    val micros = registros.somarMicros()
+    // O que foi lançado antes dos minerais e vitaminas novos, da TACO, ganha os da tabela de agora.
+    val comNutrientes = remember(registros, taco) { comNutrientesDaTabela(registros, taco) }
+    val micros = comNutrientes.somarMicros()
     val acucar = remember(registros) { Acucar.doDia(registros) }
     // Os registros não guardam a categoria: o aviso de peso cru a acha na TACO pelo nome.
     val categorias = remember(taco) { categoriaPorNome(taco) }
@@ -308,7 +311,7 @@ fun DiarioTela(
         }
         item(key = "nutrientes") {
             NutrientesCartao(
-                micros, MetasNutrientes.de(perfil, ano), acucar,
+                micros, MetasNutrientes.de(perfil, ano), comNutrientes, acucar,
                 Sodio.semSalNoDia(registros), Sodio.semDadoNoDia(registros), Sodio.receitasSemSodioNoDia(registros),
                 Sodio.salLancado(registros), ehHoje,
             )
@@ -759,6 +762,7 @@ private fun fracao(valor: Double, meta: Double): Float =
 private fun NutrientesCartao(
     micros: Micros,
     metas: List<MetaNutriente>,
+    registros: List<Registro>,
     acucar: AcucarDoDia,
     semSal: List<String>,
     semSodio: List<String>,
@@ -767,12 +771,47 @@ private fun NutrientesCartao(
     ehHoje: Boolean,
 ) {
     var aberto by rememberSaveable { mutableStateOf(false) }
+    var mineraisAbertos by rememberSaveable { mutableStateOf(false) }
+    var vitaminasAbertas by rememberSaveable { mutableStateOf(false) }
     fun valorDe(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
     val semAcucar = acucar.semDado.isNotEmpty()
     val faltaSodio = semSal.isNotEmpty() || semSodio.isNotEmpty() || receitas.isNotEmpty()
-    val incompletos = listOfNotNull("açúcar".takeIf { semAcucar }, "sódio".takeIf { faltaSodio })
+    fun faltaDado(m: MetaNutriente) = when (m.nome) {
+        MetasNutrientes.ACUCAR -> semAcucar
+        MetasNutrientes.SODIO -> faltaSodio
+        else -> faltaDadoNoDia(m, registros)
+    }
+    val situacoes = metas.map { it to situacaoDoNutriente(it, valorDe(it), ehHoje, faltaDado(it)) }
     fun nomes(lista: List<String>) =
         lista.take(3).joinToString("; ") + if (lista.size > 3) " e mais ${lista.size - 3}" else ""
+
+    /** O que falta saber do açúcar e do sódio, embaixo de cada um. */
+    fun aviso(m: MetaNutriente): String? = when {
+        m.nome == MetasNutrientes.ACUCAR && semAcucar ->
+            "Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}."
+        m.nome == MetasNutrientes.SODIO && faltaSodio -> buildList {
+            if (semSal.isNotEmpty()) {
+                add(
+                    if (salLancado) {
+                        "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
+                    } else {
+                        "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal " +
+                            "no atalho do preparo."
+                    }
+                )
+            }
+            if (semSodio.isNotEmpty()) {
+                val comeco = if (semSal.isEmpty()) "Pelo menos isso: falta" else "Falta também"
+                add("$comeco o sódio de ${nomes(semSodio)}.")
+            }
+            if (receitas.isNotEmpty()) {
+                val comeco = if (isEmpty()) "Pelo menos isso: falta" else "Falta também"
+                add("$comeco sal ou sódio na receita ${nomes(receitas)}.")
+            }
+        }.joinToString("\n")
+        else -> null
+    }
+
     Cartao {
         Row(
             Modifier
@@ -782,87 +821,22 @@ private fun NutrientesCartao(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("🔬 Nutrientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    resumoDosNutrientes(metas.map { it to valorDe(it) }, ehHoje) + when (incompletos.size) {
-                        0 -> ""
-                        1 -> " (${incompletos[0]} incompleto)"
-                        else -> " (${incompletos.joinToString(" e ")} incompletos)"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Text(resumoDosNutrientes(situacoes), style = MaterialTheme.typography.bodySmall)
             }
             Text(if (aberto) "Fechar ▴" else "Ver ▾", color = MaterialTheme.colorScheme.primary)
         }
         if (aberto) {
             Spacer(Modifier.height(8.dp))
-            metas.forEach { m ->
-                val valor = valorDe(m)
-                val ok = m.ok(valor)
-                // Sem o açúcar ou o sal de algum item, abaixo do máximo não dá para dizer que está dentro.
-                val faltaDado = (m.nome == MetasNutrientes.ACUCAR && semAcucar) ||
-                    (m.nome == MetasNutrientes.SODIO && faltaSodio)
-                val duvida = faltaDado && ok
-                val falta = aAlcancar(m, valor, ehHoje)
-                val alvo = when (m.tipo) {
-                    TipoMeta.MINIMO -> "mín. ${inteiro(m.valor)} ${m.unidade}"
-                    TipoMeta.MAXIMO -> "máx. ${inteiro(m.valor)} ${m.unidade}"
-                    TipoMeta.FAIXA -> "${inteiro(m.valor)} a ${inteiro(m.teto ?: m.valor)} ${m.unidade}"
-                }
-                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${m.emoji} ${m.nome}", Modifier.weight(1f))
-                    // O alvo embaixo do valor: lado a lado, "Vitamina A" quebrava no meio com letra grande.
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            "${if (valor < 10) umaCasa(valor) else inteiro(valor)} ${m.unidade}",
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "$alvo ${if (duvida) "❔" else if (ok) "✅" else if (falta) "⏳" else "❌"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { fracao(valor, m.teto ?: m.valor) },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = when {
-                        duvida -> COR_AVISO
-                        ok -> COR_OK
-                        falta -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.error
-                    },
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    strokeCap = StrokeCap.Round,
-                )
-                if (faltaDado) {
-                    val avisos = buildList {
-                        if (m.nome == MetasNutrientes.ACUCAR) {
-                            add("Pelo menos isso: não dá para saber o açúcar de ${nomes(acucar.semDado)}.")
-                        } else {
-                            if (semSal.isNotEmpty()) {
-                                add(
-                                    if (salLancado) {
-                                        "Pelo menos isso: pode faltar o sal de algum preparo (${nomes(semSal)})."
-                                    } else {
-                                        "Pelo menos isso: falta o sal do preparo de ${nomes(semSal)}. Lance o sal " +
-                                            "no atalho do preparo."
-                                    }
-                                )
-                            }
-                            if (semSodio.isNotEmpty()) {
-                                val comeco = if (semSal.isEmpty()) "Pelo menos isso: falta" else "Falta também"
-                                add("$comeco o sódio de ${nomes(semSodio)}.")
-                            }
-                            if (receitas.isNotEmpty()) {
-                                val comeco = if (isEmpty()) "Pelo menos isso: falta" else "Falta também"
-                                add("$comeco sal ou sódio na receita ${nomes(receitas)}.")
-                            }
-                        }
-                    }
-                    Text(avisos.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = COR_AVISO)
-                }
+            situacoes.filter { it.first.grupo == GrupoNutriente.CONTROLAR }.forEach { (m, s) ->
+                LinhaNutriente(m, valorDe(m), s)
+                aviso(m)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = COR_AVISO) }
             }
+            GrupoDeNutrientes(
+                GrupoNutriente.MINERAIS, situacoes, mineraisAbertos, { mineraisAbertos = !mineraisAbertos }, ::valorDe,
+            )
+            GrupoDeNutrientes(
+                GrupoNutriente.VITAMINAS, situacoes, vitaminasAbertas, { vitaminasAbertas = !vitaminasAbertas }, ::valorDe,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 "Valores estimados. A tabela TACO não traz o açúcar: no açúcar, mel, suco e refrigerante dela, o app " +
@@ -871,6 +845,97 @@ private fun NutrientesCartao(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** Minerais ou vitaminas, fechados mostrando só quantos estão na meta. */
+@Composable
+private fun GrupoDeNutrientes(
+    grupo: GrupoNutriente,
+    todas: List<Pair<MetaNutriente, SituacaoNutriente>>,
+    aberto: Boolean,
+    aoAlternar: () -> Unit,
+    valorDe: (MetaNutriente) -> Double,
+) {
+    val doGrupo = todas.filter { it.first.grupo == grupo }
+    val cobrados = doGrupo.filter { !it.first.semCobranca }
+    HorizontalDivider(Modifier.padding(top = 8.dp))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = aoAlternar)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(grupo.titulo, fontWeight = FontWeight.Bold)
+            Text(
+                "${cobrados.count { it.second == SituacaoNutriente.OK }} de ${cobrados.size} na meta",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Text(if (aberto) "Fechar ▴" else "Ver ▾", color = MaterialTheme.colorScheme.primary)
+    }
+    if (!aberto) return
+    doGrupo.forEach { (m, s) -> LinhaNutriente(m, valorDe(m), s) }
+    val notas = buildList {
+        if (doGrupo.any { it.second == SituacaoNutriente.SEM_DADO }) {
+            add("❔ Falta o dado de parte do que você comeu: o total real pode ser maior.")
+        }
+        if (doGrupo.any { it.second == SituacaoNutriente.SO_INFORMA }) {
+            add("☀️ A maior parte da vitamina D vem do sol; a comida só completa.")
+        }
+    }
+    if (notas.isNotEmpty()) {
+        Text(
+            notas.joinToString("\n"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** "1,2", "55", "3.500": uma casa só nos números pequenos que não são inteiros. */
+private fun quantiaDeNutriente(v: Double) = if (v < 10 && v != floor(v)) umaCasa(v) else inteiro(v)
+
+/** Um nutriente: o que entrou contra o alvo, o sinal e a barra. */
+@Composable
+private fun LinhaNutriente(m: MetaNutriente, valor: Double, situacao: SituacaoNutriente) {
+    val passouDoTeto = m.teto != null && valor > m.teto
+    val alvo = when {
+        passouDoTeto -> "máx. ${quantiaDeNutriente(m.teto!!)}"
+        m.tipo == TipoMeta.MAXIMO -> "máx. ${quantiaDeNutriente(m.valor)}"
+        else -> quantiaDeNutriente(m.valor)
+    }
+    val sinal = when (situacao) {
+        SituacaoNutriente.OK -> "✅"
+        SituacaoNutriente.A_ALCANCAR -> "⏳"
+        SituacaoNutriente.FORA -> "❌"
+        SituacaoNutriente.SEM_DADO -> "❔"
+        SituacaoNutriente.SO_INFORMA -> "☀️"
+    }
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${m.emoji} ${m.nome}", Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "${quantiaDeNutriente(valor)} / $alvo ${m.unidade} $sinal",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fracao(valor, m.teto ?: m.valor) },
+            modifier = Modifier.fillMaxWidth(),
+            color = when (situacao) {
+                SituacaoNutriente.OK -> COR_OK
+                SituacaoNutriente.A_ALCANCAR -> MaterialTheme.colorScheme.primary
+                SituacaoNutriente.FORA -> MaterialTheme.colorScheme.error
+                SituacaoNutriente.SEM_DADO -> COR_AVISO
+                SituacaoNutriente.SO_INFORMA -> MaterialTheme.colorScheme.outline
+            },
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap = StrokeCap.Round,
+        )
     }
 }
 
