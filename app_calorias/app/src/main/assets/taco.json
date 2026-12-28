@@ -73,7 +73,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.4,
 "vitamina_e": 0.08,
 "vitamina_b12": 0.0
@@ -125,7 +124,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.4,
 "vitamina_e": 0.08,
 "vitamina_b12": 0.0
@@ -177,8 +175,8 @@
 "vitamina_b1": 0.55,
 "vitamina_b2": 0.03,
 "vitamina_b3": 4.47,
-"vitamina_b6": 0.0,
 "selenio": 34.0,
+"vitamina_b6": 0.12,
 "folato": 32.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -254,7 +252,7 @@
 "vitamina_b1": 0.9,
 "vitamina_b2": 0.42,
 "vitamina_b3": 1.5,
-"vitamina_b6": 0.21
+"vitamina_b6": 0.46
 },
 {
 "nome": "Biscoito, doce, wafer, recheado de chocolate",
@@ -278,7 +276,7 @@
 "vitamina_b1": 0.37,
 "vitamina_b2": 0.03,
 "vitamina_b3": 1.12,
-"vitamina_b6": 0.3,
+"vitamina_b6": 0.04,
 "selenio": 23.8,
 "folato": 107.1,
 "vitamina_b12": 0.06,
@@ -383,8 +381,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.07,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Bolo, pronto, chocolate",
@@ -408,7 +405,7 @@
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.07,
 "selenio": 17.0,
 "folato": 63.5,
 "vitamina_b12": 0.55,
@@ -437,8 +434,8 @@
 "vitamina_b1": 0.15,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 18.3,
+"vitamina_b6": 0.1,
 "folato": 52.6,
 "vitamina_b12": 0.36,
 "vitamina_d": 0.42,
@@ -465,8 +462,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.05,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Canjica, branca, crua",
@@ -490,7 +486,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -514,8 +509,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Cereais, milho, flocos, com sal",
@@ -611,7 +605,7 @@
 "vitamina_b1": 0.76,
 "vitamina_b2": 0.88,
 "vitamina_b3": 7.46,
-"vitamina_b6": 1.49,
+"vitamina_b6": 1.16,
 "vitamina_b12": 2.17,
 "vitamina_d": 4.58,
 "vitamina_e": 9.17
@@ -638,7 +632,7 @@
 "vitamina_b1": 0.76,
 "vitamina_b2": 1.02,
 "vitamina_b3": 11.04,
-"vitamina_b6": 2.25
+"vitamina_b6": 0.79
 },
 {
 "nome": "Cereal matinal, milho, açúcar",
@@ -734,8 +728,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.07,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 4.0,
+"vitamina_b6": 0.04,
 "folato": 11.2,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.51,
@@ -762,8 +756,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Farinha, de arroz, enriquecida",
@@ -885,7 +878,6 @@
 "vitamina_b1": 0.31,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.89,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -910,7 +902,7 @@
 "vitamina_b1": 1.43,
 "vitamina_b2": 1.13,
 "vitamina_b3": 9.5,
-"vitamina_b6": 1.14,
+"vitamina_b6": 0.5,
 "vitamina_b12": 1.2,
 "vitamina_d": 5.0
 },
@@ -935,8 +927,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
-"vitamina_b3": 3.96,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.96
 },
 {
 "nome": "Lasanha, massa fresca, crua",
@@ -959,8 +950,7 @@
 "cobre": 0.1,
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Macarrão, instantâneo",
@@ -1008,7 +998,6 @@
 "vitamina_b1": 0.18,
 "vitamina_b2": 0.02,
 "vitamina_b3": 3.57,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -1057,7 +1046,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -1082,7 +1070,6 @@
 "vitamina_b1": 0.25,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.75,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -1132,8 +1119,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 3.74,
-"vitamina_b6": 0.0,
 "selenio": 0.7,
+"vitamina_b6": 0.07,
 "folato": 43.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -1184,8 +1171,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Pão, aveia, forma",
@@ -1262,8 +1248,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 17.3,
+"vitamina_b6": 0.08,
 "folato": 171.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -1320,7 +1306,7 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.15,
+"vitamina_b6": 0.21,
 "selenio": 40.3,
 "folato": 50.0,
 "vitamina_b12": 0.0,
@@ -1396,8 +1382,7 @@
 "cobre": 0.11,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.03,
-"vitamina_b3": 1.58,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.58
 },
 {
 "nome": "Pastel, de carne, frito",
@@ -1421,8 +1406,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.05,
 "vitamina_b3": 1.83,
-"vitamina_b6": 0.0,
 "selenio": 30.8,
+"vitamina_b6": 0.1,
 "folato": 92.2,
 "vitamina_b12": 0.28,
 "vitamina_d": 0.49,
@@ -1449,8 +1434,7 @@
 "cobre": 0.1,
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.03,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Pastel, de queijo, frito",
@@ -1474,8 +1458,8 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 30.8,
+"vitamina_b6": 0.1,
 "folato": 92.2,
 "vitamina_b12": 0.28,
 "vitamina_d": 0.49,
@@ -1502,8 +1486,7 @@
 "cobre": 0.11,
 "vitamina_b1": 0.15,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Pastel, massa, frita",
@@ -1526,8 +1509,7 @@
 "cobre": 0.08,
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Pipoca, com óleo de soja, sem sal",
@@ -1551,8 +1533,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.0,
+"vitamina_b6": 0.08,
 "folato": 22.2,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.03,
@@ -1580,8 +1562,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 2.8,
+"vitamina_b6": 0.02,
 "folato": 39.5,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.03,
@@ -1608,8 +1590,7 @@
 "cobre": 0.16,
 "vitamina_b1": 0.38,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Abóbora, cabotian, cozida",
@@ -1633,7 +1614,7 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.04,
 "selenio": 0.2,
 "folato": 9.0,
 "vitamina_b12": 0.0,
@@ -1737,7 +1718,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.04,
 "selenio": 1.1,
 "folato": 9.0,
 "vitamina_b12": 0.0,
@@ -1791,7 +1772,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.07,
 "selenio": 0.2,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -1845,8 +1826,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.4,
+"vitamina_b6": 0.07,
 "folato": 20.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -1899,7 +1880,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.16,
+"vitamina_b6": 0.1,
 "selenio": 0.9,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -1928,7 +1909,7 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.23,
 "vitamina_b3": 1.19,
-"vitamina_b6": 0.09,
+"vitamina_b6": 0.07,
 "selenio": 0.3,
 "folato": 97.0,
 "vitamina_b12": 0.0,
@@ -1982,7 +1963,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.09,
 "selenio": 0.6,
 "folato": 38.0,
 "vitamina_b12": 0.0,
@@ -2011,8 +1992,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.12,
 "vitamina_b3": 1.09,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.09,
 "folato": 38.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2040,7 +2021,7 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.08,
 "vitamina_b3": 0.75,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.09,
 "selenio": 0.6,
 "folato": 38.0,
 "vitamina_b12": 0.0,
@@ -2069,8 +2050,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.09,
 "folato": 38.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2123,7 +2104,7 @@
 "vitamina_b1": 0.18,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.44,
+"vitamina_b6": 1.24,
 "selenio": 14.2,
 "folato": 3.0,
 "vitamina_b12": 0.0,
@@ -2177,8 +2158,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.18,
 "vitamina_b3": 0.63,
-"vitamina_b6": 0.0,
 "selenio": 0.2,
+"vitamina_b6": 0.02,
 "folato": 142.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2206,7 +2187,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.06,
 "vitamina_b3": 4.03,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.02,
 "selenio": 1.9,
 "folato": 119.0,
 "vitamina_b12": 0.0,
@@ -2235,8 +2216,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.98,
-"vitamina_b6": 0.0,
 "selenio": 0.2,
+"vitamina_b6": 0.17,
 "folato": 6.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2289,7 +2270,7 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.57,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.17,
 "selenio": 0.2,
 "folato": 6.0,
 "vitamina_b12": 0.0,
@@ -2343,7 +2324,7 @@
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.61,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.55,
 "selenio": 33.3,
 "folato": 25.5,
 "vitamina_b12": 0.0,
@@ -2372,7 +2353,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08,
+"vitamina_b6": 0.27,
 "selenio": 0.3,
 "folato": 9.0,
 "vitamina_b12": 0.0,
@@ -2426,7 +2407,7 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.51,
-"vitamina_b6": 0.1,
+"vitamina_b6": 0.45,
 "selenio": 6.7,
 "folato": 15.1,
 "vitamina_b12": 0.0,
@@ -2455,7 +2436,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.38,
-"vitamina_b6": 0.09,
+"vitamina_b6": 0.27,
 "selenio": 1.6,
 "folato": 9.0,
 "vitamina_b12": 0.0,
@@ -2484,8 +2465,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.09,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2513,7 +2494,6 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -2538,8 +2518,8 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.7,
+"vitamina_b6": 0.07,
 "folato": 80.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2567,7 +2547,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.07,
 "selenio": 0.7,
 "folato": 109.0,
 "vitamina_b12": 0.0,
@@ -2620,8 +2600,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.6,
+"vitamina_b6": 0.2,
 "folato": 108.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2674,7 +2654,7 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.12,
+"vitamina_b6": 0.19,
 "selenio": 0.6,
 "folato": 22.0,
 "vitamina_b12": 0.0,
@@ -2778,7 +2758,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.6,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.09,
 "selenio": 2.1,
 "folato": 9.0,
 "vitamina_b12": 0.0,
@@ -2807,7 +2787,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.12,
 "selenio": 0.5,
 "folato": 19.0,
 "vitamina_b12": 0.0,
@@ -2836,7 +2816,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.08,
+"vitamina_b6": 0.06,
 "selenio": 0.5,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -2865,7 +2845,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.68,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.15,
 "selenio": 0.7,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -2894,7 +2874,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.14,
 "selenio": 0.1,
 "folato": 19.0,
 "vitamina_b12": 0.0,
@@ -2923,8 +2903,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.68,
-"vitamina_b6": 0.0,
 "selenio": 0.2,
+"vitamina_b6": 0.02,
 "folato": 142.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2952,8 +2932,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.3,
+"vitamina_b6": 0.12,
 "folato": 18.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -2981,7 +2961,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -3006,7 +2985,7 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.11,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.09,
+"vitamina_b6": 0.61,
 "selenio": 29.3,
 "folato": 274.0,
 "vitamina_b12": 0.0,
@@ -3035,7 +3014,7 @@
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.31,
 "vitamina_b3": 2.29,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.17,
 "selenio": 1.3,
 "folato": 166.0,
 "vitamina_b12": 0.0,
@@ -3064,7 +3043,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.13,
 "selenio": 1.6,
 "folato": 93.0,
 "vitamina_b12": 0.0,
@@ -3118,8 +3097,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.17,
 "folato": 44.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -3245,8 +3224,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Fécula, de mandioca",
@@ -3270,7 +3248,6 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -3295,7 +3272,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.15,
+"vitamina_b6": 0.09,
 "selenio": 0.6,
 "folato": 61.0,
 "vitamina_b12": 0.0,
@@ -3349,7 +3326,6 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -3473,7 +3449,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.03,
 "selenio": 2.3,
 "vitamina_e": 0.41,
 "vitamina_b12": 0.0
@@ -3550,7 +3526,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.18,
 "selenio": 0.9,
 "folato": 187.0,
 "vitamina_b12": 0.0,
@@ -3627,8 +3603,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.7,
+"vitamina_b6": 0.02,
 "folato": 39.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -3656,8 +3632,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.7,
+"vitamina_b6": 0.02,
 "folato": 39.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -3708,8 +3684,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Pepino, cru",
@@ -3733,8 +3708,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.3,
+"vitamina_b6": 0.04,
 "folato": 7.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -3762,7 +3737,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.22,
 "selenio": 0.0,
 "folato": 10.0,
 "vitamina_b12": 0.0,
@@ -3791,8 +3766,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.22,
 "folato": 10.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -3820,7 +3795,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.22,
 "selenio": 0.0,
 "folato": 10.0,
 "vitamina_b12": 0.0,
@@ -3849,7 +3824,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -3899,7 +3873,7 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.07,
 "selenio": 0.6,
 "folato": 25.0,
 "vitamina_b12": 0.0,
@@ -3928,7 +3902,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.12,
 "selenio": 0.3,
 "folato": 43.0,
 "vitamina_b12": 0.0,
@@ -3956,7 +3930,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.09,
+"vitamina_b6": 0.12,
 "cobre": 0.02,
 "selenio": 0.3,
 "folato": 43.0,
@@ -3986,7 +3960,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.63,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.11,
 "selenio": 2.0,
 "folato": 30.0,
 "vitamina_b12": 0.0,
@@ -4015,8 +3989,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.35,
-"vitamina_b6": 0.0,
 "selenio": 0.3,
+"vitamina_b6": 0.07,
 "folato": 97.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -4069,8 +4043,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 3.72,
-"vitamina_b6": 0.0,
 "selenio": 1.1,
+"vitamina_b6": 0.08,
 "folato": 26.8,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -4148,7 +4122,7 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.08,
 "selenio": 0.0,
 "folato": 15.0,
 "vitamina_b12": 0.0,
@@ -4177,7 +4151,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.42,
-"vitamina_b6": 0.11,
+"vitamina_b6": 0.13,
 "selenio": 0.7,
 "folato": 11.0,
 "vitamina_b12": 0.0,
@@ -4206,7 +4180,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.1,
 "selenio": 0.2,
 "folato": 11.0,
 "vitamina_b12": 0.0,
@@ -4234,7 +4208,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.18,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.1,
 "manganes": 0.11,
 "selenio": 0.2,
 "folato": 11.0,
@@ -4264,7 +4238,7 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.08,
 "selenio": 0.0,
 "folato": 15.0,
 "vitamina_b12": 0.0,
@@ -4293,7 +4267,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4318,8 +4291,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.4,
+"vitamina_b6": 0.08,
 "folato": 35.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -4347,8 +4320,8 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.11,
 "folato": 15.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -4376,7 +4349,6 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4476,8 +4448,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 1.38,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.01,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -4505,7 +4477,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4609,7 +4580,7 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.07,
 "vitamina_b3": 1.58,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.21,
 "selenio": 20.0,
 "folato": 18.0,
 "vitamina_b12": 0.0,
@@ -4638,7 +4609,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4667,7 +4638,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.41,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.03,
 "selenio": 0.6,
 "folato": 14.7,
 "vitamina_b12": 0.0,
@@ -4696,7 +4667,7 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4725,7 +4696,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4754,7 +4725,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4783,7 +4754,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4837,7 +4808,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1,
+"vitamina_b6": 0.37,
 "selenio": 1.0,
 "folato": 20.0,
 "vitamina_b12": 0.0,
@@ -4916,7 +4887,6 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4941,7 +4911,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4966,7 +4935,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.02,
 "vitamina_b3": 2.25,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -4991,7 +4959,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5016,7 +4983,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.1,
 "selenio": 0.6,
 "folato": 8.0,
 "vitamina_b12": 0.0,
@@ -5045,8 +5012,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.02,
 "folato": 12.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5074,7 +5041,6 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5149,8 +5115,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.2,
+"vitamina_b6": 0.11,
 "folato": 6.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5178,7 +5144,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5203,8 +5168,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.1,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5232,7 +5197,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.11,
 "selenio": 0.6,
 "folato": 49.0,
 "vitamina_b12": 0.0,
@@ -5261,8 +5226,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.03,
 "folato": 14.7,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5290,8 +5255,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.41,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.03,
 "folato": 14.7,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5319,7 +5284,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.11,
 "selenio": 0.6,
 "folato": 49.0,
 "vitamina_b12": 0.0,
@@ -5373,7 +5338,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5398,8 +5362,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.23,
 "folato": 6.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5427,7 +5391,7 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.11,
 "selenio": 0.6,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -5456,7 +5420,6 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.18,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5481,7 +5444,7 @@
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.12,
+"vitamina_b6": 0.23,
 "selenio": 0.6,
 "folato": 6.0,
 "vitamina_b12": 0.0,
@@ -5539,8 +5502,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.5,
+"vitamina_b6": 0.06,
 "folato": 30.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5568,7 +5531,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.09,
 "selenio": 0.1,
 "folato": 17.9,
 "vitamina_b12": 0.0,
@@ -5597,7 +5560,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.09,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.06,
 "selenio": 0.5,
 "folato": 30.0,
 "vitamina_b12": 0.0,
@@ -5626,7 +5589,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.09,
 "selenio": 0.1,
 "folato": 17.9,
 "vitamina_b12": 0.0,
@@ -5655,7 +5618,7 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.06,
 "selenio": 0.5,
 "folato": 30.0,
 "vitamina_b12": 0.0,
@@ -5684,7 +5647,7 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.09,
 "selenio": 0.1,
 "folato": 17.9,
 "vitamina_b12": 0.0,
@@ -5713,7 +5676,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.06,
 "selenio": 0.5,
 "folato": 30.0,
 "vitamina_b12": 0.0,
@@ -5742,8 +5705,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.09,
 "folato": 17.9,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5771,7 +5734,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.06,
 "selenio": 0.5,
 "folato": 30.0,
 "vitamina_b12": 0.0,
@@ -5798,7 +5761,7 @@
 "manganes": 0.03,
 "cobre": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.09,
 "selenio": 0.1,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.03,
@@ -5829,7 +5792,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -5879,8 +5841,8 @@
 "vitamina_b1": 0.3,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.4,
+"vitamina_b6": 0.04,
 "folato": 8.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5908,8 +5870,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.04,
 "folato": 3.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -5937,7 +5899,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.04,
 "selenio": 0.0,
 "folato": 3.0,
 "vitamina_b12": 0.0,
@@ -5991,7 +5953,6 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -6015,9 +5976,9 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "cobre": 0.02,
 "selenio": 0.6,
+"vitamina_b6": 0.02,
 "folato": 38.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6045,8 +6006,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.04,
 "vitamina_b3": 1.03,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.02,
 "folato": 38.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6074,7 +6035,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -6099,7 +6059,7 @@
 "vitamina_b1": 0.02,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.13,
 "selenio": 0.6,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -6120,7 +6080,6 @@
 "zinco": 0.09,
 "potassio": 156.5,
 "vitamina_c": 65.52,
-"vitamina_a": 393.5,
 "magnesio": 8.7,
 "fosforo": 14.0,
 "manganes": 0.05,
@@ -6128,8 +6087,8 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.13,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6182,7 +6141,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.13,
 "selenio": 0.6,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -6211,7 +6170,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.1,
 "selenio": 0.6,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -6290,8 +6249,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.4,
+"vitamina_b6": 0.05,
 "folato": 3.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6319,7 +6278,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.09,
 "selenio": 0.7,
 "folato": 19.0,
 "vitamina_b12": 0.0,
@@ -6348,7 +6307,7 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.07,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.08,
 "selenio": 0.1,
 "folato": 16.0,
 "vitamina_b12": 0.0,
@@ -6377,8 +6336,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.08,
 "folato": 16.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6406,7 +6365,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.05,
 "selenio": 0.4,
 "folato": 24.0,
 "vitamina_b12": 0.0,
@@ -6435,8 +6394,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.6,
+"vitamina_b6": 0.1,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6489,8 +6448,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.03,
 "folato": 7.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6518,8 +6477,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.03,
 "folato": 7.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6547,8 +6506,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.03,
 "folato": 4.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6576,8 +6535,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.3,
+"vitamina_b6": 0.02,
 "folato": 3.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -6605,7 +6564,7 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.09,
+"vitamina_b6": 0.21,
 "selenio": 20.0,
 "folato": 18.0,
 "vitamina_b12": 0.0,
@@ -6634,7 +6593,6 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -6659,7 +6617,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -6709,7 +6666,7 @@
 "vitamina_b1": 0.31,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.1,
+"vitamina_b6": 0.07,
 "selenio": 1.3,
 "folato": 14.0,
 "vitamina_b12": 0.0,
@@ -6738,7 +6695,7 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.08,
 "selenio": 0.1,
 "folato": 16.0,
 "vitamina_b12": 0.0,
@@ -6842,7 +6799,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.06,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -6867,7 +6823,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.09,
 "selenio": 0.1,
 "folato": 2.0,
 "vitamina_b12": 0.0,
@@ -6896,8 +6852,8 @@
 "vitamina_b1": 0.02,
 "vitamina_b2": 0.02,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.1,
+"vitamina_b6": 0.09,
 "folato": 2.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -7008,8 +6964,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.0,
+"vitamina_b6": 0.0,
 "folato": 3.0,
 "vitamina_b12": 0.17,
 "vitamina_d": 1.4,
@@ -7037,8 +6993,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.0,
+"vitamina_b6": 0.0,
 "folato": 3.0,
 "vitamina_b12": 0.17,
 "vitamina_d": 1.4,
@@ -7066,8 +7022,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.01,
 "folato": 1.0,
 "vitamina_b12": 0.1,
 "vitamina_d": 0.0,
@@ -7095,8 +7051,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.01,
 "folato": 1.0,
 "vitamina_b12": 0.1,
 "vitamina_d": 0.0,
@@ -7124,8 +7080,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.01,
 "folato": 1.0,
 "vitamina_b12": 0.1,
 "vitamina_d": 0.0,
@@ -7153,8 +7109,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.0,
+"vitamina_b6": 0.01,
 "folato": 1.0,
 "vitamina_b12": 0.1,
 "vitamina_d": 0.0,
@@ -7295,8 +7251,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.44,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7324,8 +7280,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7352,8 +7308,7 @@
 "cobre": 0.14,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
-"vitamina_b3": 4.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.6
 },
 {
 "nome": "Abadejo, filé, congelado, grelhado",
@@ -7377,8 +7332,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.44,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7406,8 +7361,8 @@
 "vitamina_b1": 0.15,
 "vitamina_b2": 0.03,
 "vitamina_b3": 3.17,
-"vitamina_b6": 0.0,
 "selenio": 76.0,
+"vitamina_b6": 0.11,
 "folato": 5.0,
 "vitamina_b12": 2.2,
 "vitamina_d": 5.9,
@@ -7434,8 +7389,7 @@
 "cobre": 0.09,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
-"vitamina_b3": 5.94,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.94
 },
 {
 "nome": "Bacalhau, salgado, cru",
@@ -7457,8 +7411,7 @@
 "manganes": 0.03,
 "cobre": 0.09,
 "vitamina_b1": 0.0,
-"vitamina_b2": 0.21,
-"vitamina_b6": 0.0
+"vitamina_b2": 0.21
 },
 {
 "nome": "Bacalhau, salgado, refogado",
@@ -7482,8 +7435,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.05,
 "vitamina_b3": 5.17,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7511,8 +7464,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.77,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7540,8 +7493,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 9.77,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7568,8 +7521,7 @@
 "cobre": 0.13,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
-"vitamina_b3": 1.31,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.31
 },
 {
 "nome": "Camarão, Rio Grande, grande, cozido",
@@ -7593,8 +7545,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.07,
-"vitamina_b6": 0.0,
 "selenio": 39.6,
+"vitamina_b6": 0.13,
 "folato": 4.0,
 "vitamina_b12": 1.49,
 "vitamina_d": 3.58,
@@ -7621,8 +7573,7 @@
 "cobre": 0.11,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Camarão, Sete Barbas, sem cabeça, com casca, frito",
@@ -7646,8 +7597,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.35,
-"vitamina_b6": 0.0,
 "selenio": 40.8,
+"vitamina_b6": 0.13,
 "folato": 4.0,
 "vitamina_b12": 1.49,
 "vitamina_d": 3.58,
@@ -7675,8 +7626,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.31,
 "vitamina_b3": 4.17,
-"vitamina_b6": 0.0,
 "selenio": 40.2,
+"vitamina_b6": 0.18,
 "folato": 51.0,
 "vitamina_b12": 7.3,
 "vitamina_d": 0.0,
@@ -7703,8 +7654,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 1.87,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.87
 },
 {
 "nome": "Corimbatá, assado",
@@ -7727,8 +7677,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.06,
-"vitamina_b3": 2.7,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.7
 },
 {
 "nome": "Corimbatá, cozido",
@@ -7751,8 +7700,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 2.09,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.09
 },
 {
 "nome": "Corvina de água doce, crua",
@@ -7774,8 +7722,7 @@
 "manganes": 0.02,
 "cobre": 0.02,
 "vitamina_b1": 0.0,
-"vitamina_b2": 0.08,
-"vitamina_b6": 0.0
+"vitamina_b2": 0.08
 },
 {
 "nome": "Corvina do mar, crua",
@@ -7798,8 +7745,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.05,
-"vitamina_b3": 2.62,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.62
 },
 {
 "nome": "Corvina grande, assada",
@@ -7823,8 +7769,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.1,
 "vitamina_b3": 4.23,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7852,8 +7798,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.77,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -7880,8 +7826,7 @@
 "cobre": 0.02,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 3.7,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.7
 },
 {
 "nome": "Lambari, congelado, cru",
@@ -7904,8 +7849,7 @@
 "cobre": 0.09,
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
-"vitamina_b3": 3.3,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.3
 },
 {
 "nome": "Lambari, congelado, frito",
@@ -7976,8 +7920,7 @@
 "cobre": 0.15,
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.07,
-"vitamina_b3": 0.79,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.79
 },
 {
 "nome": "Manjuba, frita",
@@ -8000,8 +7943,7 @@
 "cobre": 0.14,
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.03,
-"vitamina_b3": 7.27,
-"vitamina_b6": 0.0
+"vitamina_b3": 7.27
 },
 {
 "nome": "Merluza, filé, assado",
@@ -8025,8 +7967,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 7.97,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -8053,8 +7995,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 1.34,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.34
 },
 {
 "nome": "Merluza, filé, frito",
@@ -8078,8 +8019,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.77,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -8106,8 +8047,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
-"vitamina_b3": 0.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.6
 },
 {
 "nome": "Pescada, branca, frita",
@@ -8131,8 +8071,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.11,
 "vitamina_b3": 8.07,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -8160,8 +8100,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.6,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -8188,8 +8128,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
-"vitamina_b3": 3.1,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.1
 },
 {
 "nome": "Pescada, filé, frito",
@@ -8213,8 +8152,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.0,
 "vitamina_b3": 8.87,
-"vitamina_b6": 0.0,
 "selenio": 59.4,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 1.1,
@@ -8241,8 +8180,7 @@
 "cobre": 0.36,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
-"vitamina_b3": 1.1,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.1
 },
 {
 "nome": "Pescadinha, crua",
@@ -8265,8 +8203,7 @@
 "cobre": 0.1,
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.0,
-"vitamina_b3": 6.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 6.6
 },
 {
 "nome": "Pintado, assado",
@@ -8290,8 +8227,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 6.63,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 5.5,
@@ -8318,8 +8255,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 4.95,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.95
 },
 {
 "nome": "Pintado, grelhado",
@@ -8343,8 +8279,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.87,
-"vitamina_b6": 0.0,
 "selenio": 58.2,
+"vitamina_b6": 0.24,
 "folato": 9.0,
 "vitamina_b12": 2.51,
 "vitamina_d": 5.5,
@@ -8371,8 +8307,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 1.19,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.19
 },
 {
 "nome": "Salmão, filé, com pele, fresco, grelhado",
@@ -8395,8 +8330,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.06,
-"vitamina_b3": 5.35,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.35
 },
 {
 "nome": "Salmão, sem pele, fresco, cru",
@@ -8419,8 +8353,7 @@
 "cobre": 0.02,
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.03,
-"vitamina_b3": 3.21,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.21
 },
 {
 "nome": "Salmão, sem pele, fresco, grelhado",
@@ -8443,8 +8376,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.23,
 "vitamina_b2": 0.03,
-"vitamina_b3": 6.3,
-"vitamina_b6": 0.0
+"vitamina_b3": 6.3
 },
 {
 "nome": "Sardinha, assada",
@@ -8467,8 +8399,7 @@
 "cobre": 0.14,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
-"vitamina_b3": 5.83,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.83
 },
 {
 "nome": "Sardinha, conserva em óleo",
@@ -8492,8 +8423,8 @@
 "vitamina_b1": 0.42,
 "vitamina_b2": 0.04,
 "vitamina_b3": 6.55,
-"vitamina_b6": 0.0,
 "selenio": 52.7,
+"vitamina_b6": 0.17,
 "folato": 12.0,
 "vitamina_b12": 8.94,
 "vitamina_d": 6.8,
@@ -8520,8 +8451,7 @@
 "cobre": 0.14,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
-"vitamina_b3": 7.1,
-"vitamina_b6": 0.0
+"vitamina_b3": 7.1
 },
 {
 "nome": "Sardinha, inteira, crua",
@@ -8544,8 +8474,7 @@
 "cobre": 0.13,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.07,
-"vitamina_b3": 7.7,
-"vitamina_b6": 0.0
+"vitamina_b3": 7.7
 },
 {
 "nome": "Tucunaré, filé, congelado, cru",
@@ -8568,8 +8497,7 @@
 "cobre": 0.1,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
-"vitamina_b3": 0.9,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.9
 },
 {
 "nome": "Apresuntado",
@@ -8593,8 +8521,8 @@
 "vitamina_b1": 0.62,
 "vitamina_b2": 0.04,
 "vitamina_b3": 0.7,
-"vitamina_b6": 0.0,
 "selenio": 19.8,
+"vitamina_b6": 0.31,
 "folato": 3.0,
 "vitamina_b12": 0.7,
 "vitamina_d": 0.8,
@@ -8644,8 +8572,7 @@
 "manganes": 0.13,
 "cobre": 0.0,
 "vitamina_b1": 0.05,
-"vitamina_b2": 0.04,
-"vitamina_b6": 0.0
+"vitamina_b2": 0.04
 },
 {
 "nome": "Carne, bovina, acém, moído, cozido",
@@ -8669,8 +8596,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.32,
 "vitamina_b3": 1.76,
-"vitamina_b6": 0.0,
 "selenio": 21.6,
+"vitamina_b6": 0.35,
 "folato": 6.0,
 "vitamina_b12": 2.5,
 "vitamina_d": 0.45,
@@ -8722,7 +8649,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 1.63,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.26,
 "selenio": 28.3,
 "folato": 9.0,
 "vitamina_b12": 2.83,
@@ -8750,8 +8677,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.12,
-"vitamina_b3": 2.33,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.33
 },
 {
 "nome": "Carne, bovina, almôndegas, cruas",
@@ -8774,8 +8700,7 @@
 "cobre": 0.15,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.04,
-"vitamina_b3": 2.2,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.2
 },
 {
 "nome": "Carne, bovina, almôndegas, fritas",
@@ -8799,8 +8724,8 @@
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.07,
 "vitamina_b3": 6.6,
-"vitamina_b6": 0.0,
 "selenio": 20.7,
+"vitamina_b6": 0.27,
 "folato": 31.3,
 "vitamina_b12": 1.82,
 "vitamina_d": 0.58,
@@ -8828,8 +8753,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.18,
-"vitamina_b6": 0.0,
 "selenio": 11.8,
+"vitamina_b6": 0.0,
 "folato": 3.0,
 "vitamina_b12": 0.72,
 "vitamina_d": 0.0,
@@ -8856,8 +8781,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 2.13,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.13
 },
 {
 "nome": "Carne, bovina, capa de contra-filé, com gordura, crua",
@@ -8905,8 +8829,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.06,
 "vitamina_b3": 1.74,
-"vitamina_b6": 0.0,
 "selenio": 31.7,
+"vitamina_b6": 0.4,
 "folato": 10.0,
 "vitamina_b12": 1.71,
 "vitamina_d": 0.6,
@@ -8933,8 +8857,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
-"vitamina_b3": 1.81,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.81
 },
 {
 "nome": "Carne, bovina, capa de contra-filé, sem gordura, grelhada",
@@ -8958,8 +8881,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.08,
 "vitamina_b3": 1.86,
-"vitamina_b6": 0.0,
 "selenio": 31.7,
+"vitamina_b6": 0.4,
 "folato": 10.0,
 "vitamina_b12": 1.71,
 "vitamina_d": 0.6,
@@ -8986,8 +8909,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.07,
-"vitamina_b3": 1.5,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.5
 },
 {
 "nome": "Carne, bovina, charque, cru",
@@ -9010,8 +8932,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.07,
-"vitamina_b3": 1.63,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.63
 },
 {
 "nome": "Carne, bovina, contra-filé, à milanesa",
@@ -9035,8 +8956,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.04,
 "vitamina_b3": 3.02,
-"vitamina_b6": 0.0,
 "selenio": 34.4,
+"vitamina_b6": 0.41,
 "folato": 19.1,
 "vitamina_b12": 1.71,
 "vitamina_d": 0.6,
@@ -9063,8 +8984,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.08,
-"vitamina_b3": 2.68,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.68
 },
 {
 "nome": "Carne, bovina, contra-filé de costela, grelhado",
@@ -9088,7 +9008,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.19,
 "vitamina_b3": 2.75,
-"vitamina_b6": 0.17,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -9141,7 +9061,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.18,
 "vitamina_b3": 4.91,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -9169,8 +9089,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.2,
-"vitamina_b3": 4.64,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.64
 },
 {
 "nome": "Carne, bovina, contra-filé, sem gordura, grelhado",
@@ -9194,7 +9113,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.17,
 "vitamina_b3": 4.93,
-"vitamina_b6": 0.16,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -9223,7 +9142,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 0.56,
-"vitamina_b6": 0.35,
+"vitamina_b6": 0.23,
 "selenio": 22.4,
 "folato": 7.0,
 "vitamina_b12": 2.55,
@@ -9251,8 +9170,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.11,
-"vitamina_b3": 5.99,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.99
 },
 {
 "nome": "Carne, bovina, coxão duro, sem gordura, cozido",
@@ -9276,8 +9194,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 3.26,
-"vitamina_b6": 0.0,
 "selenio": 28.3,
+"vitamina_b6": 0.26,
 "folato": 9.0,
 "vitamina_b12": 2.83,
 "vitamina_d": 0.7,
@@ -9304,8 +9222,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.2,
-"vitamina_b3": 4.38,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.38
 },
 {
 "nome": "Carne, bovina, coxão mole, sem gordura, cozido",
@@ -9329,8 +9246,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 4.09,
-"vitamina_b6": 0.0,
 "selenio": 28.3,
+"vitamina_b6": 0.26,
 "folato": 9.0,
 "vitamina_b12": 2.83,
 "vitamina_d": 0.7,
@@ -9357,8 +9274,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.19,
-"vitamina_b3": 2.32,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.32
 },
 {
 "nome": "Carne, bovina, cupim, assado",
@@ -9429,8 +9345,7 @@
 "cobre": 9.01,
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.9,
-"vitamina_b3": 10.66,
-"vitamina_b6": 0.0
+"vitamina_b3": 10.66
 },
 {
 "nome": "Carne, bovina, fígado, grelhado",
@@ -9454,8 +9369,8 @@
 "vitamina_b1": 0.21,
 "vitamina_b2": 2.69,
 "vitamina_b3": 11.92,
-"vitamina_b6": 0.0,
 "selenio": 36.1,
+"vitamina_b6": 1.02,
 "folato": 253.0,
 "vitamina_b12": 70.58,
 "vitamina_d": 0.4,
@@ -9507,7 +9422,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.08,
 "vitamina_b3": 4.27,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -9536,8 +9451,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.32,
-"vitamina_b6": 0.0,
 "selenio": 28.3,
+"vitamina_b6": 0.26,
 "folato": 9.0,
 "vitamina_b12": 2.83,
 "vitamina_d": 0.7,
@@ -9564,8 +9479,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.16,
-"vitamina_b3": 3.28,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.28
 },
 {
 "nome": "Carne, bovina, fraldinha, com gordura, cozida",
@@ -9589,7 +9503,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 1.61,
-"vitamina_b6": 0.07,
+"vitamina_b6": 0.28,
 "selenio": 33.0,
 "folato": 9.0,
 "vitamina_b12": 2.7,
@@ -9642,8 +9556,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.55,
-"vitamina_b6": 0.0,
 "selenio": 33.0,
+"vitamina_b6": 0.28,
 "folato": 9.0,
 "vitamina_b12": 2.7,
 "vitamina_d": 0.7,
@@ -9695,8 +9609,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 1.83,
-"vitamina_b6": 0.0,
 "selenio": 13.2,
+"vitamina_b6": 0.15,
 "folato": 7.0,
 "vitamina_b12": 3.13,
 "vitamina_d": 0.0,
@@ -9723,8 +9637,7 @@
 "cobre": 0.09,
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.04,
-"vitamina_b3": 1.18,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.18
 },
 {
 "nome": "Carne, bovina, maminha, crua",
@@ -9772,7 +9685,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.04,
 "vitamina_b3": 1.46,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.28,
 "selenio": 33.0,
 "folato": 9.0,
 "vitamina_b12": 2.7,
@@ -9800,8 +9713,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.07,
-"vitamina_b3": 3.59,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.59
 },
 {
 "nome": "Carne, bovina, miolo de alcatra, sem gordura, grelhado",
@@ -9825,7 +9737,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.05,
 "vitamina_b3": 4.66,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -9854,8 +9766,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.97,
-"vitamina_b6": 0.0,
 "selenio": 33.0,
+"vitamina_b6": 0.28,
 "folato": 9.0,
 "vitamina_b12": 2.7,
 "vitamina_d": 0.7,
@@ -9930,8 +9842,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.04,
 "vitamina_b3": 2.16,
-"vitamina_b6": 0.0,
 "selenio": 28.3,
+"vitamina_b6": 0.26,
 "folato": 9.0,
 "vitamina_b12": 2.83,
 "vitamina_d": 0.7,
@@ -9958,8 +9870,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.21,
-"vitamina_b3": 2.67,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.67
 },
 {
 "nome": "Carne, bovina, patinho, sem gordura, cru",
@@ -9982,8 +9893,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.08,
-"vitamina_b3": 3.61,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.61
 },
 {
 "nome": "Carne, bovina, patinho, sem gordura, grelhado",
@@ -10007,8 +9917,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.03,
 "vitamina_b3": 3.01,
-"vitamina_b6": 0.0,
 "selenio": 33.0,
+"vitamina_b6": 0.28,
 "folato": 9.0,
 "vitamina_b12": 2.7,
 "vitamina_d": 0.7,
@@ -10036,8 +9946,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.3,
 "vitamina_b3": 4.54,
-"vitamina_b6": 0.0,
 "selenio": 31.7,
+"vitamina_b6": 0.4,
 "folato": 10.0,
 "vitamina_b12": 1.71,
 "vitamina_d": 0.6,
@@ -10088,8 +9998,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.16,
-"vitamina_b3": 4.77,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.77
 },
 {
 "nome": "Carne, bovina, picanha, com gordura, grelhada",
@@ -10113,7 +10022,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.06,
 "vitamina_b3": 1.6,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -10141,8 +10050,7 @@
 "cobre": 0.08,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
-"vitamina_b3": 1.89,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.89
 },
 {
 "nome": "Carne, bovina, picanha, sem gordura, grelhada",
@@ -10166,7 +10074,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
 "vitamina_b3": 1.82,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.4,
 "selenio": 31.7,
 "folato": 10.0,
 "vitamina_b12": 1.71,
@@ -10194,8 +10102,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.06,
-"vitamina_b3": 2.32,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.32
 },
 {
 "nome": "Carne, bovina, seca, crua",
@@ -10218,8 +10125,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.07,
-"vitamina_b3": 2.83,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.83
 },
 {
 "nome": "Coxinha de frango, frita",
@@ -10243,8 +10149,8 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.6,
-"vitamina_b6": 0.0,
 "selenio": 21.4,
+"vitamina_b6": 0.19,
 "folato": 50.5,
 "vitamina_b12": 1.27,
 "vitamina_d": 0.64,
@@ -10271,8 +10177,7 @@
 "cobre": 0.1,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.04,
-"vitamina_b3": 1.95,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.95
 },
 {
 "nome": "Croquete, de carne, frito",
@@ -10296,8 +10201,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.04,
 "vitamina_b3": 4.77,
-"vitamina_b6": 0.0,
 "selenio": 21.4,
+"vitamina_b6": 0.19,
 "folato": 50.5,
 "vitamina_b12": 1.27,
 "vitamina_d": 0.64,
@@ -10324,8 +10229,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Empada, de frango, pré-cozida",
@@ -10372,8 +10276,7 @@
 "cobre": 0.02,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.04,
-"vitamina_b3": 2.58,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.58
 },
 {
 "nome": "Frango, caipira, inteiro, com pele, cozido",
@@ -10397,8 +10300,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 6.33,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10426,8 +10329,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.03,
 "vitamina_b3": 9.2,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10454,8 +10357,7 @@
 "cobre": 0.2,
 "vitamina_b1": 0.23,
 "vitamina_b2": 0.35,
-"vitamina_b3": 3.39,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.39
 },
 {
 "nome": "Frango, coração, grelhado",
@@ -10479,8 +10381,8 @@
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.19,
 "vitamina_b3": 9.7,
-"vitamina_b6": 0.0,
 "selenio": 8.0,
+"vitamina_b6": 0.32,
 "folato": 80.0,
 "vitamina_b12": 7.29,
 "vitamina_d": 0.2,
@@ -10508,8 +10410,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.05,
 "vitamina_b3": 10.4,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10536,8 +10438,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.05,
-"vitamina_b3": 2.04,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.04
 },
 {
 "nome": "Frango, coxa, sem pele, cozida",
@@ -10561,8 +10462,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
 "vitamina_b3": 8.2,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10589,8 +10490,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.17,
 "vitamina_b2": 0.05,
-"vitamina_b3": 3.53,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.53
 },
 {
 "nome": "Frango, fígado, cru",
@@ -10613,8 +10513,7 @@
 "cobre": 0.26,
 "vitamina_b1": 0.62,
 "vitamina_b2": 0.56,
-"vitamina_b3": 6.36,
-"vitamina_b6": 0.0
+"vitamina_b3": 6.36
 },
 {
 "nome": "Frango, filé, à milanesa",
@@ -10638,7 +10537,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.04,
 "vitamina_b3": 11.07,
-"vitamina_b6": 0.52,
+"vitamina_b6": 0.6,
 "selenio": 27.1,
 "folato": 13.1,
 "vitamina_b12": 0.34,
@@ -10666,8 +10565,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.03,
-"vitamina_b3": 3.28,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.28
 },
 {
 "nome": "Frango, inteiro, sem pele, assado",
@@ -10691,8 +10589,8 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
 "vitamina_b3": 11.2,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10720,8 +10618,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
 "vitamina_b3": 12.83,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10748,8 +10646,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.03,
-"vitamina_b3": 3.28,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.28
 },
 {
 "nome": "Frango, peito, com pele, assado",
@@ -10773,8 +10670,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 15.8,
-"vitamina_b6": 0.0,
 "selenio": 24.4,
+"vitamina_b6": 0.6,
 "folato": 4.0,
 "vitamina_b12": 0.34,
 "vitamina_d": 0.2,
@@ -10801,8 +10698,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
-"vitamina_b3": 2.58,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.58
 },
 {
 "nome": "Frango, peito, sem pele, cozido",
@@ -10826,8 +10722,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
 "vitamina_b3": 7.6,
-"vitamina_b6": 0.0,
 "selenio": 24.4,
+"vitamina_b6": 0.6,
 "folato": 4.0,
 "vitamina_b12": 0.34,
 "vitamina_d": 0.2,
@@ -10854,8 +10750,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.0,
-"vitamina_b3": 5.86,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.86
 },
 {
 "nome": "Frango, peito, sem pele, grelhado",
@@ -10879,8 +10774,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.0,
 "vitamina_b3": 24.83,
-"vitamina_b6": 0.0,
 "selenio": 24.4,
+"vitamina_b6": 0.6,
 "folato": 4.0,
 "vitamina_b12": 0.34,
 "vitamina_d": 0.2,
@@ -10908,8 +10803,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.05,
 "vitamina_b3": 11.2,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10936,8 +10831,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.06,
-"vitamina_b3": 3.4,
-"vitamina_b6": 0.0
+"vitamina_b3": 3.4
 },
 {
 "nome": "Frango, sobrecoxa, sem pele, assada",
@@ -10961,8 +10855,8 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.05,
 "vitamina_b3": 10.2,
-"vitamina_b6": 0.0,
 "selenio": 23.9,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.3,
 "vitamina_d": 0.3,
@@ -10989,8 +10883,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.06,
-"vitamina_b3": 4.06,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.06
 },
 {
 "nome": "Hambúrguer, bovino, cru",
@@ -11038,8 +10931,8 @@
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.06,
 "vitamina_b3": 2.73,
-"vitamina_b6": 0.0,
 "selenio": 22.8,
+"vitamina_b6": 0.35,
 "folato": 6.0,
 "vitamina_b12": 2.5,
 "vitamina_d": 0.45,
@@ -11067,8 +10960,8 @@
 "vitamina_b1": 0.18,
 "vitamina_b2": 0.06,
 "vitamina_b3": 5.77,
-"vitamina_b6": 0.0,
 "selenio": 21.6,
+"vitamina_b6": 0.35,
 "folato": 6.0,
 "vitamina_b12": 2.5,
 "vitamina_d": 0.45,
@@ -11095,8 +10988,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.05,
-"vitamina_b3": 4.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.6
 },
 {
 "nome": "Lingüiça, frango, frita",
@@ -11119,8 +11011,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.05,
-"vitamina_b3": 5.67,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.67
 },
 {
 "nome": "Lingüiça, frango, grelhada",
@@ -11143,8 +11034,7 @@
 "cobre": 0.09,
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.04,
-"vitamina_b3": 5.97,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.97
 },
 {
 "nome": "Lingüiça, porco, crua",
@@ -11167,8 +11057,7 @@
 "cobre": 0.04,
 "vitamina_b1": 0.49,
 "vitamina_b2": 0.05,
-"vitamina_b3": 2.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.6
 },
 {
 "nome": "Lingüiça, porco, frita",
@@ -11192,8 +11081,8 @@
 "vitamina_b1": 0.41,
 "vitamina_b2": 0.07,
 "vitamina_b3": 5.83,
-"vitamina_b6": 0.0,
 "selenio": 14.4,
+"vitamina_b6": 0.05,
 "folato": 2.0,
 "vitamina_b12": 0.43,
 "vitamina_d": 0.7,
@@ -11221,8 +11110,8 @@
 "vitamina_b1": 0.4,
 "vitamina_b2": 0.07,
 "vitamina_b3": 6.6,
-"vitamina_b6": 0.0,
 "selenio": 14.4,
+"vitamina_b6": 0.05,
 "folato": 2.0,
 "vitamina_b12": 0.43,
 "vitamina_d": 0.7,
@@ -11250,8 +11139,8 @@
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.06,
 "vitamina_b3": 3.0,
-"vitamina_b6": 0.0,
 "selenio": 13.5,
+"vitamina_b6": 0.17,
 "folato": 2.0,
 "vitamina_b12": 1.18,
 "vitamina_d": 1.1,
@@ -11279,8 +11168,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 6.23,
-"vitamina_b6": 0.0,
 "selenio": 29.9,
+"vitamina_b6": 0.29,
 "folato": 6.0,
 "vitamina_b12": 0.28,
 "vitamina_d": 0.15,
@@ -11307,8 +11196,7 @@
 "cobre": 0.36,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
-"vitamina_b3": 4.23,
-"vitamina_b6": 0.0
+"vitamina_b3": 4.23
 },
 {
 "nome": "Porco, bisteca, crua",
@@ -11331,8 +11219,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.9,
 "vitamina_b2": 0.0,
-"vitamina_b3": 2.65,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.65
 },
 {
 "nome": "Porco, bisteca, frita",
@@ -11356,8 +11243,8 @@
 "vitamina_b1": 0.34,
 "vitamina_b2": 0.0,
 "vitamina_b3": 3.25,
-"vitamina_b6": 0.0,
 "selenio": 37.4,
+"vitamina_b6": 0.35,
 "folato": 4.0,
 "vitamina_b12": 1.08,
 "vitamina_d": 1.1,
@@ -11385,7 +11272,7 @@
 "vitamina_b1": 0.77,
 "vitamina_b2": 0.14,
 "vitamina_b3": 1.92,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.35,
 "selenio": 37.4,
 "folato": 4.0,
 "vitamina_b12": 1.08,
@@ -11414,8 +11301,8 @@
 "vitamina_b1": 0.71,
 "vitamina_b2": 0.05,
 "vitamina_b3": 10.63,
-"vitamina_b6": 0.0,
 "selenio": 37.4,
+"vitamina_b6": 0.35,
 "folato": 4.0,
 "vitamina_b12": 1.08,
 "vitamina_d": 1.1,
@@ -11442,8 +11329,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.62,
 "vitamina_b2": 0.0,
-"vitamina_b3": 8.27,
-"vitamina_b6": 0.0
+"vitamina_b3": 8.27
 },
 {
 "nome": "Porco, lombo, assado",
@@ -11467,7 +11353,7 @@
 "vitamina_b1": 0.75,
 "vitamina_b2": 0.07,
 "vitamina_b3": 12.43,
-"vitamina_b6": 0.11,
+"vitamina_b6": 0.4,
 "selenio": 43.3,
 "folato": 5.0,
 "vitamina_b12": 0.66,
@@ -11495,8 +11381,7 @@
 "cobre": 0.01,
 "vitamina_b1": 0.95,
 "vitamina_b2": 0.0,
-"vitamina_b3": 13.83,
-"vitamina_b6": 0.0
+"vitamina_b3": 13.83
 },
 {
 "nome": "Porco, orelha, salgada, crua",
@@ -11519,8 +11404,7 @@
 "cobre": 0.23,
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.03,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Porco, pernil, assado",
@@ -11544,8 +11428,8 @@
 "vitamina_b1": 0.77,
 "vitamina_b2": 0.09,
 "vitamina_b3": 6.57,
-"vitamina_b6": 0.0,
 "selenio": 43.3,
+"vitamina_b6": 0.4,
 "folato": 5.0,
 "vitamina_b12": 0.66,
 "vitamina_d": 1.1,
@@ -11572,8 +11456,7 @@
 "cobre": 0.16,
 "vitamina_b1": 1.06,
 "vitamina_b2": 0.06,
-"vitamina_b3": 5.67,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.67
 },
 {
 "nome": "Porco, rabo, salgado, cru",
@@ -11596,8 +11479,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.06,
-"vitamina_b3": 1.43,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.43
 },
 {
 "nome": "Presunto, com capa de gordura",
@@ -11621,8 +11503,8 @@
 "vitamina_b1": 0.62,
 "vitamina_b2": 0.03,
 "vitamina_b3": 3.78,
-"vitamina_b6": 0.0,
 "selenio": 35.9,
+"vitamina_b6": 0.3,
 "folato": 5.0,
 "vitamina_b12": 1.06,
 "vitamina_d": 0.8,
@@ -11650,8 +11532,8 @@
 "vitamina_b1": 0.5,
 "vitamina_b2": 0.03,
 "vitamina_b3": 4.0,
-"vitamina_b6": 0.0,
 "selenio": 35.9,
+"vitamina_b6": 0.3,
 "folato": 5.0,
 "vitamina_b12": 1.06,
 "vitamina_d": 0.8,
@@ -11677,8 +11559,7 @@
 "manganes": 0.76,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.04,
-"vitamina_b3": 1.81,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.81
 },
 {
 "nome": "Quibe, cru",
@@ -11701,8 +11582,7 @@
 "cobre": 0.13,
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.03,
-"vitamina_b3": 1.2,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.2
 },
 {
 "nome": "Quibe, frito",
@@ -11726,8 +11606,8 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.1,
 "vitamina_b3": 1.5,
-"vitamina_b6": 0.0,
 "selenio": 21.4,
+"vitamina_b6": 0.19,
 "folato": 50.5,
 "vitamina_b12": 1.27,
 "vitamina_d": 0.64,
@@ -11755,8 +11635,8 @@
 "vitamina_b1": 0.88,
 "vitamina_b2": 0.23,
 "vitamina_b3": 12.49,
-"vitamina_b6": 0.0,
 "selenio": 31.3,
+"vitamina_b6": 0.46,
 "folato": 3.0,
 "vitamina_b12": 1.52,
 "vitamina_d": 0.72,
@@ -11783,8 +11663,7 @@
 "cobre": 0.11,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 5.1,
-"vitamina_b6": 0.0
+"vitamina_b3": 5.1
 },
 {
 "nome": "Toucinho, frito",
@@ -11808,8 +11687,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 5.03,
-"vitamina_b6": 0.0,
 "selenio": 62.0,
+"vitamina_b6": 0.35,
 "folato": 2.0,
 "vitamina_b12": 1.23,
 "vitamina_d": 0.7,
@@ -11837,8 +11716,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.14,
 "vitamina_b3": 0.33,
-"vitamina_b6": 0.0,
 "selenio": 2.0,
+"vitamina_b6": 0.03,
 "folato": 5.9,
 "vitamina_b12": 0.31,
 "vitamina_d": 0.01,
@@ -11866,8 +11745,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.5,
+"vitamina_b6": 0.03,
 "folato": 4.0,
 "vitamina_b12": 0.2,
 "vitamina_d": 1.1,
@@ -11895,8 +11774,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.22,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 2.2,
+"vitamina_b6": 0.03,
 "folato": 7.0,
 "vitamina_b12": 0.37,
 "vitamina_d": 0.04,
@@ -11924,8 +11803,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.22,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 3.6,
+"vitamina_b6": 0.05,
 "folato": 12.0,
 "vitamina_b12": 0.61,
 "vitamina_d": 0.0,
@@ -11953,7 +11832,7 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.12,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.02,
+"vitamina_b6": 0.04,
 "selenio": 4.0,
 "folato": 7.0,
 "vitamina_b12": 0.47,
@@ -11982,8 +11861,8 @@
 "vitamina_b1": 0.02,
 "vitamina_b2": 0.1,
 "vitamina_b3": 0.38,
-"vitamina_b6": 0.0,
 "selenio": 4.0,
+"vitamina_b6": 0.04,
 "folato": 7.0,
 "vitamina_b12": 0.47,
 "vitamina_d": 0.06,
@@ -12040,8 +11919,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.14,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.4,
+"vitamina_b6": 0.05,
 "folato": 1.0,
 "vitamina_b12": 0.07,
 "vitamina_d": 0.3,
@@ -12069,7 +11948,7 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.29,
 "vitamina_b3": 1.23,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.04,
 "selenio": 1.9,
 "folato": 5.0,
 "vitamina_b12": 0.33,
@@ -12098,8 +11977,8 @@
 "vitamina_b1": 0.32,
 "vitamina_b2": 1.2,
 "vitamina_b3": 0.81,
-"vitamina_b6": 0.0,
 "selenio": 27.3,
+"vitamina_b6": 0.34,
 "folato": 50.0,
 "vitamina_b12": 3.99,
 "vitamina_d": 11.0,
@@ -12127,8 +12006,8 @@
 "vitamina_b1": 0.24,
 "vitamina_b2": 1.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 29.6,
+"vitamina_b6": 0.29,
 "folato": 40.0,
 "vitamina_b12": 3.52,
 "vitamina_d": 8.0,
@@ -12156,8 +12035,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.11,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 2.5,
+"vitamina_b6": 0.04,
 "folato": 5.0,
 "vitamina_b12": 0.46,
 "vitamina_d": 1.08,
@@ -12185,8 +12064,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.25,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 12.4,
+"vitamina_b6": 0.08,
 "folato": 18.0,
 "vitamina_b12": 1.11,
 "vitamina_d": 0.11,
@@ -12214,8 +12093,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.32,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 12.4,
+"vitamina_b6": 0.08,
 "folato": 18.0,
 "vitamina_b12": 1.11,
 "vitamina_d": 0.11,
@@ -12243,8 +12122,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.2,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 16.1,
+"vitamina_b6": 0.06,
 "folato": 8.0,
 "vitamina_b12": 0.73,
 "vitamina_d": 0.16,
@@ -12272,7 +12151,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.44,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.23,
+"vitamina_b6": 0.05,
 "selenio": 17.7,
 "folato": 10.0,
 "vitamina_b12": 2.26,
@@ -12300,8 +12179,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.2,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Queijo, petit suisse, morango",
@@ -12349,8 +12227,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.22,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 16.3,
+"vitamina_b6": 0.08,
 "folato": 10.0,
 "vitamina_b12": 2.31,
 "vitamina_d": 0.16,
@@ -12378,8 +12256,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.19,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 4.0,
+"vitamina_b6": 0.07,
 "folato": 18.0,
 "vitamina_b12": 0.6,
 "vitamina_d": 0.58,
@@ -12407,8 +12285,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.15,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 14.5,
+"vitamina_b6": 0.04,
 "folato": 12.0,
 "vitamina_b12": 0.34,
 "vitamina_d": 0.11,
@@ -12494,7 +12372,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -12519,7 +12396,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.0,
 "selenio": 0.2,
 "folato": 0.0,
 "vitamina_b12": 0.0,
@@ -12547,7 +12424,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b6": 0.14,
+"vitamina_b6": 0.05,
 "selenio": 0.6,
 "vitamina_b3": 0.52,
 "folato": 6.0,
@@ -12664,8 +12541,8 @@
 "vitamina_b1": 0.01,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.0,
+"vitamina_b6": 0.03,
 "folato": 3.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -12830,8 +12707,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.24,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 32.5,
+"vitamina_b6": 0.11,
 "folato": 38.6,
 "vitamina_b12": 0.97,
 "vitamina_d": 1.12,
@@ -12859,8 +12736,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.12,
 "vitamina_b3": 0.97,
-"vitamina_b6": 0.0,
 "selenio": 30.8,
+"vitamina_b6": 0.12,
 "folato": 44.0,
 "vitamina_b12": 1.11,
 "vitamina_d": 1.28,
@@ -12887,8 +12764,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.08,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Ovo, de galinha, gema, cozida/10minutos",
@@ -12911,8 +12787,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.18,
 "vitamina_b2": 0.22,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Ovo, de galinha, inteiro, cozido/10minutos",
@@ -12936,8 +12811,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.3,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 30.8,
+"vitamina_b6": 0.12,
 "folato": 44.0,
 "vitamina_b12": 1.11,
 "vitamina_d": 1.28,
@@ -12965,8 +12840,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.58,
 "vitamina_b3": 0.75,
-"vitamina_b6": 0.0,
 "selenio": 30.8,
+"vitamina_b6": 0.12,
 "folato": 44.0,
 "vitamina_b12": 1.11,
 "vitamina_d": 1.28,
@@ -12994,8 +12869,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.32,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 36.3,
+"vitamina_b6": 0.13,
 "folato": 47.8,
 "vitamina_b12": 1.21,
 "vitamina_d": 1.39,
@@ -13023,7 +12898,7 @@
 "vitamina_b1": 1.38,
 "vitamina_b2": 1.02,
 "vitamina_b3": 4.99,
-"vitamina_b6": 1.52,
+"vitamina_b6": 0.91,
 "selenio": 1.9,
 "folato": 4.0,
 "vitamina_b12": 0.0,
@@ -13081,8 +12956,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.2,
+"vitamina_b6": 0.04,
 "folato": 1.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -13167,8 +13042,7 @@
 "cobre": 0.45,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.24,
-"vitamina_b3": 1.37,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.37
 },
 {
 "nome": "Chocolate, ao leite, dietético",
@@ -13192,8 +13066,8 @@
 "vitamina_b1": 0.31,
 "vitamina_b2": 0.25,
 "vitamina_b3": 0.79,
-"vitamina_b6": 0.0,
 "selenio": 6.0,
+"vitamina_b6": 0.08,
 "folato": 19.5,
 "vitamina_b12": 0.62,
 "vitamina_d": 0.0,
@@ -13220,8 +13094,7 @@
 "cobre": 0.77,
 "vitamina_b1": 0.2,
 "vitamina_b2": 0.04,
-"vitamina_b3": 1.06,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.06
 },
 {
 "nome": "Cocada branca",
@@ -13244,7 +13117,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.47,
-"vitamina_b6": 0.16,
+"vitamina_b6": 0.1,
 "fosforo": 37.5,
 "selenio": 6.2,
 "folato": 2.8,
@@ -13299,8 +13172,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.26,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 14.7,
+"vitamina_b6": 0.05,
 "folato": 11.0,
 "vitamina_b12": 0.44,
 "vitamina_d": 0.13,
@@ -13328,7 +13201,7 @@
 "vitamina_b1": 0.19,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.22,
+"vitamina_b6": 0.0,
 "selenio": 1.6,
 "folato": 1.1,
 "vitamina_b12": 0.0,
@@ -13377,8 +13250,7 @@
 "cobre": 0.2,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Maria mole, coco queimado",
@@ -13401,8 +13273,7 @@
 "cobre": 0.03,
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Marmelada",
@@ -13426,8 +13297,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 2.0,
+"vitamina_b6": 0.02,
 "folato": 11.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -13455,8 +13326,8 @@
 "vitamina_b1": 0.11,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.8,
+"vitamina_b6": 0.02,
 "folato": 2.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -13533,7 +13404,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.2,
 "vitamina_b12": 0.0
 },
 {
@@ -13558,7 +13429,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 11.89,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -13582,8 +13452,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 1.41,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Fermento em pó, químico",
@@ -13623,8 +13492,7 @@
 "cobre": 0.29,
 "vitamina_b1": 0.3,
 "vitamina_b2": 0.36,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Gelatina, sabores variados, pó",
@@ -13647,8 +13515,7 @@
 "cobre": 0.0,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Sal, dietético",
@@ -13751,7 +13618,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.03,
 "selenio": 0.9,
 "folato": 3.0,
 "vitamina_b12": 0.0,
@@ -13780,8 +13647,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 0.9,
+"vitamina_b6": 0.03,
 "folato": 3.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -13808,8 +13675,7 @@
 "cobre": 0.01,
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Leite, de coco",
@@ -13833,8 +13699,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 3.7,
+"vitamina_b6": 0.03,
 "folato": 14.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -13862,8 +13728,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 12.0,
+"vitamina_b6": 0.02,
 "folato": 4.0,
 "vitamina_b12": 0.05,
 "vitamina_d": 0.07,
@@ -13890,8 +13756,7 @@
 "cobre": 0.23,
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Arroz carreteiro",
@@ -13962,8 +13827,7 @@
 "cobre": 0.17,
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.04,
-"vitamina_b3": 2.09,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.09
 },
 {
 "nome": "Bife à cavalo, com contra filé",
@@ -13986,8 +13850,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.1,
-"vitamina_b3": 2.92,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.92
 },
 {
 "nome": "Bolinho de arroz",
@@ -14010,8 +13873,7 @@
 "cobre": 0.13,
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.05,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Camarão à baiana",
@@ -14034,8 +13896,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.31,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.31
 },
 {
 "nome": "Charuto, de repolho",
@@ -14058,9 +13919,9 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.32,
-"vitamina_b6": 0.0,
 "cobre": 0.1,
 "selenio": 9.1,
+"vitamina_b6": 0.15,
 "folato": 19.5,
 "vitamina_b12": 0.62,
 "vitamina_d": 0.19,
@@ -14088,7 +13949,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.06,
+"vitamina_b6": 0.04,
 "selenio": 3.8,
 "folato": 6.8,
 "vitamina_b12": 0.0,
@@ -14116,8 +13977,7 @@
 "cobre": 0.05,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.93,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.93
 },
 {
 "nome": "Cuxá, molho",
@@ -14165,8 +14025,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 4.27,
-"vitamina_b6": 0.0,
 "selenio": 11.8,
+"vitamina_b6": 0.0,
 "folato": 3.0,
 "vitamina_b12": 0.72,
 "vitamina_d": 0.0,
@@ -14194,8 +14054,8 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.05,
 "vitamina_b3": 3.25,
-"vitamina_b6": 0.0,
 "selenio": 15.2,
+"vitamina_b6": 0.19,
 "folato": 11.9,
 "vitamina_b12": 0.69,
 "vitamina_d": 0.41,
@@ -14247,8 +14107,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.44,
-"vitamina_b6": 0.0,
 "selenio": 6.1,
+"vitamina_b6": 0.13,
 "folato": 42.6,
 "vitamina_b12": 0.2,
 "vitamina_d": 0.08,
@@ -14276,8 +14136,8 @@
 "vitamina_b1": 0.08,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.93,
-"vitamina_b6": 0.0,
 "selenio": 8.3,
+"vitamina_b6": 0.13,
 "folato": 100.2,
 "vitamina_b12": 0.27,
 "vitamina_d": 0.16,
@@ -14304,8 +14164,7 @@
 "cobre": 0.02,
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
-"vitamina_b3": 1.64,
-"vitamina_b6": 0.0
+"vitamina_b3": 1.64
 },
 {
 "nome": "Macarrão, molho bolognesa",
@@ -14329,8 +14188,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.44,
-"vitamina_b6": 0.0,
 "selenio": 16.3,
+"vitamina_b6": 0.09,
 "folato": 69.1,
 "vitamina_b12": 0.27,
 "vitamina_d": 0.05,
@@ -14358,7 +14217,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.07,
 "vitamina_b3": 2.58,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.27,
 "selenio": 15.8,
 "folato": 46.1,
 "vitamina_b12": 0.54,
@@ -14409,7 +14268,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.29,
 "selenio": 4.4,
 "folato": 14.0,
 "vitamina_b12": 0.19,
@@ -14438,7 +14297,7 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.21,
 "selenio": 0.5,
 "folato": 11.5,
 "vitamina_b12": 0.0,
@@ -14467,8 +14326,8 @@
 "vitamina_b1": 0.05,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.48,
-"vitamina_b6": 0.0,
 "selenio": 15.6,
+"vitamina_b6": 0.34,
 "folato": 20.4,
 "vitamina_b12": 0.37,
 "vitamina_d": 0.35,
@@ -14496,8 +14355,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.11,
 "vitamina_b3": 3.84,
-"vitamina_b6": 0.0,
 "selenio": 37.5,
+"vitamina_b6": 0.39,
 "folato": 232.5,
 "vitamina_b12": 6.66,
 "vitamina_d": 0.1,
@@ -14525,7 +14384,6 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.6,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -14548,8 +14406,7 @@
 "manganes": 0.12,
 "cobre": 0.22,
 "vitamina_b1": 0.05,
-"vitamina_b2": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b2": 0.0
 },
 {
 "nome": "Tapioca, com manteiga",
@@ -14572,8 +14429,7 @@
 "cobre": 0.01,
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
-"vitamina_b3": 0.0,
-"vitamina_b6": 0.0
+"vitamina_b3": 0.0
 },
 {
 "nome": "Tucupi, com pimenta-de-cheiro",
@@ -14597,7 +14453,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.05,
+"vitamina_b6": 0.0,
 "selenio": 0.0,
 "folato": 0.0,
 "vitamina_b12": 0.0,
@@ -14626,8 +14482,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.77,
-"vitamina_b6": 0.0,
 "selenio": 11.2,
+"vitamina_b6": 0.13,
 "folato": 3.5,
 "vitamina_b12": 1.27,
 "vitamina_d": 0.3,
@@ -14655,8 +14511,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.8,
-"vitamina_b6": 0.0,
 "selenio": 21.7,
+"vitamina_b6": 0.4,
 "folato": 41.2,
 "vitamina_b12": 1.12,
 "vitamina_d": 10.29,
@@ -14683,8 +14539,7 @@
 "cobre": 0.07,
 "vitamina_b1": 0.14,
 "vitamina_b2": 0.05,
-"vitamina_b3": 2.6,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.6
 },
 {
 "nome": "Yakisoba",
@@ -14707,8 +14562,7 @@
 "cobre": 0.06,
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.0,
-"vitamina_b3": 2.09,
-"vitamina_b6": 0.0
+"vitamina_b3": 2.09
 },
 {
 "nome": "Amendoim, grão, cru",
@@ -14732,7 +14586,7 @@
 "vitamina_b1": 0.1,
 "vitamina_b2": 0.03,
 "vitamina_b3": 10.18,
-"vitamina_b6": 0.76,
+"vitamina_b6": 0.35,
 "selenio": 7.2,
 "folato": 240.0,
 "vitamina_b12": 0.0,
@@ -14811,8 +14665,8 @@
 "vitamina_b1": 0.07,
 "vitamina_b2": 0.03,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.7,
+"vitamina_b6": 0.06,
 "folato": 44.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -14840,8 +14694,8 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 1.5,
+"vitamina_b6": 0.06,
 "folato": 48.6,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -14894,7 +14748,6 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -14944,7 +14797,7 @@
 "vitamina_b1": 0.13,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.06,
 "selenio": 1.5,
 "folato": 48.6,
 "vitamina_b12": 0.0,
@@ -14998,7 +14851,7 @@
 "vitamina_b1": 0.06,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.06,
 "selenio": 1.5,
 "folato": 48.6,
 "vitamina_b12": 0.0,
@@ -15052,7 +14905,7 @@
 "vitamina_b1": 0.09,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.04,
+"vitamina_b6": 0.06,
 "selenio": 1.5,
 "folato": 48.6,
 "vitamina_b12": 0.0,
@@ -15106,8 +14959,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 3.69,
-"vitamina_b6": 0.0,
 "selenio": 1.5,
+"vitamina_b6": 0.06,
 "folato": 48.6,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -15135,7 +14988,6 @@
 "vitamina_b1": 0.16,
 "vitamina_b2": 0.03,
 "vitamina_b3": 3.92,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -15160,7 +15012,7 @@
 "vitamina_b1": 0.15,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.06,
 "selenio": 1.5,
 "folato": 48.6,
 "vitamina_b12": 0.0,
@@ -15264,8 +15116,8 @@
 "vitamina_b1": 0.03,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 3.9,
+"vitamina_b6": 0.18,
 "folato": 181.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -15347,7 +15199,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.03,
 "vitamina_b3": 5.94,
-"vitamina_b6": 0.11,
+"vitamina_b6": 0.09,
 "selenio": 3.1,
 "folato": 43.4,
 "vitamina_b12": 0.0,
@@ -15401,8 +15253,8 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 4.8,
+"vitamina_b6": 0.08,
 "folato": 18.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -15430,7 +15282,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.11,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.35,
+"vitamina_b6": 0.51,
 "selenio": 14.9,
 "folato": 96.4,
 "vitamina_b12": 0.0,
@@ -15459,7 +15311,7 @@
 "vitamina_b1": 0.04,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.05,
 "selenio": 8.9,
 "folato": 44.0,
 "vitamina_b12": 0.0,
@@ -15511,7 +15363,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -15536,8 +15387,8 @@
 "vitamina_b1": 0.29,
 "vitamina_b2": 0.16,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "selenio": 2.8,
+"vitamina_b6": 0.13,
 "folato": 29.0,
 "vitamina_b12": 0.0,
 "vitamina_d": 0.0,
@@ -15565,7 +15416,7 @@
 "vitamina_b1": 0.29,
 "vitamina_b2": 0.05,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.39,
+"vitamina_b6": 0.26,
 "selenio": 11.7,
 "folato": 69.0,
 "vitamina_b12": 0.0,
@@ -15594,7 +15445,7 @@
 "vitamina_b1": 0.3,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.44,
+"vitamina_b6": 0.1,
 "selenio": 1917.0,
 "folato": 22.0,
 "vitamina_b12": 0.0,
@@ -15623,7 +15474,7 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.03,
+"vitamina_b6": 0.05,
 "selenio": 10.1,
 "folato": 26.0,
 "vitamina_b12": 0.0,
@@ -15652,7 +15503,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 2.58,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -15677,7 +15527,7 @@
 "vitamina_b1": 0.94,
 "vitamina_b2": 0.0,
 "vitamina_b3": 5.92,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.4,
 "selenio": 97.5,
 "folato": 115.0,
 "vitamina_b12": 0.0,
@@ -15706,7 +15556,7 @@
 "vitamina_b1": 0.12,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.47,
 "selenio": 25.4,
 "folato": 87.0,
 "vitamina_b12": 0.0,
@@ -15735,7 +15585,6 @@
 "vitamina_b1": 0.0,
 "vitamina_b2": 0.0,
 "vitamina_b3": 0.0,
-"vitamina_b6": 0.0,
 "vitamina_b12": 0.0
 },
 {
@@ -15785,7 +15634,7 @@
 "vitamina_b1": 0.38,
 "vitamina_b2": 0.0,
 "vitamina_b3": 1.08,
-"vitamina_b6": 0.13,
+"vitamina_b6": 0.54,
 "selenio": 4.9,
 "folato": 98.0,
 "vitamina_b12": 0.0,

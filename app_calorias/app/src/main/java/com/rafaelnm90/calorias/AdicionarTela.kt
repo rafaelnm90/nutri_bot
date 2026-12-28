@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
@@ -38,6 +39,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +94,9 @@ import kotlinx.coroutines.withContext
  * Um alimento salvo com valor errado é corrigido (ou apagado) no lápis dele.
  */
 
+/** Um lançamento feito na tela de adicionar: os registros dele e o que o rodapé mostra. */
+private data class Lancamento(val ids: List<Long>, val texto: String)
+
 /**
  * [hojeAgora] é o dia de hoje que o app viu ao voltar para a frente: muda depois da
  * meia-noite e refaz o título, que passa a mostrar o dia da comida.
@@ -117,6 +122,10 @@ fun AdicionarTela(
     val meus = remember(versao) { banco.meusAlimentos() }
     // Um alimento que mudou de nome não aparece duas vezes, com o nome antigo e o novo.
     val recentes = remember(versao) { comCorrecoes(banco.recentes(), meus, taco).distinctBy { it.nome } }
+    // Na tela, a ordem é a de quando ela abriu: o lançado pelo "+" pularia para o alto, e o toque
+    // seguinte cairia em outro alimento.
+    val ordemAoAbrir = remember { recentes.map { it.nome } }
+    val recentesNaTela = remember(recentes) { naOrdemDeAntes(recentes, ordemAoAbrir) }
     // Refeição salva também leva o que foi corrigido depois de guardada.
     val salvas = remember(versao) {
         banco.refeicoesSalvas().map { it.copy(itens = comValoresDeAgora(it.itens, meus, taco)) }
@@ -157,26 +166,41 @@ fun AdicionarTela(
     // O alimento salvo sendo corrigido; sem o número dele, o do mesmo código de barras.
     var editando by remember { mutableStateOf<Pair<Long?, Alimento>?>(null) }
     var apagandoSalva by remember { mutableStateOf<RefeicaoSalva?>(null) }
-    // O último lançamento, para desfazer um toque errado sem sair daqui.
-    var ultimos by remember { mutableStateOf(emptyList<Long>()) }
-    var ultimoNome by remember { mutableStateOf("") }
+    // Os lançamentos feitos aqui, para desfazer um toque errado sem sair: um por vez, do último para trás.
+    var lancamentos by remember { mutableStateOf(emptyList<Lancamento>()) }
     var nomeNovo by remember { mutableStateOf("") }
+    // O último "+" dos recentes, para um toque repetido não lançar duas vezes.
+    var ultimoRapido by remember { mutableStateOf<Pair<String, Long>?>(null) }
 
-    fun lancou(ids: List<Long>, nome: String) {
+    fun lancou(ids: List<Long>, texto: String) {
         adicionados += ids.size
-        ultimos = ids
-        ultimoNome = nome
+        lancamentos = lancamentos + Lancamento(ids, texto)
         termo = ""
     }
 
     fun adicionar(alimento: Alimento, gramas: Double) {
-        lancou(listOf(banco.adicionar(dia, refeicao, alimento, gramas)), alimento.nome)
+        // A quantidade vem antes do nome: um nome comprido é cortado no rodapé.
+        val medidas = MedidasNoApp.de(contexto)[alimento.nome].orEmpty()
+        val quanto = Medidas.marcada(gramas, medidas)?.let { Medidas.descrever(it) }
+            ?: "${paraCampo(gramas)} ${unidade(alimento)}"
+        lancou(listOf(banco.adicionar(dia, refeicao, alimento, gramas)), "$quanto · ${alimento.nome}")
+    }
+
+    /** O "+" dos recentes: lança na hora a quantidade que a linha mostra. */
+    fun lancarDeNovo(alimento: Alimento, gramas: Double) {
+        val agora = SystemClock.elapsedRealtime()
+        ultimoRapido?.let { (nome, quando) -> if (nome == alimento.nome && agora - quando < 1000) return }
+        ultimoRapido = alimento.nome to agora
+        adicionar(alimento, gramas)
     }
 
     fun desfazer() {
-        ultimos.forEach { banco.apagarRegistro(it) }
-        adicionados -= ultimos.size
-        ultimos = emptyList()
+        val ultimo = lancamentos.lastOrNull() ?: return
+        ultimo.ids.forEach { banco.apagarRegistro(it) }
+        adicionados -= ultimo.ids.size
+        lancamentos = lancamentos.dropLast(1)
+        // Desfeito, o mesmo "+" já pode lançar de novo.
+        ultimoRapido = null
     }
 
     /** Chama a IA; com itens, entrega a aoReceber; sem itens, mostra o que ela respondeu. */
@@ -420,9 +444,20 @@ fun AdicionarTela(
                             )
                         }
                     }
-                    if (recentes.isNotEmpty()) {
-                        item { Secao("Recentes") }
-                        items(recentes) { a -> LinhaAlimento(a, avisoDe(a)) { escolhido = a } }
+                    if (recentesNaTela.isNotEmpty()) {
+                        item {
+                            Secao("Recentes")
+                            Text(
+                                "O + lança essa quantidade na hora. Toque no nome para mudar.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        items(recentesNaTela) { a ->
+                            LinhaAlimento(a, avisoDe(a), aoLancar = { gramas -> lancarDeNovo(a, gramas) }) {
+                                escolhido = a
+                            }
+                        }
                     }
                     if (meus.isNotEmpty()) {
                         item { Secao("Meus alimentos") }
@@ -507,13 +542,14 @@ fun AdicionarTela(
                             )
                         }
                         // "Desfazer" ao lado do que ele desfaz; junto do "Pronto", a contagem quebraria em duas.
-                        if (ultimos.isNotEmpty()) {
+                        lancamentos.lastOrNull()?.let { ultimo ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Duas linhas cabem na altura do botão: o nome aparece sem crescer o rodapé.
                                 Text(
-                                    "✓ $ultimoNome",
+                                    "✓ ${ultimo.texto}",
                                     modifier = Modifier.weight(1f, fill = false),
                                     style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 TextButton(onClick = { desfazer() }) { Text("Desfazer") }
@@ -702,8 +738,21 @@ private val DO_PREPARO = listOf(
     Triple("Sal", "Sal, grosso", 1.0),
 )
 
+/** [aoLancar]: o "+" vira um botão que lança na hora a quantidade da linha, sem abrir nada. */
 @Composable
-internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? = null, aoTocar: () -> Unit) {
+internal fun LinhaAlimento(
+    a: Alimento,
+    aviso: String?,
+    aoEditar: (() -> Unit)? = null,
+    aoLancar: ((Double) -> Unit)? = null,
+    aoTocar: () -> Unit,
+) {
+    val contexto = LocalContext.current
+    val medidas = remember(a.nome) { MedidasNoApp.de(contexto)[a.nome].orEmpty() }
+    // A linha mostra o que a quantidade abre: "1 unidade (50 g)" ou os gramas.
+    val gramas = Medidas.inicial(a.porcaoG, medidas)
+    val quanto = "${paraCampo(gramas)} ${unidade(a)}"
+    val emMedidas = Medidas.marcada(gramas, medidas)?.let { "${Medidas.descrever(it)} ($quanto)" }
     Column {
         Row(
             Modifier
@@ -714,12 +763,6 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
         ) {
             Column(Modifier.weight(1f)) {
                 Text(a.nome, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val contexto = LocalContext.current
-                val medidas = remember(a.nome) { MedidasNoApp.de(contexto)[a.nome].orEmpty() }
-                // A linha mostra o que a quantidade abre: "1 unidade (50 g)" ou os gramas.
-                val gramas = Medidas.inicial(a.porcaoG, medidas)
-                val quanto = "${paraCampo(gramas)} ${unidade(a)}"
-                val emMedidas = Medidas.marcada(gramas, medidas)?.let { "${Medidas.descrever(it)} ($quanto)" }
                 Text(
                     listOfNotNull(emMedidas ?: quanto, "${inteiro(a.kcal(gramas))} kcal", origemNaLinha(a.origem))
                         .joinToString(" · "),
@@ -731,7 +774,17 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
             if (aoEditar != null) {
                 IconButton(onClick = aoEditar) { Icon(Icons.Filled.Edit, contentDescription = "Corrigir ${a.nome}") }
             }
-            Icon(Icons.Filled.Add, contentDescription = "Adicionar", tint = MaterialTheme.colorScheme.primary)
+            if (aoLancar != null) {
+                FilledTonalIconButton(onClick = { aoLancar(gramas) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Lançar ${a.nome}, ${emMedidas ?: quanto}")
+                }
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Escolher a quantidade",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
     }
@@ -740,18 +793,19 @@ internal fun LinhaAlimento(a: Alimento, aviso: String?, aoEditar: (() -> Unit)? 
 @Composable
 private fun LinhaSalva(s: RefeicaoSalva, aoUsar: () -> Unit, aoApagar: () -> Unit) {
     var ultimoToque by remember { mutableLongStateOf(0L) }
+    // A linha e o "+" lançam direto: um toque duplo não pode gravar a refeição duas vezes.
+    fun usar() {
+        val agora = SystemClock.elapsedRealtime()
+        if (agora - ultimoToque > 1000) {
+            ultimoToque = agora
+            aoUsar()
+        }
+    }
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable {
-                    // A linha lança direto: um toque duplo não pode gravar a refeição duas vezes.
-                    val agora = SystemClock.elapsedRealtime()
-                    if (agora - ultimoToque > 1000) {
-                        ultimoToque = agora
-                        aoUsar()
-                    }
-                }
+                .clickable { usar() }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -766,7 +820,9 @@ private fun LinhaSalva(s: RefeicaoSalva, aoUsar: () -> Unit, aoApagar: () -> Uni
                 )
             }
             IconButton(onClick = aoApagar) { Icon(Icons.Filled.Delete, contentDescription = "Apagar ${s.nome}") }
-            Icon(Icons.Filled.Add, contentDescription = "Adicionar", tint = MaterialTheme.colorScheme.primary)
+            FilledTonalIconButton(onClick = { usar() }) {
+                Icon(Icons.Filled.Add, contentDescription = "Lançar ${s.nome}")
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
     }

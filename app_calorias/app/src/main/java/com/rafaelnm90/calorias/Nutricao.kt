@@ -278,6 +278,16 @@ fun comValoresDeAgora(
  */
 const val ZERO_INFORMADO = 0.001
 
+/**
+ * Os recentes na ordem em que estavam ([antes], pelos nomes): o que acaba de ser lançado não pula
+ * para o alto, senão o toque seguinte cairia em outro. Os de nome novo vêm na frente.
+ */
+fun naOrdemDeAntes(recentes: List<Alimento>, antes: List<String>): List<Alimento> {
+    val lugar = antes.withIndex().associate { (i, nome) -> nome to i }
+    // A ordenação é estável: entre os novos, o mais recente continua primeiro.
+    return recentes.sortedBy { lugar[it.nome] ?: -1 }
+}
+
 /** O valor digitado ou lido do rótulo, com o zero marcado como informado. */
 internal fun zeroInformado(v: Double): Double = if (v <= 0) ZERO_INFORMADO else v
 
@@ -643,21 +653,233 @@ fun faltaDadoNoDia(m: MetaNutriente, registros: List<Registro>): Boolean {
 }
 
 /**
- * Os registros da TACO gravados antes dos minerais e vitaminas novos ganham os da tabela de agora,
- * pelo nome. Os outros ficam como estão: o dado deles não existe.
+ * Os registros da TACO valem com a fibra, os minerais e as vitaminas da tabela de agora, pelo nome:
+ * o lançado antes de eles entrarem no app, ou antes de um acerto na tabela, fica certo. O alimento
+ * da TACO não se edita, então nada escrito à mão se perde. Os outros ficam como estão: o dado
+ * deles não existe.
  */
 fun comNutrientesDaTabela(registros: List<Registro>, tabela: List<Alimento>): List<Registro> {
     val porNome = tabela.associateBy { it.nome }
     return registros.map { r ->
         val a = r.alimento
-        val atual = porNome[a.nome]
-        if (atual == null || a.origem != ORIGEM_TACO || Nutriente.entries.any { it.ler(a.micros100) != 0.0 }) {
-            r
+        val atual = porNome[a.nome]?.takeIf { a.origem == ORIGEM_TACO } ?: return@map r
+        r.copy(alimento = a.copy(micros100 = atual.micros100))
+    }
+}
+
+/**
+ * O período da média dos nutrientes: os 7 dias até [dia] (o que se está vendo), sem o de hoje,
+ * que ainda não acabou. Vendo hoje, são os mesmos dias da "Sua semana".
+ */
+fun periodoDaMedia(dia: LocalDate, hoje: LocalDate): Pair<LocalDate, LocalDate> {
+    val ate = minOf(dia, hoje.minusDays(1))
+    return ate.minusDays(6) to ate
+}
+
+/**
+ * Os registros dos dias que contam na média (os mesmos de [diasContados]) e quantos são eles.
+ * Um dia só com o café puxaria a média para baixo.
+ */
+fun registrosDaMedia(
+    registros: List<Registro>,
+    metas: Map<String, Int>,
+    metaDeHoje: Int,
+    de: LocalDate,
+    ate: LocalDate,
+): Pair<List<Registro>, Int> {
+    val dias = diasContados(registros, metas, metaDeHoje, de, ate).mapTo(HashSet()) { it.dia }
+    return registros.filter { it.dia in dias } to dias.size
+}
+
+/** O que o cartão de nutrientes julga: um dia ([dias] = 1) ou a média por dia de vários. */
+class NutrientesVistos(val registros: List<Registro>, val dias: Int = 1) {
+    private val porDia = 1.0 / max(1, dias)
+    val micros = registros.somarMicros().vezes(porDia)
+    val acucar = Acucar.doDia(registros).let { it.copy(gramas = it.gramas * porDia) }
+    val semSal = Sodio.semSalNoDia(registros)
+    val semSodio = Sodio.semDadoNoDia(registros)
+    val receitas = Sodio.receitasSemSodioNoDia(registros)
+    val salLancado = Sodio.salLancado(registros)
+
+    fun valor(m: MetaNutriente) = if (m.nome == MetasNutrientes.ACUCAR) acucar.gramas else m.ler(micros)
+
+    /** Falta o dado de alguma parte da comida: o total real pode ser maior. */
+    fun faltaDado(m: MetaNutriente) = when (m.nome) {
+        MetasNutrientes.ACUCAR -> acucar.semDado.isNotEmpty()
+        MetasNutrientes.SODIO -> semSal.isNotEmpty() || semSodio.isNotEmpty() || receitas.isNotEmpty()
+        else -> faltaDadoNoDia(m, registros)
+    }
+}
+
+/** Quanto de um nutriente veio de um alimento. */
+data class Parte(val nome: String, val valor: Double)
+
+/**
+ * De onde veio: o total que o cartão mostra, as partes (da maior para a menor) e os alimentos sem o
+ * dado (ou só com parte dele).
+ */
+data class DeOndeVem(val partes: List<Parte>, val total: Double, val semDado: List<String>) {
+    /**
+     * As linhas da janela: as [maximo] maiores partes e, numa só, o que falta para o total, com as
+     * outras e as que são pequenas demais para aparecer pelo nome.
+     */
+    fun linhas(maximo: Int): List<Parte> {
+        // Juntar um alimento só não encurtaria a lista.
+        val listadas = if (partes.size > maximo + 1) partes.take(maximo) else partes
+        val resto = total - listadas.sumOf { it.valor }
+        // Menos de 0,5% do total apareceria como 0%.
+        return if (listadas.isNotEmpty() && resto >= total / 200) {
+            listadas + Parte("Outros alimentos", resto)
         } else {
-            val micros = Nutriente.entries.fold(a.micros100) { m, n -> n.com(m, n.ler(atual.micros100)) }
-            r.copy(alimento = a.copy(micros100 = micros))
+            listadas
         }
     }
+}
+
+/** Abaixo disto do alvo, a parte de um alimento não aparece (o zero informado vem como quase zero). */
+private const val PARTE_QUE_APARECE = 0.005
+
+/** Quanto veio deste registro (null sem o dado) e se é só parte do que ele tem. */
+private fun noRegistro(m: MetaNutriente, r: Registro): Pair<Double?, Boolean> {
+    val a = r.alimento
+    return when {
+        m.nome == MetasNutrientes.ACUCAR -> when (val por100 = Acucar.por100(a)) {
+            // A receita incompleta soma o açúcar que se sabe, como no total do dia.
+            null -> (a.micros100.acucar * r.gramas / 100).takeIf { a.origem == ORIGEM_RECEITA_INCOMPLETA } to true
+            else -> por100 * r.gramas / 100 to false
+        }
+        m.nome == MetasNutrientes.SODIO && Sodio.semDado(a) -> null to true
+        m.nutriente != null && m.nutriente.ler(a.micros100) == 0.0 -> null to true
+        // O zero informado não é nada: somado, muito refrigerante viraria fonte de vitamina.
+        m.nutriente != null && m.nutriente.ler(a.micros100) <= ZERO_INFORMADO -> 0.0 to (m.nutriente in a.incompletos)
+        else -> m.ler(r.micros) to (m.nutriente != null && m.nutriente in a.incompletos)
+    }
+}
+
+/** Os alimentos que trouxeram o nutriente, em quantidade por dia. */
+fun deOndeVem(m: MetaNutriente, vistos: NutrientesVistos): DeOndeVem {
+    val porNome = LinkedHashMap<String, Double>()
+    val semDado = LinkedHashSet<String>()
+    vistos.registros.forEach { r ->
+        val (valor, falta) = noRegistro(m, r)
+        if (valor != null) porNome.merge(r.alimento.nome, valor / max(1, vistos.dias), Double::plus)
+        if (falta) semDado += r.alimento.nome
+    }
+    val partes = porNome.entries.filter { it.value >= m.valor * PARTE_QUE_APARECE }
+        .map { Parte(it.key, it.value) }
+        .sortedWith(compareByDescending<Parte> { it.valor }.thenBy { it.nome })
+    return DeOndeVem(partes, porNome.values.sum(), semDado.toList())
+}
+
+/** Comidas do dia a dia e quantas medidas caseiras fazem uma porção delas. */
+internal val PORCOES_DO_DIA_A_DIA: List<Pair<String, Double>> = listOf(
+    "Feijão, carioca, cozido" to 1.0,
+    "Feijão, preto, cozido" to 1.0,
+    "Lentilha, cozida" to 1.0,
+    "Arroz, integral, cozido" to 4.0,
+    "Aveia, flocos, crua" to 3.0,
+    "Pão, trigo, forma, integral" to 2.0,
+    "Carne, bovina, patinho, sem gordura, grelhado" to 1.0,
+    "Frango, peito, sem pele, grelhado" to 1.0,
+    "Porco, pernil, assado" to 2.0,
+    // Uma só: duas já dão mais de um quarto do limite de sódio do dia.
+    "Sardinha, conserva em óleo" to 1.0,
+    "Salmão, sem pele, fresco, grelhado" to 1.0,
+    "Merluza, filé, assado" to 1.0,
+    "Atum, conserva em óleo" to 4.0,
+    "Ovo, de galinha, inteiro, cozido/10minutos" to 2.0,
+    "Leite, de vaca, desnatado, pó" to 2.0,
+    "Iogurte, natural, desnatado" to 1.0,
+    "Iogurte, natural" to 1.0,
+    "Queijo, minas, frescal" to 1.0,
+    "Queijo, mozarela" to 2.0,
+    "Banana, prata, crua" to 1.0,
+    "Laranja, pêra, crua" to 1.0,
+    "Mexerica, Rio, crua" to 1.0,
+    "Mamão, Papaia, cru" to 1.0,
+    "Goiaba, vermelha, com casca, crua" to 1.0,
+    "Kiwi, cru" to 1.0,
+    "Acerola, crua" to 5.0,
+    "Caju, cru" to 1.0,
+    "Abacate, cru" to 3.0,
+    "Manga, Palmer, crua" to 3.0,
+    "Morango, cru" to 8.0,
+    "Melancia, crua" to 1.0,
+    "Maçã, Fuji, com casca, crua" to 1.0,
+    "Couve, manteiga, refogada" to 3.0,
+    "Espinafre, Nova Zelândia, refogado" to 3.0,
+    "Brócolis, cozido" to 5.0,
+    "Abóbora, cabotian, cozida" to 3.0,
+    "Cenoura, cozida" to 3.0,
+    "Beterraba, cozida" to 3.0,
+    "Couve-flor, cozida" to 3.0,
+    "Tomate, com semente, cru" to 5.0,
+    "Batata, doce, cozida" to 2.0,
+    "Batata, inglesa, cozida" to 4.0,
+    "Mandioca, cozida" to 1.0,
+    "Castanha-do-Brasil, crua" to 1.0,
+    "Castanha-de-caju, torrada, salgada" to 10.0,
+    "Amendoim, torrado, salgado" to 1.0,
+    "Linhaça, semente" to 1.0,
+    "Noz, crua" to 4.0,
+    "Soja, extrato solúvel, natural, fluido" to 1.0,
+    "Soja, queijo (tofu)" to 3.0,
+)
+
+/**
+ * O que conta contra um limite nas sugestões: o que está em tela ou o de hoje, o que for maior.
+ * Na média ou num dia passado, o que já foi comido hoje também pesa.
+ */
+fun comidoParaSugerir(vistos: NutrientesVistos, hoje: NutrientesVistos): (MetaNutriente) -> Double =
+    { m -> max(vistos.valor(m), hoje.valor(m)) }
+
+/** Um alimento com bastante do nutriente: a porção e quanto dele ela traz. */
+data class BoaFonte(val alimento: Alimento, val porcoes: Porcoes, val valor: Double)
+
+/** Menos que esta parte do alvo numa porção não é bastante. */
+private const val FONTE_MINIMA = 0.10
+private const val FONTES_LISTADAS = 6
+
+/** De um limite já passado, menos que esta parte numa porção não pesa. */
+private const val PARTE_DO_TETO_QUE_PESA = 0.05
+
+/** A vitamina D do leite em pó é a do enriquecido; o comum quase não tem. */
+private val FONTE_QUE_NAO_VALE = mapOf(Nutriente.VITAMINA_D to setOf("Leite, de vaca, desnatado, pó"))
+
+/**
+ * As comidas do dia a dia com mais do nutriente, por porção. Para um limite (açúcar, sódio) não há
+ * o que sugerir. Nenhuma faz passar de um limite superior, contando o que já entrou ([jaComeu]: no
+ * dia, ou na média). [fora] tira o que a pessoa deixou de comer.
+ */
+fun ondeTemBastante(
+    m: MetaNutriente,
+    metas: List<MetaNutriente>,
+    tabela: List<Alimento>,
+    medidas: Map<String, List<Medida>>,
+    jaComeu: (MetaNutriente) -> Double = { 0.0 },
+    fora: (Alimento) -> Boolean = { false },
+): List<BoaFonte> {
+    if (m.tipo == TipoMeta.MAXIMO) return emptyList()
+    val porNome = tabela.associateBy { it.nome }
+    val comTeto = metas.filter { it.teto != null }
+    val naoVale = m.nutriente?.let { FONTE_QUE_NAO_VALE[it] }.orEmpty()
+    return PORCOES_DO_DIA_A_DIA.mapNotNull { (nome, vezes) ->
+        val a = porNome[nome]?.takeIf { nome !in naoVale && !fora(it) } ?: return@mapNotNull null
+        val doAlimento = medidas[nome].orEmpty()
+        val medida = doAlimento.firstOrNull { it.padrao } ?: doAlimento.firstOrNull() ?: return@mapNotNull null
+        val porcoes = Porcoes(medida, vezes)
+        val micros = a.micros(porcoes.gramas)
+        val passa = comTeto.any { t ->
+            val v = t.ler(micros)
+            val teto = t.teto!!
+            v > teto || jaComeu(t) + v > teto && (t.nome == m.nome || v >= teto * PARTE_DO_TETO_QUE_PESA)
+        }
+        val valor = m.ler(micros)
+        if (passa || valor < m.valor * FONTE_MINIMA) null else BoaFonte(a, porcoes, valor)
+    }
+        .sortedByDescending { it.valor }
+        .distinctBy { it.alimento.nome.substringBefore(",") }
+        .take(FONTES_LISTADAS)
 }
 
 /** Quantos nutrientes em falta o cartão fechado cita pelo nome. */
@@ -1687,6 +1909,19 @@ object Busca {
             }
         }
         return (formas + formas.mapNotNull { GENERO[it] }).distinct()
+    }
+
+    /**
+     * Se o alimento atende por todas as [ditas]: pelo nome ou por um nome do dia a dia, como palavra
+     * inteira, no singular ou no plural. "ovos" pega o ovo, "peixe" pega a sardinha, e "sal" não
+     * pega o salmão.
+     */
+    fun atendePor(a: Alimento, ditas: List<String>): Boolean {
+        val procurar = ditas.filterNot { it in LIGACOES }
+        if (procurar.isEmpty()) return false
+        val nome = normalizar(a.nome)
+        val doAlimento = palavras(a.nome) + apelidosDoComeco(a, nome) + apelidos(a, nome, a.categoria)
+        return procurar.all { p -> variantes(p).any { it in doAlimento } }
     }
 
     /** As palavras que procuram: sem as de ligação, a não ser que só haja elas. */
@@ -3657,19 +3892,19 @@ object Jornada {
     /** Menos que isto de cafeína (um chocolate, um gole) não conta como "teve cafeína". */
     private const val CAFEINA_MINIMA_MG = 10.0
 
-    private fun temOHabito(h: Habito, r: Registro): Boolean = when (h) {
-        Habito.BEBIDA_ACUCAR -> bebidaComAcucar(r.alimento)
-        Habito.EMBUTIDOS -> ehEmbutido(r.alimento)
-        Habito.ALCOOL -> ehBebidaAlcoolica(r.alimento)
-        Habito.CAFE_CHA_ADOCADO -> ehCafeOuChaAdocado(r.alimento)
-        Habito.SUCO_100 -> ehSuco100(r.alimento)
-        Habito.DOCES -> ehDoce(r.alimento)
-        Habito.ULTRAPROCESSADOS -> ehUltraprocessado(r.alimento)
-        Habito.DELIVERY -> ehDelivery(r.alimento)
-        Habito.FRITURA -> ehFritura(r.alimento)
-        Habito.CARNE_VERMELHA -> ehCarneVermelha(r.alimento)
-        Habito.REFRI_ZERO -> ehRefriZeroOuAdocante(r.alimento)
-        Habito.ENERGETICO_CAFEINA -> cafeinaMg(r.alimento, r.gramas) >= CAFEINA_MINIMA_MG
+    private fun temOHabito(h: Habito, a: Alimento, gramas: Double): Boolean = when (h) {
+        Habito.BEBIDA_ACUCAR -> bebidaComAcucar(a)
+        Habito.EMBUTIDOS -> ehEmbutido(a)
+        Habito.ALCOOL -> ehBebidaAlcoolica(a)
+        Habito.CAFE_CHA_ADOCADO -> ehCafeOuChaAdocado(a)
+        Habito.SUCO_100 -> ehSuco100(a)
+        Habito.DOCES -> ehDoce(a)
+        Habito.ULTRAPROCESSADOS -> ehUltraprocessado(a)
+        Habito.DELIVERY -> ehDelivery(a)
+        Habito.FRITURA -> ehFritura(a)
+        Habito.CARNE_VERMELHA -> ehCarneVermelha(a)
+        Habito.REFRI_ZERO -> ehRefriZeroOuAdocante(a)
+        Habito.ENERGETICO_CAFEINA -> cafeinaMg(a, gramas) >= CAFEINA_MINIMA_MG
         Habito.CIGARRO, Habito.BELISCAR, Habito.DEPOIS_JANTAR, Habito.AGUA, Habito.PROTEINA -> false
     }
 
@@ -3798,11 +4033,11 @@ object Jornada {
                 registrosDoDia.sumOf { cafeinaMg(it.alimento, it.gramas) } >
                     if (seguro) TETO_CAFEINA_SEGURO_MG else TETO_CAFEINA_MG
             habito == Habito.BEBIDA_ACUCAR ->
-                registrosDoDia.any { temOHabito(habito, it) } || sucosAdocados.isNotEmpty()
+                registrosDoDia.any { temOHabito(habito, it.alimento, it.gramas) } || sucosAdocados.isNotEmpty()
             habito == Habito.CAFE_CHA_ADOCADO ->
-                registrosDoDia.any { temOHabito(habito, it) } || xicarasAdocadas.isNotEmpty()
+                registrosDoDia.any { temOHabito(habito, it.alimento, it.gramas) } || xicarasAdocadas.isNotEmpty()
             habito == Habito.SUCO_100 -> sucos100().isNotEmpty()
-            else -> registrosDoDia.any { temOHabito(habito, it) }
+            else -> registrosDoDia.any { temOHabito(habito, it.alimento, it.gramas) }
         }
         return if (deslize) EstadoDia.DESLIZE else EstadoDia.NA_META
     }
@@ -4282,6 +4517,22 @@ object Jornada {
             h.paraIa != null && (e == Escolha.ELIMINAR || e == Escolha.JA_NAO_FACO)
         }.mapNotNull { it.paraIa }
         return habitos + s.outros.filter { it.escolha == Escolha.ELIMINAR }.map { it.nome }
+    }
+
+    /**
+     * Se a comida saiu da rotina com a jornada ligada: um hábito dela em Eliminar ou em "Já não
+     * faço", ou um "Outro hábito" em eliminar, pelo nome do alimento.
+     */
+    fun saiuDaRotina(s: JornadaSalva, a: Alimento): Boolean {
+        if (!s.ligada || !s.montada) return false
+        val porHabito = Habito.entries.any { h ->
+            val e = s.escolhas[h]
+            h.paraIa != null && (e == Escolha.ELIMINAR || e == Escolha.JA_NAO_FACO) && temOHabito(h, a, 100.0)
+        }
+        if (porHabito) return true
+        return s.outros.filter { it.escolha == Escolha.ELIMINAR }.any { outro ->
+            Busca.atendePor(a, Busca.palavras(outro.nome).filter { it !in PALAVRAS_SOLTAS })
+        }
     }
 
     // --- Outro hábito ---

@@ -260,6 +260,75 @@ def fotografar_contagem(pasta):
     subir_ate_o_alto()
     fotografar_rolando(pasta, "09-diario-lancado", paginas=8)
     fotografar_nutrientes(pasta)
+    fotografar_o_mais_dos_recentes(pasta)
+    fotografar_a_semana(pasta)
+
+
+def lancar_pelo_mais(nome):
+    """O "+" de um recente: a descrição dele é "Lançar nome, quantidade". Procura do alto."""
+    subir_ate_o_alto()
+    for _ in range(9):
+        no = next((n for n in tela().iter("node") if (n.get("content-desc") or "").startswith(f"Lançar {nome}, ")), None)
+        if no is not None:
+            tocar_no(no)
+            return
+        rolar()
+    raise SystemExit(f"não achei o + de {nome!r}")
+
+
+def fotografar_o_mais_dos_recentes(pasta):
+    """
+    Ontem com três refeições lançadas pelo "+" dos recentes, sem abrir a quantidade, e o
+    "Desfazer" tirando um lançamento de cada vez.
+    """
+    subir_ate_o_alto()
+    tocar("Dia anterior")
+    for refeicao, nome in (
+        ("ao Café da manhã", "Bolo, pronto, chocolate"),
+        ("ao Almoço", "Arroz, tipo 1, cru"),
+    ):
+        subir_ate_o_alto()
+        tocar(f"Adicionar {refeicao}")
+        lancar_pelo_mais(nome)
+        tocar("Pronto")
+    subir_ate_o_alto()
+    tocar("Adicionar ao Jantar")
+    foto(pasta, "12-recentes")
+    lancar_pelo_mais("Azeite, de oliva, extra virgem")
+    lancar_pelo_mais("Bolo, pronto, chocolate")
+    if achar(tela(), "2 itens adicionados") is None:
+        raise SystemExit("o + dos recentes não lançou os dois")
+    foto(pasta, "12b-lancado-pelo-mais")
+    tocar("Desfazer")
+    if achar(tela(), "1 item adicionado") is None or achar(tela(), "Desfazer") is None:
+        raise SystemExit("o Desfazer não tirou só o último, ou sumiu com o anterior ainda lá")
+    tocar("Pronto")
+    subir_ate_o_alto()
+    tocar("Próximo dia")
+
+
+def fotografar_a_semana(pasta):
+    """O cartão Nutrientes na média de 7 dias (só ontem conta) e a janela de um nutriente."""
+    subir_ate_o_alto()
+    for _ in range(12):
+        if achar(tela(), "🔬 Nutrientes") is not None:
+            break
+        rolar()
+    # Com o título no alto, o cartão aberto mostra a escolha logo abaixo; fechado, o toque o abre.
+    levar_para_o_alto("🔬 Nutrientes")
+    if achar(tela(), "Média de 7 dias") is None:
+        tocar("🔬 Nutrientes")
+    tocar("Média de 7 dias")
+    levar_para_o_alto("🔬 Nutrientes")
+    foto(pasta, "11b-media-7-dias")
+    tocar("🌾 Fibras")
+    if achar(tela(), "De onde veio (parte do total)") is None:
+        raise SystemExit("o toque no nutriente não abriu a janela")
+    foto(pasta, "11c-de-onde-veio")
+    tocar("Fechar", so_texto=True)
+    tocar("🧂 Sódio")
+    foto(pasta, "11d-de-onde-veio-sodio")
+    tocar("Fechar", so_texto=True)
 
 
 def registrar_peso(kg, dias_antes=0):
