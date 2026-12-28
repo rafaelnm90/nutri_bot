@@ -11,7 +11,7 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 
 | Arquivo | O que tem |
 |---|---|
-| `Nutricao.kt` | Regras sem Android: `Alimento` e `Micros` (valores de 100 g), `Registro`, `Perfil`, `Fase`, `Calculos` (metas e faixas), `MetasNutrientes`, `Acucar` (o açúcar do dia, que a TACO não traz), `Receita`, `corrigirAlimento` e `comCorrecoes` (o salvo corrigido vale nos recentes), `CheckIn`, a balança (`Balanca`, `semana`, `avisoDoPeso` e o que o perfil guarda ao salvar, `aoSalvarPerfil`), `Treino` (força e caminhada da semana), `Sugestao`, `Lembretes` (quando avisar e o texto), `Bebidas`, `Busca` e `Preparo` (peso cru ou em pó), `LeitorIa` (respostas do Gemini), `Taco` e `Jornada` (a jornada de hábitos: hábitos, escolhas, ordem e semanas das etapas, os mantidos e como cada hábito é achado no diário) |
+| `Nutricao.kt` | Regras sem Android: `Alimento` e `Micros` (valores de 100 g), `Registro`, `Perfil`, `Fase`, `Calculos` (metas e faixas), `MetasNutrientes` (com a média de 7 dias, o `deOndeVem` e o `ondeTemBastante`, pela lista `PORCOES_DO_DIA_A_DIA`), `Acucar` (o açúcar do dia, que a TACO não traz), `Receita`, `corrigirAlimento` e `comCorrecoes` (o salvo corrigido vale nos recentes), `CheckIn`, a balança (`Balanca`, `semana`, `avisoDoPeso` e o que o perfil guarda ao salvar, `aoSalvarPerfil`), `Treino` (força e caminhada da semana), `Sugestao`, `Lembretes` (quando avisar e o texto), `Bebidas`, `Busca` e `Preparo` (peso cru ou em pó), `LeitorIa` (respostas do Gemini), `Taco` e `Jornada` (a jornada de hábitos: hábitos, escolhas, ordem e semanas das etapas, os mantidos e como cada hábito é achado no diário) |
 | `Medidas.kt` | As medidas caseiras (sem Android): ler o `medidas.json`, com quanto a quantidade abre, o − e o + de meia em meia e o nome ("1½ colher de sopa") |
 | `Banco.kt` | SQLite do celular: diário, meus alimentos, refeições salvas, água, jejum, exercícios, peso e a meta de cada dia. `versao` muda a cada gravação e as telas releem; `registrosEntre` lê um período |
 | `Ajustes.kt` | Perfil (com fase e início dela) e chave do Gemini nas preferências do celular; a jornada de hábitos (`JornadaAjustes`) no arquivo de preferências à parte `jornada` |
@@ -23,6 +23,7 @@ O `DECISOES.md` é o diário dos pedidos do Rafael: leia a área do que for muda
 | `Componentes.kt` | Formato pt-BR, `Cartao`, `Opcao` (escolha única em quadro, para todas as listas de opção), diálogos de espera e aviso, `CampoNumero`, foto reduzida, `TacoNoApp` |
 | `MainActivity.kt` | Tema e troca de abas (Diário, Peso, Ajustes) e das telas de adicionar e de montar a jornada |
 | `DiarioTela.kt`, `AdicionarTela.kt`, `PesoTela.kt`, `AjustesTela.kt` | As telas |
+| `NutrientesCartao.kt` | O cartão Nutrientes do Diário (o dia ou a média de 7 dias) e a janela de um nutriente: de onde veio e onde tem bastante |
 | `JornadaTela.kt`, `JornadaCartao.kt` | A tela Montar a jornada e o cartão da jornada no Diário |
 
 - `app/src/main/assets/taco.json`: a tabela TACO, gerada pelo workflow **App Calorias: TACO** (`ferramentas/gerar_taco.py`), que grava no branch `app-calorias-taco`; de lá ela entra por PR. Nunca escrever valores à mão.
