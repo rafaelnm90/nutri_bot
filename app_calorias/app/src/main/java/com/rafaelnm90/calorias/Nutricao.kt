@@ -750,6 +750,8 @@ private fun noRegistro(m: MetaNutriente, r: Registro): Pair<Double?, Boolean> {
         }
         m.nome == MetasNutrientes.SODIO && Sodio.semDado(a) -> null to true
         m.nutriente != null && m.nutriente.ler(a.micros100) == 0.0 -> null to true
+        // O zero informado não é nada: somado, muito refrigerante viraria fonte de vitamina.
+        m.nutriente != null && m.nutriente.ler(a.micros100) <= ZERO_INFORMADO -> 0.0 to (m.nutriente in a.incompletos)
         else -> m.ler(r.micros) to (m.nutriente != null && m.nutriente in a.incompletos)
     }
 }
@@ -766,7 +768,7 @@ fun deOndeVem(m: MetaNutriente, vistos: NutrientesVistos): DeOndeVem {
     val partes = porNome.entries.filter { it.value >= m.valor * PARTE_QUE_APARECE }
         .map { Parte(it.key, it.value) }
         .sortedWith(compareByDescending<Parte> { it.valor }.thenBy { it.nome })
-    return DeOndeVem(partes, vistos.valor(m), semDado.toList())
+    return DeOndeVem(partes, porNome.values.sum(), semDado.toList())
 }
 
 /** Comidas do dia a dia e quantas medidas caseiras fazem uma porção delas. */

@@ -157,6 +157,17 @@ class NutrientesTeste {
     }
 
     @Test
+    fun oZeroInformadoNaoViraFonteEmMuitaQuantidade() {
+        val cola = Alimento("Refrigerante", 42.0, 0.0, 11.0, 0.0, Micros(vitaminaB2 = ZERO_INFORMADO))
+        val leite = Alimento("Leite", 60.0, 3.0, 5.0, 3.0, Micros(vitaminaB2 = 0.02))
+        fun reg(a: Alimento, gramas: Double) = Registro(0, "2026-12-20", Refeicao.ALMOCO, a, gramas)
+        val b2 = deOndeVem(meta("Vitamina B2"), NutrientesVistos(listOf(reg(cola, 700.0), reg(leite, 140.0))))
+        assertEquals(listOf("Leite"), b2.partes.map { it.nome })
+        assertEquals(0.028, b2.total, 1e-9)
+        assertEquals(listOf("Leite"), b2.linhas(6).map { it.nome })
+    }
+
+    @Test
     fun asLinhasDaJanelaSomamOTotalDoCartao() {
         fun comida(nome: String, calcio100: Double) =
             Alimento(nome, 60.0, 3.0, 5.0, 3.0, Micros(calcio = calcio100))
