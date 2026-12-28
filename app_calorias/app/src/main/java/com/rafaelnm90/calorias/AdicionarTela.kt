@@ -544,11 +544,12 @@ fun AdicionarTela(
                         // "Desfazer" ao lado do que ele desfaz; junto do "Pronto", a contagem quebraria em duas.
                         lancamentos.lastOrNull()?.let { ultimo ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Duas linhas cabem na altura do botão: o nome aparece sem crescer o rodapé.
                                 Text(
                                     "✓ ${ultimo.texto}",
                                     modifier = Modifier.weight(1f, fill = false),
                                     style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 TextButton(onClick = { desfazer() }) { Text("Desfazer") }
