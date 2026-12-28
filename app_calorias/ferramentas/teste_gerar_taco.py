@@ -137,6 +137,29 @@ def testar_o_traco_do_ndsr_e_zero():
     assert "vitamina_b12" not in pao and "vitamina_d" not in pao, pao
 
 
+def testar_a_b6_vale_o_total_do_ibge():
+    # A TACO mede só uma parte da B6: o traço dela não é zero, e o total do IBGE vale mais.
+    extras = [["", ""], ["Piridoxina", "Niacina"], ["(mg)", "(mg)"], ["", ""]]
+    linhas = [list(l) + (extras[i] if i < 4 else ["Tr", "Tr"]) for i, l in enumerate(linhas_de_teste())]
+    linhas[5][-2:] = [0.05, 1.0]
+    linhas[6][-2:] = ["NA", 1.0]
+    alimentos = gerar_taco.ler_planilha(planilha(linhas))
+    traco, medido, nao_se_aplica = alimentos[:3]
+    assert "vitamina_b6" not in traco and traco["vitamina_b3"] == 0.0, traco
+    assert medido["vitamina_b6"] == 0.05 and nao_se_aplica["vitamina_b6"] == 0.0, (medido, nao_se_aplica)
+    ibge = gerar_taco.ler_ibge(planilha_do_ibge(
+        [[6300101, "ARROZ (POLIDO)", 99, "NAO SE APLICA", 2, 2.2, "-", 17, 0.01, 7.5, "-", "-", 0.5, 9.9,
+          0.6, 0, 58, "-", 0.04]],
+    ))
+    mapa = gerar_taco.ler_mapa("".join(
+        f"Alimento {i}\t6300101\t99\tARROZ (POLIDO)\tNAO SE APLICA\n" for i in (1, 2)
+    ))
+    gerar_taco.completar(alimentos, ibge, mapa)
+    assert [a.get("vitamina_b6") for a in alimentos[:4]] == [0.6, 0.6, 0.0, None], alimentos[:4]
+    # Nos outros nutrientes, o dado da TACO continua valendo.
+    assert medido["vitamina_b3"] == 1.0, medido
+
+
 def testar_os_erros_da_taco_saem():
     # Um alimento por nome de SEM_NA_TACO, cada um com os campos que saem e o folato, que fica.
     todos = [{"nome": nome, "folato": 5.0, **{campo: 1.0 for campo in campos}}

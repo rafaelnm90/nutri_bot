@@ -15,6 +15,7 @@ Os outros minerais e vitaminas (NUTRIENTES) só entram quando há o dado: a chav
 falta quer dizer "não se sabe", e o 0 é zero mesmo. O que a TACO não analisou
 (selênio, folato, vitaminas B12, D e E, e as células vazias) vem da tabela do IBGE,
 pelo par de ferramentas/nutrientes_mapa.tsv (nome na TACO, código e preparo no IBGE).
+Do que ela mediu só em parte (SO_PARTE_NA_TACO), vale o total do IBGE.
 No IBGE, o "-" das linhas cuja referência é o NDSR (código 1) é o zero exato da
 publicação; nas outras referências, é dado que falta. Um dado do IBGE claramente errado
 num alimento pode ser deixado de fora no mapa; um da TACO, em SEM_NA_TACO.
@@ -82,6 +83,11 @@ NUTRIENTES = {
     "vitamina_e": (None, r"\bvitamina e\b", 2),
 }
 
+# O que a TACO mediu só em parte: na B6, só a piridoxina, uma das três formas. Carne, ovo e
+# feijão saem como traço, quando o total é alto. Onde há o par no IBGE, que traz o total, vale o
+# dele; sem o par, o traço não é zero, e fica sem o dado.
+SO_PARTE_NA_TACO = {"vitamina_b6"}
+
 # Valores da TACO visivelmente errados: muitas vezes acima do IBGE e dos alimentos parecidos da
 # própria TACO (o mamão papaia tem 0,02 mg de cobre e o formosa, 1,36), a ponto de marcar a meta
 # do dia como alcançada (um copo de mate na B1, uma garrafa de cerveja na niacina). Sem eles, vale
@@ -98,6 +104,7 @@ SEM_NA_TACO = {
     "Farinha, de mandioca, torrada": {"vitamina_b6"},
     "Leite, condensado": {"vitamina_b6"},
     "Mamão, Formosa, cru": {"cobre"},
+    "Manga, Palmer, crua": {"vitamina_a"},
     "Nabo, cru": {"manganes"},
     "Paçoca, amendoim": {"vitamina_b6"},
     "Quibe, assado": {"cobre"},
@@ -286,7 +293,8 @@ def ler_aba(tabela):
                 item[campo] = round(numero(l[c]), CASAS.get(campo, 2))
             for campo, c in extras.items():
                 v = dado(l[c])
-                if v is not None:
+                traco_de_uma_parte = campo in SO_PARTE_NA_TACO and str(l[c]).strip().lower() == "tr"
+                if v is not None and not traco_de_uma_parte:
                     item[campo] = round(v, NUTRIENTES[campo][2])
             alimentos.setdefault(int(ident), item)
         return alimentos
@@ -377,7 +385,10 @@ def zerar_b12_dos_vegetais(alimentos, vegetais):
 
 
 def completar(alimentos, ibge, mapa):
-    """Põe nos alimentos o dado do IBGE que falta na TACO, pelo mapa. Falha com par errado."""
+    """
+    Põe nos alimentos o dado do IBGE que falta na TACO, pelo mapa; nos de SO_PARTE_NA_TACO, o do
+    IBGE vale mesmo com o número da TACO. Falha com par errado.
+    """
     nomes = {a["nome"] for a in alimentos}
     sobrando = sorted(set(mapa) - nomes)
     if sobrando:
@@ -390,7 +401,11 @@ def completar(alimentos, ibge, mapa):
         if achado is None or sem_acento(achado[0]) != sem_acento(nome_ibge):
             raise SystemExit(f"nutrientes_mapa.tsv: {a['nome']} -> {codigo}/{preparo} não é {nome_ibge}")
         for campo, valor in achado[1].items():
-            if campo not in sem:
+            if campo in sem:
+                continue
+            if campo in SO_PARTE_NA_TACO:
+                a[campo] = valor
+            else:
                 a.setdefault(campo, valor)
 
 
