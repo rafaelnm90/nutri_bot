@@ -278,6 +278,16 @@ fun comValoresDeAgora(
  */
 const val ZERO_INFORMADO = 0.001
 
+/**
+ * Os recentes na ordem em que estavam ([antes], pelos nomes): o que acaba de ser lançado não pula
+ * para o alto, senão o toque seguinte cairia em outro. Os de nome novo vêm na frente.
+ */
+fun naOrdemDeAntes(recentes: List<Alimento>, antes: List<String>): List<Alimento> {
+    val lugar = antes.withIndex().associate { (i, nome) -> nome to i }
+    // A ordenação é estável: entre os novos, o mais recente continua primeiro.
+    return recentes.sortedBy { lugar[it.nome] ?: -1 }
+}
+
 /** O valor digitado ou lido do rótulo, com o zero marcado como informado. */
 internal fun zeroInformado(v: Double): Double = if (v <= 0) ZERO_INFORMADO else v
 

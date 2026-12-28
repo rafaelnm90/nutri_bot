@@ -92,6 +92,24 @@ class UsoTeste {
     }
 
     @Test
+    fun osRecentesNaoPulamDeLugarDepoisDeLancar() {
+        fun nomes(lista: List<Alimento>) = lista.map { it.nome }
+        val antes = listOf("Banana, nanica, crua", "Aveia, flocos, crua", "Barra de cereal")
+        // A barra foi lançada pelo "+": no banco ela vira a mais recente, na tela fica onde estava.
+        val depois = listOf(barra, banana, aveia)
+        assertEquals(antes, nomes(naOrdemDeAntes(depois, antes)))
+        // Um nome que entrou por outro caminho vem na frente; um que saiu deixa de aparecer.
+        val pao = banana.copy(nome = "Pão, trigo, francês")
+        val cafe = banana.copy(nome = "Café, infusão 10%")
+        assertEquals(
+            listOf(pao.nome, cafe.nome, banana.nome, barra.nome),
+            nomes(naOrdemDeAntes(listOf(pao, cafe, barra, banana), antes)),
+        )
+        // Na primeira vez não há ordem de antes: fica a do banco.
+        assertEquals(nomes(depois), nomes(naOrdemDeAntes(depois, emptyList())))
+    }
+
+    @Test
     fun corrigirMantemCodigoMicrosEOrigemEAceitaAcucarZero() {
         val lido = Alimento(
             "Refrigerante cola", 40.0, 0.0, 10.0, 0.0,
