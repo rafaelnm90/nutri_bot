@@ -1,6 +1,7 @@
 package com.rafaelnm90.calorias
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,120 @@ class MedidasTeste {
 
     private val arquivo by lazy { Medidas.ler(File("src/main/assets/medidas.json").readText()) }
     private val taco by lazy { Taco.ler(File("src/main/assets/taco.json").readText()) }
+
+    private val homem = MetasNutrientes.de(
+        Perfil(sexo = Sexo.MASCULINO, anoNascimento = 1990, alturaCm = 175.0, pesoKg = 80.0), 2026,
+    )
+
+    @Test
+    fun asComidasDoDiaADiaExistemNaTabelaETemMedida() {
+        // Um nome que a TACO ou as medidas mudassem sumiria das boas fontes sem avisar.
+        val nomes = taco.mapTo(HashSet()) { it.nome }
+        PORCOES_DO_DIA_A_DIA.forEach { (nome, vezes) ->
+            assertTrue(nome, nome in nomes)
+            assertTrue(nome, arquivo[nome].orEmpty().isNotEmpty())
+            assertTrue(nome, vezes >= 0.5)
+        }
+    }
+
+    private fun meta(nome: String) = homem.first { it.nome == nome }
+
+    private fun fontes(
+        nome: String,
+        jaComeu: (MetaNutriente) -> Double = { 0.0 },
+        fora: (Alimento) -> Boolean = { false },
+    ) = ondeTemBastante(meta(nome), homem, taco, arquivo, jaComeu, fora)
+
+    @Test
+    fun asBoasFontesVemDaTabelaSemPassarDosLimitesEUmaPorFamilia() {
+        homem.forEach { m ->
+            val fontes = fontes(m.nome)
+            if (m.tipo == TipoMeta.MAXIMO) {
+                assertTrue(m.nome, fontes.isEmpty())
+                return@forEach
+            }
+            assertTrue(m.nome, fontes.isNotEmpty() && fontes.size <= 6)
+            val familias = fontes.map { it.alimento.nome.substringBefore(",") }
+            assertEquals(m.nome, familias, familias.distinct())
+            fontes.zipWithNext().forEach { (a, b) -> assertTrue(m.nome, a.valor >= b.valor) }
+            fontes.forEach { f ->
+                val micros = f.alimento.micros(f.porcoes.gramas)
+                homem.forEach { meta -> meta.teto?.let { assertTrue(f.alimento.nome, meta.ler(micros) <= it) } }
+                assertEquals(f.valor, m.ler(micros), 1e-9)
+                assertTrue(f.alimento.nome, f.valor >= m.valor * 0.10)
+                // Nenhuma porção sugerida leva mais de um quinto do limite de sódio do dia.
+                assertTrue(f.alimento.nome, micros.sodio <= meta("Sódio").valor / 5)
+            }
+        }
+    }
+
+    @Test
+    fun aB6TemAsCarnesComoFonte() {
+        // A TACO marca a B6 das carnes como traço; o app usa o total do IBGE.
+        assertTrue(fontes("Vitamina B6").any { it.alimento.nome.startsWith("Frango") })
+        val frango = taco.first { it.nome == "Frango, peito, sem pele, grelhado" }
+        assertEquals(0.6, frango.micros100.vitaminaB6, 0.0)
+    }
+
+    @Test
+    fun asBoasFontesContamOQueJaFoiComidoContraOLimite() {
+        val selenio = meta("Selênio")
+        fun comidoDeSelenio(v: Double): (MetaNutriente) -> Double = { if (it.nome == selenio.nome) v else 0.0 }
+        assertTrue(fontes(selenio.nome, comidoDeSelenio(460.0)).isEmpty())
+        val perto = fontes(selenio.nome, comidoDeSelenio(350.0))
+        assertTrue(perto.isNotEmpty())
+        perto.forEach { assertTrue(it.alimento.nome, 350.0 + it.valor <= selenio.teto!!) }
+        // Passado o limite do selênio, as fontes dos outros também não podem pesar nele.
+        fontes("Fósforo", comidoDeSelenio(460.0)).forEach {
+            assertTrue(it.alimento.nome, selenio.ler(it.alimento.micros(it.porcoes.gramas)) < 20.0)
+        }
+        // Hoje já com 5 castanhas e a média dos outros dias sem nada: a castanha não é sugerida.
+        val castanha = taco.first { it.nome == "Castanha-do-Brasil, crua" }
+        val hoje = NutrientesVistos(listOf(Registro(0, "2026-12-27", Refeicao.LANCHES, castanha, 20.0)))
+        val media = NutrientesVistos(emptyList())
+        assertTrue(fontes(selenio.nome, media::valor).any { it.alimento == castanha })
+        assertTrue(fontes(selenio.nome, comidoParaSugerir(media, hoje)).none { it.alimento == castanha })
+        // A vitamina D do leite em pó é a do enriquecido: não vira sugestão.
+        assertTrue(fontes("Vitamina D").none { it.alimento.nome.startsWith("Leite") })
+    }
+
+    @Test
+    fun oQueSaiuDaRotinaNaoESugerido() {
+        val jornada = JornadaSalva(
+            ligada = true,
+            montada = true,
+            escolhas = mapOf(Habito.CARNE_VERMELHA to Escolha.ELIMINAR),
+            outros = listOf(OutroHabito("comer pão de forma", Escolha.ELIMINAR)),
+        )
+        fun vermelhas(fontes: List<BoaFonte>) =
+            fontes.map { it.alimento.nome }.filter { it.startsWith("Carne") || it.startsWith("Porco") }
+        assertEquals(2, vermelhas(fontes("Zinco")).size)
+        assertTrue(vermelhas(fontes("Zinco", fora = { Jornada.saiuDaRotina(jornada, it) })).isEmpty())
+        assertTrue(Jornada.saiuDaRotina(jornada, taco.first { it.nome == "Pão, trigo, forma, integral" }))
+        val desligada = jornada.copy(ligada = false)
+        assertFalse(Jornada.saiuDaRotina(desligada, taco.first { it.nome.startsWith("Carne, bovina, patinho") }))
+    }
+
+    @Test
+    fun oOutroHabitoValeNoPluralEPeloNomeDoDiaADia() {
+        fun sai(habito: String, alimento: String): Boolean {
+            val jornada = JornadaSalva(
+                ligada = true, montada = true, outros = listOf(OutroHabito(habito, Escolha.ELIMINAR)),
+            )
+            return Jornada.saiuDaRotina(jornada, taco.first { it.nome == alimento })
+        }
+        assertTrue(sai("comer ovos", "Ovo, de galinha, inteiro, cozido/10minutos"))
+        assertTrue(sai("queijos", "Queijo, mozarela"))
+        assertTrue(sai("castanhas", "Castanha-do-Brasil, crua"))
+        assertTrue(sai("amendoins", "Amendoim, torrado, salgado"))
+        assertTrue(sai("peixe", "Sardinha, conserva em óleo"))
+        assertTrue(sai("um peixe", "Salmão, sem pele, fresco, grelhado"))
+        assertTrue(sai("carne de porco", "Porco, pernil, assado"))
+        assertFalse(sai("carne de porco", "Carne, bovina, patinho, sem gordura, grelhado"))
+        assertFalse(sai("pão de queijo", "Pão, trigo, forma, integral"))
+        // A palavra inteira: cortar o sal não tira o salmão.
+        assertFalse(sai("sal", "Salmão, sem pele, fresco, grelhado"))
+    }
 
     @Test
     fun leAsMedidasNaOrdem() {

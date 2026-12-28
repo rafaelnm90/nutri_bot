@@ -232,18 +232,26 @@ class UsoTeste {
     }
 
     @Test
-    fun osRegistrosDaTacoGanhamOsNutrientesNovos() {
-        val tabela = listOf(Alimento("Arroz", 128.0, 2.5, 28.0, 0.2, Micros(magnesio = 6.0, ferro = 0.1)))
-        fun registro(origem: String, micros: Micros) =
-            Registro(1, "2026-12-25", Refeicao.ALMOCO, Alimento("Arroz", 128.0, 2.5, 28.0, 0.2, micros, origem = origem), 100.0)
+    fun osRegistrosDaTacoValemComOsNutrientesDaTabelaDeAgora() {
+        val tabela = listOf(
+            Alimento("Frango", 159.0, 32.0, 0.0, 2.5, Micros(magnesio = 28.0, vitaminaB6 = 0.6, ferro = 0.1)),
+        )
+        fun registro(origem: String, micros: Micros, nome: String = "Frango") =
+            Registro(1, "2026-12-25", Refeicao.ALMOCO, Alimento(nome, 159.0, 32.0, 0.0, 2.5, micros, origem = origem), 100.0)
         val antigo = registro(ORIGEM_TACO, Micros(ferro = 0.2))
-        val novo = registro(ORIGEM_TACO, Micros(cobre = 0.1))
+        // Gravado quando a tabela dizia que o frango não tinha B6.
+        val comOValorVelho = registro(ORIGEM_TACO, Micros(magnesio = 28.0, vitaminaB6 = ZERO_INFORMADO))
+        // Uma vitamina A que a tabela de agora tirou, como a da manga Palmer.
+        val comVitaminaA = registro(ORIGEM_TACO, Micros(vitaminaA = 393.5))
         val daIa = registro(ORIGEM_IA, Micros.ZERO)
-        val resultado = comNutrientesDaTabela(listOf(antigo, novo, daIa), tabela)
-        // Só os minerais e vitaminas novos vêm da tabela; o resto fica como foi lançado.
-        assertEquals(Micros(ferro = 0.2, magnesio = 6.0), resultado[0].alimento.micros100)
-        assertEquals(novo, resultado[1])
-        assertEquals(daIa, resultado[2])
+        val foraDaTabela = registro(ORIGEM_TACO, Micros(cobre = 0.1), "Sumido")
+        val resultado = comNutrientesDaTabela(listOf(antigo, comOValorVelho, comVitaminaA, daIa, foraDaTabela), tabela)
+        // Os valores são os da tabela de agora, também o que ela corrigiu ou tirou.
+        assertEquals(tabela[0].micros100, resultado[0].alimento.micros100)
+        assertEquals(0.6, resultado[1].alimento.micros100.vitaminaB6, 0.0)
+        assertEquals(0.0, resultado[2].alimento.micros100.vitaminaA, 0.0)
+        assertEquals(daIa, resultado[3])
+        assertEquals(foraDaTabela, resultado[4])
     }
 
     @Test

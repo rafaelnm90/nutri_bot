@@ -88,6 +88,9 @@ import kotlin.math.roundToInt
 /** Atenção sem ser erro: peso cru ou em pó, açúcar sem dado, jejum esquecido. */
 val COR_AVISO = Color(0xFF9A5B00)
 
+/** Meta alcançada ou dentro do limite. */
+val COR_OK = Color(0xFF1B7F5C)
+
 val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
 
 /** 1886.4 -> "1.886" */
@@ -95,6 +98,9 @@ fun inteiro(v: Double): String = "%,d".format(PT_BR, v.roundToInt())
 
 /** 82.0 -> "82,0" */
 fun umaCasa(v: Double): String = "%.1f".format(PT_BR, v)
+
+/** 0.05 -> "0,05" */
+fun duasCasas(v: Double): String = "%.2f".format(PT_BR, v)
 
 /** Para preencher um campo: 150.0 -> "150", 82.5 -> "82,5". */
 fun paraCampo(v: Double): String =
